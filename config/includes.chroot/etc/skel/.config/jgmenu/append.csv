@@ -1,0 +1,7 @@
+^sep()
+Lock / Switch User,dm-tool switch-to-greeter,system-lock-screen
+Sleep / Suspend,systemctl suspend -i,system-suspend
+Restart...,systemctl reboot -i,system-reboot
+Shut Down...,systemctl poweroff -i,system-shutdown
+^sep()
+Log Out...,openbox --exit,system-log-out

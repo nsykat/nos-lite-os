@@ -1,0 +1,18 @@
+#!/bin/sh
+# NOS 1.0 Lite - "About This NOS" (macOS About This Mac equivalent)
+
+CPU_MODEL=$(awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo)
+[ -z "$CPU_MODEL" ] && CPU_MODEL=$(uname -m)
+RAM_TOTAL=$(free -h | awk '/^Mem:/ {print $2}')
+RAM_USED=$(free -m | awk '/^Mem:/ {print $3 " MB"}')
+ZRAM_TOTAL=$(free -m | awk '/^Swap:/ {print $2 " MB"}')
+KERNEL_VER=$(uname -r)
+
+yad --title="About This NOS" \
+    --window-icon="/usr/share/pixmaps/nos-logo.svg" \
+    --image="/usr/share/pixmaps/nos-logo.svg" \
+    --width=440 --height=280 --center \
+    --text="<b><big>NOS 1.0 Lite</big></b>\n<i>macOS Edition • Debian 12 (Bookworm) 64-bit</i>\n\n<b>Processor:</b> $CPU_MODEL\n<b>Memory:</b> $RAM_TOTAL Physical ($RAM_USED in use)\n<b>Compressed Swap:</b> $ZRAM_TOTAL active\n<b>Kernel:</b> Linux $KERNEL_VER\n" \
+    --button="Activity Monitor:lxtask" \
+    --button="System Tweaks:/usr/local/bin/nos-welcome" \
+    --button="OK:0"

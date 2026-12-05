@@ -1,0 +1,24 @@
+#!/bin/sh
+# NOS 1.0 Lite - macOS-Style Power & Session Dialog (Turn Off / Restart / Sleep / Lock / Log Out)
+
+CHOICE=$(printf "Shut Down\0icon\x1fsystem-shutdown\nRestart\0icon\x1fsystem-reboot\nSleep / Suspend\0icon\x1fsystem-suspend\nLock / Switch User\0icon\x1fsystem-lock-screen\nLog Out\0icon\x1fsystem-log-out\n" | \
+    rofi -dmenu -i -p "Power" \
+    -theme-str 'window { width: 320px; } listview { lines: 5; } inputbar { children: [ prompt ]; }')
+
+case "$CHOICE" in
+    "Shut Down")
+        systemctl poweroff -i || loginctl poweroff || sudo poweroff
+        ;;
+    "Restart")
+        systemctl reboot -i || loginctl reboot || sudo reboot
+        ;;
+    "Sleep / Suspend")
+        systemctl suspend -i || loginctl suspend
+        ;;
+    "Lock / Switch User")
+        dm-tool switch-to-greeter || xset dpms force off
+        ;;
+    "Log Out")
+        openbox --exit
+        ;;
+esac

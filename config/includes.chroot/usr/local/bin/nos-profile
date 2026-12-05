@@ -1,0 +1,39 @@
+#!/bin/sh
+# NOS 1.0 Lite - User Profile & Account Center
+
+CURRENT_USER="$(id -un)"
+FULL_NAME="$(getent passwd "$CURRENT_USER" | cut -d: -f5 | cut -d, -f1)"
+[ -z "$FULL_NAME" ] && FULL_NAME="$CURRENT_USER"
+HOST_NAME="$(hostname)"
+UPTIME_STR="$(uptime -p | sed 's/^up //')"
+MEM_STR="$(free -m | awk '/^Mem:/ {print $3 " MB / " $2 " MB"}')"
+
+if grep -q "boot=live" /proc/cmdline; then
+    SESSION_MODE="Live Session (Run Installer to save permanently)"
+else
+    SESSION_MODE="Installed Disk System"
+fi
+
+OUT=$(yad --title="NOS User Profile — $CURRENT_USER" \
+    --window-icon="/usr/share/pixmaps/nos-user.svg" \
+    --image="/usr/share/pixmaps/nos-user.svg" \
+    --width=460 --height=330 --center \
+    --text="<b><big>$FULL_NAME</big></b>  <span foreground='#88c0d0'>(@$CURRENT_USER)</span>\n<i>Host: $HOST_NAME • $SESSION_MODE</i>\n\n<b>Uptime:</b> $UPTIME_STR   |   <b>RAM Used:</b> $MEM_STR\n" \
+    --form \
+    --field="Display Name:" "$FULL_NAME" \
+    --field="Change Account Password:fbtn" "lxterminal -t 'Change Password' -e sh -c 'passwd; echo; read -p \"Press Enter to close...\" _'" \
+    --field="Open Home Folder ($HOME):fbtn" "pcmanfm $HOME" \
+    --field="Appearance & Theme Settings:fbtn" "lxappearance" \
+    --field="Lock / Switch User:fbtn" "dm-tool switch-to-greeter" \
+    --button="Power / Turn Off...:2" \
+    --button="Save & Close:0")
+
+RET=$?
+if [ "$RET" -eq 2 ]; then
+    exec /usr/local/bin/nos-power
+elif [ "$RET" -eq 0 ] && [ -n "$OUT" ]; then
+    NEW_NAME=$(echo "$OUT" | cut -d'|' -f1 | tr -d ',:')
+    if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$FULL_NAME" ]; then
+        pkexec usermod -c "$NEW_NAME" "$CURRENT_USER" || true
+    fi
+fi

@@ -1,4 +1,4 @@
-# NOS 1.0 Lite - macOS-Style Lightweight Desktop Shell (~195-225 MB Idle RAM)
+# NOS 1.0 Lite - macOS-Style Lightweight Desktop Shell (~200-230 MB Idle RAM)
 
 # Display Server & Drivers
 xserver-xorg-core
@@ -9,6 +9,7 @@ xserver-xorg-video-intel
 xserver-xorg-video-amdgpu
 xserver-xorg-video-nouveau
 x11-xserver-utils
+x11-utils
 xinit
 
 # Login Manager
@@ -23,8 +24,13 @@ plank
 jgmenu
 rofi
 picom
+dconf-cli
+wmctrl
 
-# Theme, Icons, Fonts & System Tray Applets
+# Theme, SVG Icon Loader (CRITICAL for Papirus/Dock SVGs!), GTK Engines & Fonts
+librsvg2-common
+gtk2-engines-murrine
+gtk2-engines-pixbuf
 lxappearance
 arc-theme
 papirus-icon-theme

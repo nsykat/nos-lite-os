@@ -1,16 +1,24 @@
 #!/bin/sh
 set -e
 
-echo "[NOS] Configuring macOS-style Plank dock, LightDM greeter, and default session..."
+echo "[NOS] Configuring macOS-style Plank dock, dconf defaults, SVG icon caches, and LightDM..."
 
 # Set Openbox as the default X session
 update-alternatives --set x-session-manager /usr/bin/openbox-session || true
 
-# Configure LightDM GTK Greeter with NOS macOS dark theme & wallpaper
+# Refresh GTK SVG/PNG icon caches so Papirus-Dark & dock icons never fall back to legacy icons
+for ICON_DIR in /usr/share/icons/Papirus-Dark /usr/share/icons/Papirus /usr/share/icons/hicolor; do
+    if [ -d "$ICON_DIR" ]; then
+        gtk-update-icon-cache -f -t "$ICON_DIR" || true
+    fi
+done
+
+# Configure LightDM GTK Greeter with NOS macOS dark theme, avatar, clock & power menu
 mkdir -p /etc/lightdm
 cat << 'EOF' > /etc/lightdm/lightdm-gtk-greeter.conf
 [greeter]
 background=/usr/share/backgrounds/nos-macos-wave.svg
+default-user-image=/usr/share/pixmaps/nos-user.svg
 theme-name=Arc-Dark
 icon-theme-name=Papirus-Dark
 font-name=Inter 10
@@ -19,9 +27,12 @@ clock-format=%a %b %-d  %-I:%M %p
 position=50%,center 50%,center
 EOF
 
-# Pre-populate Plank Dock launchers in /etc/skel so the macOS dock works on first boot
+# Pre-populate Plank Dock launchers in /etc/skel in exact macOS dock order
 DOCK_DIR="/etc/skel/.config/plank/dock1/launchers"
 mkdir -p "$DOCK_DIR"
+rm -f "$DOCK_DIR"/*.dockitem
+
+DOCK_ITEMS_LIST=""
 
 create_dockitem() {
     NAME="$1"
@@ -31,6 +42,11 @@ create_dockitem() {
 [PlankDockItemPreferences]
 Launcher=file://$DESKTOP_FILE
 EOF
+        if [ -z "$DOCK_ITEMS_LIST" ]; then
+            DOCK_ITEMS_LIST="'$NAME.dockitem'"
+        else
+            DOCK_ITEMS_LIST="$DOCK_ITEMS_LIST, '$NAME.dockitem'"
+        fi
     fi
 }
 
@@ -43,5 +59,27 @@ create_dockitem "06-terminal" "/usr/share/applications/lxterminal.desktop"
 create_dockitem "07-monitor" "/usr/share/applications/lxtask.desktop"
 create_dockitem "08-welcome" "/usr/share/applications/nos-welcome.desktop"
 create_dockitem "09-installer" "/usr/share/applications/calamares.desktop"
+
+# Compile system-wide dconf defaults for Plank so icon order, size, zoom & translucent theme apply cleanly
+mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+cat << 'EOF' > /etc/dconf/profile/user
+user-db:user
+system-db:local
+EOF
+
+cat << EOF > /etc/dconf/db/local.d/01-nos-plank
+[net/launchpad/plank/docks/dock1]
+alignment='center'
+dock-items=[$DOCK_ITEMS_LIST]
+hide-mode='intellihide'
+icon-size=44
+pinned-only=false
+position='bottom'
+theme='Gtk+'
+zoom-enabled=true
+zoom-percent=130
+EOF
+
+dconf update || true
 
 chmod +x /etc/skel/.config/openbox/autostart || true

@@ -41,14 +41,18 @@
     </names>
     <popupTime>500</popupTime>
   </desktops>
-  <!-- Reserve space for 28px Top Bar and Bottom Plank Dock -->
+  <!-- Reserve space for 28px Top Bar; Plank uses intellihide at bottom -->
   <margins>
     <top>28</top>
-    <bottom>56</bottom>
+    <bottom>0</bottom>
     <left>0</left>
     <right>0</right>
   </margins>
   <keyboard>
+    <!-- Power / Turn Off Menu: Ctrl+Alt+Delete -->
+    <keybind key="C-A-Delete">
+      <action name="Execute"><command>/usr/local/bin/nos-power</command></action>
+    </keybind>
     <!-- Spotlight Search: Alt+Space & Super+Space -->
     <keybind key="A-space">
       <action name="Execute"><command>/usr/local/bin/nos-spotlight</command></action>
