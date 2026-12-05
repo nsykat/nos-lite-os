@@ -1,0 +1,7 @@
+# NOS 1.0 Lite - Tier-1 zram Compressed Memory Configuration
+# 100% virtual zstd allocation (~3:1 compression) at high priority (100)
+# so hot pages from Chrome / VS Code / Antigravity stay compressed in fast RAM.
+
+ALGO=zstd
+PERCENT=100
+PRIORITY=100

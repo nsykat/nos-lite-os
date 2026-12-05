@@ -1,0 +1,40 @@
+# NOS 1.0 Lite - Core System & 1GB RAM Survival Stack (Debian Bookworm amd64)
+linux-image-amd64
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+user-setup
+dbus-x11
+polkitd
+pkexec
+
+# 1GB RAM Compression & Anti-Freeze Protection
+zram-tools
+earlyoom
+zstd
+
+# Networking & Hardware Support
+network-manager
+network-manager-gnome
+wpasupplicant
+wireless-tools
+firmware-linux-free
+pciutils
+usbutils
+locales
+
+# Audio (Lightweight PipeWire Stack)
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+alsa-utils
+
+# CLI Essentials
+sudo
+curl
+ca-certificates
+bash-completion
+htop
+neofetch

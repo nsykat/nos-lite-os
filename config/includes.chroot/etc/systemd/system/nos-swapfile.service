@@ -1,0 +1,11 @@
+[Unit]
+Description=NOS Automatic Fallback Swapfile for Low-RAM Systems
+After=local-fs.target zramswap.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nos-swapfile-init
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

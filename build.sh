@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# NOS 1.0 Lite (64-bit Debian Bookworm, macOS Edition) — Master ISO Build Script
+# Works cleanly inside WSL2 (Debian/Ubuntu) or Docker on Windows & Linux.
+# ==============================================================================
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OUTPUT_DIR="${PROJECT_DIR}/output"
+WORK_DIR="/var/tmp/nos-live-build"
+ISO_NAME="nos-lite-1.0-amd64.iso"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "[ERROR] Please run build.sh as root (e.g., sudo ./build.sh)"
+    exit 1
+fi
+
+echo "============================================================"
+echo " Building NOS 1.0 Lite (amd64 | Debian Bookworm | 1GB RAM)  "
+echo "============================================================"
+
+# 1. Ensure Debian live-build dependencies are installed on the host/WSL2
+export DEBIAN_FRONTEND=noninteractive
+if ! command -v lb >/dev/null 2>&1; then
+    echo "[1/5] Installing live-build, debootstrap, and xorriso..."
+    apt-get update
+    apt-get install -y live-build debootstrap squashfs-tools xorriso isolinux syslinux-efi grub-pc-bin grub-efi-amd64-bin mtools dosfstools rsync
+fi
+
+# 2. Stage inside native Linux ext4 filesystem (/var/tmp) so chroot/mknod works even when source is on Windows NTFS (/mnt/d)
+echo "[2/5] Preparing clean ext4 build workspace at ${WORK_DIR}..."
+rm -rf "${WORK_DIR}"
+mkdir -p "${WORK_DIR}" "${OUTPUT_DIR}"
+
+cd "${WORK_DIR}"
+
+# 3. Initialize Debian Bookworm amd64 live-build configuration
+echo "[3/5] Running lb config for NOS 1.0 Lite..."
+lb config noauto \
+    --architectures amd64 \
+    --distribution bookworm \
+    --debian-installer false \
+    --archive-areas "main contrib non-free non-free-firmware" \
+    --binary-images iso-hybrid \
+    --apt-recommends false \
+    --apt-indices false \
+    --memtest none \
+    --iso-application "NOS 1.0 Lite" \
+    --iso-publisher "NOS Project" \
+    --iso-volume "NOS_LITE_1_0" \
+    --bootappend-live "boot=live components quiet splash hostname=nos-lite username=nos user-fullname=NOS-User swap=true"
+
+# 4. Overlay NOS custom package lists, hooks, and macOS desktop files
+echo "[4/5] Copying NOS custom configurations & fixing line endings/permissions..."
+rsync -a "${PROJECT_DIR}/config/" "${WORK_DIR}/config/"
+
+# Stage optional offline packages (e.g., Antigravity.tar.gz or custom .debs) into chroot
+if [ -d "${PROJECT_DIR}/local-packages" ]; then
+    mkdir -p "${WORK_DIR}/config/includes.chroot/opt/nos-local-packages"
+    rsync -a "${PROJECT_DIR}/local-packages/" "${WORK_DIR}/config/includes.chroot/opt/nos-local-packages/"
+fi
+
+# Strip any Windows CRLF line endings from shell scripts/configs copied from NTFS
+find "${WORK_DIR}/config" -type f \( -name "*.chroot" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "nos-*" -o -name "*.conf" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" \) \
+    -exec sed -i 's/\r$//' {} +
+
+chmod +x "${WORK_DIR}/config/hooks/normal/"*.chroot || true
+chmod +x "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
+chmod +x "${WORK_DIR}/config/includes.chroot/etc/skel/.config/openbox/autostart" || true
+
+# 5. Build the bootable hybrid ISO
+echo "[5/5] Building bootable SquashFS & ISO image (this takes ~10-20 minutes)..."
+lb build
+
+if [ -f "live-image-amd64.hybrid.iso" ]; then
+    cp -f "live-image-amd64.hybrid.iso" "${OUTPUT_DIR}/${ISO_NAME}"
+    echo "============================================================"
+    echo " SUCCESS! Bootable ISO ready at:"
+    echo "   ${OUTPUT_DIR}/${ISO_NAME}"
+    echo "============================================================"
+else
+    echo "[ERROR] ISO build did not produce live-image-amd64.hybrid.iso. Check ${WORK_DIR}/build.log"
+    exit 1
+fi

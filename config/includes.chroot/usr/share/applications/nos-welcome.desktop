@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOS Welcome & Tweaks
+Comment=NOS 1.0 Lite Control Center, RAM Status & OS Installer
+Exec=/usr/local/bin/nos-welcome
+Icon=preferences-system
+Terminal=false
+Categories=System;Settings;

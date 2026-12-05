@@ -1,0 +1,66 @@
+#!/bin/sh
+set -e
+
+echo "[NOS] Installing Google Chrome, Visual Studio Code, and Google Antigravity..."
+
+export DEBIAN_FRONTEND=noninteractive
+mkdir -p /usr/share/keyrings /etc/apt/sources.list.d
+
+# 1. Official Google Chrome Repository (amd64)
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+    | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+cat << 'EOF' > /etc/apt/sources.list.d/google-chrome.list
+deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main
+EOF
+
+# 2. Official Microsoft Visual Studio Code Repository (amd64)
+curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+    | gpg --dearmor -o /usr/share/keyrings/microsoft-archive-keyring.gpg
+cat << 'EOF' > /etc/apt/sources.list.d/vscode.list
+deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-archive-keyring.gpg] https://packages.microsoft.com/repos/code stable main
+EOF
+
+apt-get update
+apt-get install -y --no-install-recommends google-chrome-stable code
+
+# Remove duplicate auto-created repo files if Chrome/VSCode postinst added its own
+rm -f /etc/apt/sources.list.d/google-chrome.list.save
+
+# 3. Google Antigravity CLI (agy) & Desktop IDE Integration
+echo "[NOS] Setting up Google Antigravity CLI & IDE..."
+if curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh; then
+    HOME=/root bash /tmp/agy-install.sh || true
+    for AGY_BIN in /root/.antigravity/bin/agy /root/.local/bin/agy; do
+        if [ -f "$AGY_BIN" ]; then
+            cp -f "$AGY_BIN" /usr/local/bin/agy
+            chmod 755 /usr/local/bin/agy
+            break
+        fi
+    done
+    rm -f /tmp/agy-install.sh
+fi
+
+# Bundle offline Antigravity tarball or custom .debs if placed in local-packages/
+if [ -d /opt/nos-local-packages ]; then
+    for DEB in /opt/nos-local-packages/*.deb; do
+        if [ -f "$DEB" ]; then
+            echo "[NOS] Installing local package: $DEB"
+            apt-get install -y --no-install-recommends "$DEB"
+        fi
+    done
+
+    for TARBALL in /opt/nos-local-packages/[Aa]ntigravity*.tar.gz; do
+        if [ -f "$TARBALL" ]; then
+            echo "[NOS] Extracting local Antigravity IDE archive: $TARBALL"
+            mkdir -p /opt/antigravity
+            tar -xzf "$TARBALL" -C /opt/antigravity --strip-components=1
+            chmod -R a+rX /opt/antigravity
+            break
+        fi
+    done
+    rm -rf /opt/nos-local-packages
+fi
+
+# Clean apt caches to keep ISO compact
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb

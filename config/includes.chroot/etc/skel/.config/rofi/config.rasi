@@ -1,0 +1,63 @@
+configuration {
+    modi: "drun,run";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    font: "Inter 11";
+    display-drun: "⌕ Spotlight";
+    drun-display-format: "{name}";
+}
+
+* {
+    bg: #1e222ee6;
+    bg-alt: #2b3142ff;
+    fg: #eceff4ff;
+    accent: #4c8bf5ff;
+    background-color: transparent;
+    text-color: @fg;
+}
+
+window {
+    width: 520px;
+    location: center;
+    anchor: center;
+    background-color: @bg;
+    border: 1px;
+    border-color: #3e465eff;
+    border-radius: 12px;
+    padding: 14px;
+}
+
+inputbar {
+    children: [ prompt, entry ];
+    background-color: @bg-alt;
+    border-radius: 8px;
+    padding: 10px 12px;
+    spacing: 10px;
+}
+
+prompt {
+    text-color: @accent;
+}
+
+listview {
+    lines: 7;
+    columns: 1;
+    margin: 10px 0px 0px 0px;
+    spacing: 4px;
+    fixed-height: false;
+}
+
+element {
+    padding: 8px 10px;
+    border-radius: 8px;
+    spacing: 10px;
+}
+
+element selected {
+    background-color: @accent;
+    text-color: #ffffffff;
+}
+
+element-icon {
+    size: 24px;
+}

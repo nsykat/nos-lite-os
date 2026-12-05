@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Google Antigravity
+GenericName=AI Development Platform & IDE
+Comment=Agent-first coding IDE and command center
+Exec=/usr/local/bin/nos-antigravity %F
+Icon=applications-development
+Terminal=false
+Categories=Development;IDE;
+StartupNotify=true

@@ -1,0 +1,29 @@
+#!/bin/sh
+# NOS 1.0 Lite - macOS-Style Desktop Session Autostart
+
+# Initialize standard user folders (Desktop, Documents, Downloads, Pictures)
+xdg-user-dirs-update &
+
+# Set custom NOS macOS-style SVG wallpaper (ultra-lightweight, < 4 KB)
+feh --bg-fill /usr/share/backgrounds/nos-macos-wave.svg &
+
+# Authentication agent & lightweight notification daemon
+lxpolkit &
+dunst &
+
+# macOS Top Menu Bar (Tint2) & Bottom App Dock (Plank)
+tint2 &
+plank &
+
+# System Tray Applets (Wi-Fi, Audio, Battery)
+nm-applet &
+volumeicon &
+cbatticon -n &
+
+# Auto-detect 1GB vs 2GB+ RAM to toggle window shadows cleanly
+/usr/local/bin/nos-hw-tune &
+
+# Launch NOS Welcome on first boot unless dismissed
+if [ ! -f "$HOME/.config/nos-welcome-dismissed" ]; then
+    (sleep 3 && /usr/local/bin/nos-welcome) &
+fi

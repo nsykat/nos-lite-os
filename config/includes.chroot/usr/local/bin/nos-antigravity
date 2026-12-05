@@ -1,0 +1,39 @@
+#!/bin/sh
+# NOS Google Antigravity Launcher & 1-Click Installer
+# Launches Antigravity with low-RAM Electron tuning on <= 2 GB RAM systems,
+# or guides 1-click setup if Antigravity.tar.gz was not pre-bundled at ISO build time.
+
+TOTAL_RAM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+TOTAL_RAM_MB=$((TOTAL_RAM_KB / 1024))
+
+ELECTRON_FLAGS=""
+if [ "$TOTAL_RAM_MB" -le 2048 ]; then
+    ELECTRON_FLAGS="--js-flags=--max-old-space-size=512 --disable-gpu-shader-disk-cache"
+fi
+
+# 1. Launch installed Antigravity binary if present
+for BIN in /opt/antigravity/Antigravity /opt/antigravity/antigravity /usr/bin/antigravity "$HOME/.local/opt/antigravity/Antigravity"; do
+    if [ -x "$BIN" ]; then
+        exec "$BIN" $ELECTRON_FLAGS "$@"
+    fi
+done
+
+# 2. Auto-detect downloaded Antigravity tarball in ~/Downloads and extract automatically
+DOWNLOADED_TAR=$(ls -t "$HOME"/Downloads/[Aa]ntigravity*.tar.gz 2>/dev/null | head -n 1 || true)
+if [ -n "$DOWNLOADED_TAR" ] && [ -f "$DOWNLOADED_TAR" ]; then
+    mkdir -p "$HOME/.local/opt/antigravity"
+    yad --info --title="Installing Google Antigravity" --width=380 --center \
+        --text="Extracting <b>$(basename "$DOWNLOADED_TAR")</b>...\nClick OK to unpack and launch Antigravity."
+    tar -xzf "$DOWNLOADED_TAR" -C "$HOME/.local/opt/antigravity" --strip-components=1
+    for BIN in "$HOME/.local/opt/antigravity/Antigravity" "$HOME/.local/opt/antigravity/antigravity"; do
+        if [ -x "$BIN" ]; then
+            exec "$BIN" $ELECTRON_FLAGS "$@"
+        fi
+    done
+fi
+
+# 3. Prompt user to download Linux x64 tarball from antigravity.google/download
+if yad --question --title="Setup Google Antigravity" --width=440 --center \
+    --text="<b>Google Antigravity IDE</b>\n\nDownload <b>Antigravity for Linux (x64 .tar.gz)</b> into your <b>Downloads</b> folder, then click the Antigravity icon again to install automatically.\n\nOpen <b>antigravity.google/download</b> in Google Chrome now?"; then
+    exec google-chrome-stable "https://antigravity.google/download"
+fi

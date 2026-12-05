@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+
+echo "[NOS] Applying 1 GB RAM systemd & service optimizations..."
+
+# Cap systemd-journald RAM/disk footprint so logs don't waste precious RAM in Live/Installed mode
+mkdir -p /etc/systemd/journald.conf.d
+cat << 'EOF' > /etc/systemd/journald.conf.d/nos-lowram.conf
+[Journal]
+SystemMaxUse=32M
+RuntimeMaxUse=16M
+Compress=yes
+EOF
+
+# Enable essential lightweight services
+systemctl enable zramswap.service || true
+systemctl enable nos-swapfile.service || true
+systemctl enable earlyoom.service || true
+systemctl enable NetworkManager.service || true
+systemctl enable lightdm.service || true
+
+# Disable unnecessary background timers that spike CPU/RAM on boot on 1 GB PCs
+systemctl disable apt-daily.timer || true
+systemctl disable apt-daily-upgrade.timer || true
+systemctl mask systemd-networkd-wait-online.service || true
+
+# Ensure custom NOS scripts are executable
+chmod +x /usr/local/bin/nos-* || true

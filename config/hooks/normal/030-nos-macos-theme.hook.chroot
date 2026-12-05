@@ -1,0 +1,47 @@
+#!/bin/sh
+set -e
+
+echo "[NOS] Configuring macOS-style Plank dock, LightDM greeter, and default session..."
+
+# Set Openbox as the default X session
+update-alternatives --set x-session-manager /usr/bin/openbox-session || true
+
+# Configure LightDM GTK Greeter with NOS macOS dark theme & wallpaper
+mkdir -p /etc/lightdm
+cat << 'EOF' > /etc/lightdm/lightdm-gtk-greeter.conf
+[greeter]
+background=/usr/share/backgrounds/nos-macos-wave.svg
+theme-name=Arc-Dark
+icon-theme-name=Papirus-Dark
+font-name=Inter 10
+indicators=~host;~spacer;~clock;~spacer;~session;~power
+clock-format=%a %b %-d  %-I:%M %p
+position=50%,center 50%,center
+EOF
+
+# Pre-populate Plank Dock launchers in /etc/skel so the macOS dock works on first boot
+DOCK_DIR="/etc/skel/.config/plank/dock1/launchers"
+mkdir -p "$DOCK_DIR"
+
+create_dockitem() {
+    NAME="$1"
+    DESKTOP_FILE="$2"
+    if [ -f "$DESKTOP_FILE" ]; then
+        cat << EOF > "$DOCK_DIR/$NAME.dockitem"
+[PlankDockItemPreferences]
+Launcher=file://$DESKTOP_FILE
+EOF
+    fi
+}
+
+create_dockitem "01-finder" "/usr/share/applications/pcmanfm.desktop"
+create_dockitem "02-chrome" "/usr/share/applications/google-chrome.desktop"
+create_dockitem "03-antigravity" "/usr/share/applications/antigravity.desktop"
+create_dockitem "04-vscode" "/usr/share/applications/code.desktop"
+create_dockitem "05-vlc" "/usr/share/applications/vlc.desktop"
+create_dockitem "06-terminal" "/usr/share/applications/lxterminal.desktop"
+create_dockitem "07-monitor" "/usr/share/applications/lxtask.desktop"
+create_dockitem "08-welcome" "/usr/share/applications/nos-welcome.desktop"
+create_dockitem "09-installer" "/usr/share/applications/calamares.desktop"
+
+chmod +x /etc/skel/.config/openbox/autostart || true

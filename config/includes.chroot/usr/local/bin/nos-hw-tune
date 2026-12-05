@@ -1,0 +1,17 @@
+#!/bin/sh
+# NOS Hardware Auto-Profiler (nos-hw-tune)
+# Automatically adjusts visual effects at login based on available physical RAM.
+
+TOTAL_RAM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+TOTAL_RAM_MB=$((TOTAL_RAM_KB / 1024))
+
+if [ "$TOTAL_RAM_MB" -le 1536 ]; then
+    # Low-RAM Mode (<= 1.5 GB): Keep compositor off to save ~25 MB RAM & GPU overhead
+    pkill -x picom 2>/dev/null || true
+else
+    # Standard Mode (> 1.5 GB): Enable subtle macOS window shadows & smooth fading
+    if ! pgrep -x picom >/dev/null 2>&1; then
+        picom --backend xrender --shadow --shadow-radius=12 --shadow-opacity=0.25 \
+              --fade-in-step=0.08 --fade-out-step=0.08 -b 2>/dev/null || true
+    fi
+fi

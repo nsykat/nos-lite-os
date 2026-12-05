@@ -1,0 +1,45 @@
+# NOS 1.0 Lite - Application Suite (VLC + Core Utilities + Electron Shared Libs)
+
+# Finder-style File Manager & Volume Mounting
+pcmanfm
+gvfs
+gvfs-backends
+
+# Media Player (Requested: VLC)
+vlc
+
+# Terminal, Quick Notes, Archive & Productivity
+lxterminal
+featherpad
+qpdfview
+viewnior
+xarchiver
+unzip
+p7zip-full
+scrot
+
+# Repo Signing & Shared Runtime Libraries for Chrome, VS Code & Antigravity
+gpg
+wget
+apt-transport-https
+libnss3
+libatk1.0-0
+libatk-bridge2.0-0
+libcups2
+libdrm2
+libxkbcommon0
+libxcomposite1
+libxdamage1
+libxrandr2
+libgbm1
+libpango-1.0-0
+libasound2
+libsecret-1-0
+
+# System Management, Welcome Dialogs & Graphical OS Installer
+lxtask
+yad
+synaptic
+gparted
+calamares
+calamares-settings-debian

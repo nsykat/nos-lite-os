@@ -1,0 +1,3 @@
+#!/bin/sh
+# NOS Spotlight Application Search
+exec rofi -show drun

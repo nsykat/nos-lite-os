@@ -1,0 +1,4 @@
+output/*.iso
+output/*.sha256
+local-packages/*.deb
+local-packages/*.tar.gz

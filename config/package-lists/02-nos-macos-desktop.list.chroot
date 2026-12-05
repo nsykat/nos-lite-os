@@ -1,0 +1,41 @@
+# NOS 1.0 Lite - macOS-Style Lightweight Desktop Shell (~195-225 MB Idle RAM)
+
+# Display Server & Drivers
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-fbdev
+xserver-xorg-video-vesa
+xserver-xorg-video-intel
+xserver-xorg-video-amdgpu
+xserver-xorg-video-nouveau
+x11-xserver-utils
+xinit
+
+# Login Manager
+lightdm
+lightdm-gtk-greeter
+
+# Window Manager, macOS Top Bar, Bottom Dock & Spotlight Launcher
+openbox
+obconf
+tint2
+plank
+jgmenu
+rofi
+picom
+
+# Theme, Icons, Fonts & System Tray Applets
+lxappearance
+arc-theme
+papirus-icon-theme
+fonts-inter
+fonts-noto-core
+fonts-noto-color-emoji
+feh
+dunst
+libnotify-bin
+volumeicon-alsa
+cbatticon
+lxpolkit
+xdg-user-dirs
+xdg-utils
