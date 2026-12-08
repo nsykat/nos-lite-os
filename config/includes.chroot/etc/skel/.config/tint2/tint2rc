@@ -29,13 +29,13 @@ panel_window_name = nos-topbar
 
 # 1. Left NOS Menu Button (macOS Apple Menu Equivalent - Custom SVG Logo, no broken glyph!)
 button = new
-button_icon = /usr/share/pixmaps/nos-logo.svg
+button_icon = /usr/share/pixmaps/nos-logo.png
 button_text = NOS
 button_font = Inter Bold 10
 button_font_color = #ffffff 100
 button_background_id = 0
 button_padding = 6 2 5
-button_max_icon_size = 16
+button_max_icon_size = 18
 button_lclick_command = jgmenu_run
 button_tooltip = NOS Menu (About, Settings, Apps & Power)
 

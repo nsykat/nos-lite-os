@@ -70,8 +70,9 @@ chmod +x "${WORK_DIR}/config/hooks/normal/"*.binary || true
 chmod +x "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
 chmod +x "${WORK_DIR}/config/includes.chroot/etc/skel/.config/openbox/autostart" || true
 
-# 5. Build the bootable hybrid ISO
-echo "[5/5] Building bootable SquashFS & ISO image (this takes ~15-20 minutes)..."
+# 5. Build the bootable hybrid ISO (with x86 BCJ filter for compact SquashFS)
+echo "[5/5] Building bootable SquashFS & ISO image (this takes ~15-25 minutes)..."
+export MKSQUASHFS_OPTIONS="-comp xz -Xbcj x86"
 lb build
 
 if [ -f "live-image-amd64.hybrid.iso" ]; then

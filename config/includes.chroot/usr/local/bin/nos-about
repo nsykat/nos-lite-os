@@ -9,8 +9,8 @@ ZRAM_TOTAL=$(free -m | awk '/^Swap:/ {print $2 " MB"}')
 KERNEL_VER=$(uname -r)
 
 yad --title="About This NOS" \
-    --window-icon="/usr/share/pixmaps/nos-logo.svg" \
-    --image="/usr/share/pixmaps/nos-logo.svg" \
+    --window-icon="/usr/share/pixmaps/nos-logo.png" \
+    --image="/usr/share/pixmaps/nos-logo.png" \
     --width=440 --height=280 --center \
     --text="<b><big>NOS 1.0</big></b>\n<i>macOS Edition • Debian 12 (Bookworm) 64-bit</i>\n\n<b>Processor:</b> $CPU_MODEL\n<b>Memory:</b> $RAM_TOTAL Physical ($RAM_USED in use)\n<b>Compressed Swap:</b> $ZRAM_TOTAL active\n<b>Kernel:</b> Linux $KERNEL_VER\n" \
     --button="Activity Monitor:2" \

@@ -3,6 +3,6 @@ Type=Application
 Name=NOS Welcome & Tweaks
 Comment=NOS 1.0 Control Center, RAM Status & OS Installer
 Exec=/usr/local/bin/nos-welcome
-Icon=/usr/share/pixmaps/nos-logo.svg
+Icon=/usr/share/pixmaps/nos-logo.png
 Terminal=false
 Categories=System;Settings;

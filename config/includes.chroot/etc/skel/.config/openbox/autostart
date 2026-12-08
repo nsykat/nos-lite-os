@@ -4,8 +4,8 @@
 # Initialize standard user folders (Desktop, Documents, Downloads, Pictures)
 xdg-user-dirs-update &
 
-# Set custom NOS macOS-style SVG wallpaper
-feh --bg-fill /usr/share/backgrounds/nos-macos-wave.svg &
+# Set custom NOS 1.0 Desktop Wallpaper
+feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
 
 # Start lightweight XRender RGBA compositor FIRST so Plank & Tint2 render cleanly without rectangular boxes
 /usr/local/bin/nos-hw-tune

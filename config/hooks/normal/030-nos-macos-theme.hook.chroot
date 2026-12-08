@@ -17,8 +17,8 @@ done
 mkdir -p /etc/lightdm
 cat << 'EOF' > /etc/lightdm/lightdm-gtk-greeter.conf
 [greeter]
-background=/usr/share/backgrounds/nos-macos-wave.svg
-default-user-image=/usr/share/pixmaps/nos-user.svg
+background=/usr/share/backgrounds/nos-background.jpg
+default-user-image=/usr/share/pixmaps/nos-logo.png
 theme-name=Arc-Dark
 icon-theme-name=Papirus-Dark
 font-name=Inter 10

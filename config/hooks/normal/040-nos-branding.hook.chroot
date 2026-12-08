@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "[NOS] Applying NOS 1.0 OS identity & branding..."
+echo "[NOS] Applying NOS 1.0 OS identity, Calamares custom artwork & GRUB branding..."
 
 cat << 'EOF' > /etc/os-release
 PRETTY_NAME="NOS 1.0"
@@ -24,19 +24,45 @@ EOF
 echo "NOS 1.0 \n \l" > /etc/issue
 echo "nos" > /etc/hostname
 
-# Customize Calamares installer display branding strings safely
-BRANDING_FILE="/etc/calamares/branding/debian/branding.desc"
-if [ -f "$BRANDING_FILE" ]; then
+# Brand Installed-Disk GRUB Bootloader with NOS 1.0 title and custom background.jpeg
+mkdir -p /etc/default/grub.d
+cat << 'EOF' > /etc/default/grub.d/99-nos-branding.cfg
+GRUB_DISTRIBUTOR="NOS 1.0"
+GRUB_BACKGROUND="/usr/share/backgrounds/nos-grub.png"
+EOF
+
+# Customize Calamares installer strings AND replace Debian swirl logo & welcome banner with custom NOS artwork
+CAL_DIR="/etc/calamares/branding/debian"
+BRANDING_FILE="$CAL_DIR/branding.desc"
+if [ -d "$CAL_DIR" ] && [ -f "$BRANDING_FILE" ]; then
+    cp -f /usr/share/pixmaps/nos-calamares-logo.png "$CAL_DIR/nos-logo.png"
+    cp -f /usr/share/pixmaps/nos-calamares-welcome.png "$CAL_DIR/nos-welcome.png"
+
+    # Also overwrite stock Debian swirl PNGs directly so every fallback/slide uses NOS artwork
+    for OLD_LOGO in debian-logo.png squid.png icon.png; do
+        [ -f "$CAL_DIR/$OLD_LOGO" ] && cp -f /usr/share/pixmaps/nos-calamares-logo.png "$CAL_DIR/$OLD_LOGO" || true
+    done
+    for OLD_BANNER in welcome.png languages.png slide1.png slide2.png slide3.png slide4.png; do
+        [ -f "$CAL_DIR/$OLD_BANNER" ] && cp -f /usr/share/pixmaps/nos-calamares-welcome.png "$CAL_DIR/$OLD_BANNER" || true
+    done
+
+    sed -i 's/^[[:space:]]*welcomeStyleCalamares:.*/welcomeStyleCalamares: false/' "$BRANDING_FILE" || true
     sed -i 's/^[[:space:]]*productName:.*/    productName:         NOS 1.0/' "$BRANDING_FILE" || true
     sed -i 's/^[[:space:]]*shortProductName:.*/    shortProductName:    NOS/' "$BRANDING_FILE" || true
     sed -i 's/^[[:space:]]*version:.*/    version:             1.0/' "$BRANDING_FILE" || true
     sed -i 's/^[[:space:]]*shortVersion:.*/    shortVersion:        1.0/' "$BRANDING_FILE" || true
     sed -i 's/^[[:space:]]*versionedName:.*/    versionedName:       NOS 1.0/' "$BRANDING_FILE" || true
     sed -i 's/^[[:space:]]*shortVersionedName:.*/    shortVersionedName:  NOS 1.0/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*productLogo:.*/    productLogo:         "nos-logo.png"/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*productIcon:.*/    productIcon:         "nos-logo.png"/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*productWelcome:.*/    productWelcome:      "nos-welcome.png"/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*sidebarBackground:.*/    sidebarBackground:   "#0e1322"/' "$BRANDING_FILE" || true
 fi
 
-# Slim down image size so full suite (Chrome + VS Code + WPS Office + VLC) stays compact (< 1.8 GiB)
+# Slim down image size so full suite (Chrome + VS Code + WPS Office + VLC) stays compact (< 1.85 GiB)
 apt-get clean
+rm -f /usr/share/backgrounds/nos-macos-wave.svg
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb /usr/share/man/* /usr/share/info/* /usr/share/lintian/*
 find /usr/share/doc -depth -type f ! -name copyright -delete 2>/dev/null || true
 find /usr/share/doc -empty -delete 2>/dev/null || true
+find /usr/share/locale -mindepth 1 -maxdepth 1 -type d ! -name 'en*' -exec rm -rf {} + 2>/dev/null || true

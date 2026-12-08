@@ -26,14 +26,22 @@ apt-get install -y --no-install-recommends google-chrome-stable code
 # Remove duplicate auto-created repo files if Chrome/VSCode postinst added its own
 rm -f /etc/apt/sources.list.d/google-chrome.list.save
 
-# 2b. Official WPS Office Suite (Writer, Spreadsheets, Presentation, PDF)
-echo "[NOS] Downloading and installing WPS Office (amd64)..."
+# 2b. Official WPS Office Suite (Writer, Spreadsheets, Presentation, PDF) + WPS Symbol Fonts
+echo "[NOS] Downloading and installing WPS Office (amd64) + formula symbol fonts..."
 WPS_URL="https://wdl1.pcfg.cache.wpscdn.com/wpsdl/wpsoffice/download/linux/11723/wps-office_11.1.0.11723.XA_amd64.deb"
 curl -fL --retry 3 "$WPS_URL" -o /tmp/wps-office.deb
 apt-get install -y --no-install-recommends /tmp/wps-office.deb
 rm -f /tmp/wps-office.deb
-# Remove any auto-dropped desktop clutter in /etc/skel/Desktop if created by wps postinst
 rm -rf /etc/skel/Desktop/wps-office*.desktop 2>/dev/null || true
+
+# Install WPS Symbol / Wingdings / MT Extra formula fonts so WPS never shows "System Check" font warning
+mkdir -p /usr/share/fonts/truetype/wps-fonts /tmp/wps-fonts-dl
+if curl -fsSL https://github.com/dv-anomaly/ttf-wps-fonts/archive/refs/heads/master.tar.gz | tar -xz -C /tmp/wps-fonts-dl --strip-components=1; then
+    find /tmp/wps-fonts-dl -maxdepth 2 \( -name "*.ttf" -o -name "*.TTF" \) -exec cp -f {} /usr/share/fonts/truetype/wps-fonts/ \;
+    chmod 644 /usr/share/fonts/truetype/wps-fonts/* 2>/dev/null || true
+    fc-cache -f || true
+fi
+rm -rf /tmp/wps-fonts-dl
 
 # 3. Google Antigravity CLI (agy) & Desktop IDE Integration
 echo "[NOS] Setting up Google Antigravity CLI & IDE..."
