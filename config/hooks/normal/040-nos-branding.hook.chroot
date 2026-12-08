@@ -1,36 +1,40 @@
 #!/bin/sh
 set -e
 
-echo "[NOS] Applying NOS 1.0 Lite OS identity & branding..."
+echo "[NOS] Applying NOS 1.0 OS identity & branding..."
 
 cat << 'EOF' > /etc/os-release
-PRETTY_NAME="NOS 1.0 Lite (macOS Edition)"
+PRETTY_NAME="NOS 1.0"
 NAME="NOS"
 VERSION_ID="1.0"
-VERSION="1.0 Lite (Bookworm)"
+VERSION="1.0 (Bookworm)"
 VERSION_CODENAME=bookworm
 ID=nos
 ID_LIKE=debian
-HOME_URL="https://nos-linux.local"
+HOME_URL="https://nos-os.local"
 EOF
 
 cat << 'EOF' > /etc/lsb-release
 DISTRIB_ID=NOS
 DISTRIB_RELEASE=1.0
 DISTRIB_CODENAME=bookworm
-DISTRIB_DESCRIPTION="NOS 1.0 Lite (64-bit)"
+DISTRIB_DESCRIPTION="NOS 1.0 (64-bit)"
 EOF
 
-echo "NOS 1.0 Lite \n \l" > /etc/issue
-echo "nos-lite" > /etc/hostname
+echo "NOS 1.0 \n \l" > /etc/issue
+echo "nos" > /etc/hostname
 
-# Customize Calamares branding strings if calamares-settings-debian is installed
+# Customize Calamares installer display branding strings safely
 BRANDING_FILE="/etc/calamares/branding/debian/branding.desc"
 if [ -f "$BRANDING_FILE" ]; then
-    sed -i 's/Debian GNU\/Linux/NOS 1.0 Lite/g' "$BRANDING_FILE" || true
-    sed -i 's/Debian/NOS Lite/g' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*productName:.*/    productName:         NOS 1.0/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*shortProductName:.*/    shortProductName:    NOS/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*version:.*/    version:             1.0/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*shortVersion:.*/    shortVersion:        1.0/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*versionedName:.*/    versionedName:       NOS 1.0/' "$BRANDING_FILE" || true
+    sed -i 's/^[[:space:]]*shortVersionedName:.*/    shortVersionedName:  NOS 1.0/' "$BRANDING_FILE" || true
 fi
 
-# Slim down image size (strip apt lists and man/doc cache where safe)
+# Slim down image size (strip apt lists and deb cache)
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb

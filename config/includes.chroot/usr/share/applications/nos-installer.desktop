@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Install NOS 1.0 Lite
+Name=Install NOS 1.0
 GenericName=OS Hard Drive Installer
-Comment=Permanently install NOS 1.0 Lite to your hard drive or SSD
+Comment=Permanently install NOS 1.0 to your hard drive or SSD
 Exec=/usr/local/bin/nos-installer
 Icon=/usr/share/pixmaps/nos-installer.svg
 Terminal=false

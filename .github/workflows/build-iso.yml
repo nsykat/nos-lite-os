@@ -1,4 +1,4 @@
-name: Build NOS 1.0 Lite ISO
+name: Build NOS 1.0 ISO
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-iso:
-    name: Build nos-lite-1.0-amd64.iso
+    name: Build nos-1.0-amd64.iso
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
@@ -32,23 +32,23 @@ jobs:
           mkdir -p output
           docker run --rm --privileged -v "$PWD:/workspace" nos-iso-builder
           ls -lh output/
-          sha256sum output/nos-lite-1.0-amd64.iso > output/nos-lite-1.0-amd64.iso.sha256
-          cat output/nos-lite-1.0-amd64.iso.sha256
+          sha256sum output/nos-1.0-amd64.iso > output/nos-1.0-amd64.iso.sha256
+          cat output/nos-1.0-amd64.iso.sha256
 
       - name: Publish Bootable ISO to Private Repo Release (Supports up to 2 GB)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0-lite"
+          TAG="v1.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
-              output/nos-lite-1.0-amd64.iso \
-              output/nos-lite-1.0-amd64.iso.sha256 \
+              output/nos-1.0-amd64.iso \
+              output/nos-1.0-amd64.iso.sha256 \
               --clobber
           else
             gh release create "$TAG" \
-              output/nos-lite-1.0-amd64.iso \
-              output/nos-lite-1.0-amd64.iso.sha256 \
-              --title "NOS 1.0 Lite (64-bit Debian macOS Edition)" \
-              --notes "Bootable 64-bit Debian Bookworm macOS-Edition Live & Installable ISO optimized for 1 GB RAM minimum (includes Google Chrome, VS Code, Google Antigravity CLI/launcher, and VLC)."
+              output/nos-1.0-amd64.iso \
+              output/nos-1.0-amd64.iso.sha256 \
+              --title "NOS 1.0 (64-bit Debian macOS Edition)" \
+              --notes "Bootable 64-bit Debian Bookworm macOS-Edition Live & Installable ISO optimized for 1 GB RAM minimum (includes Google Chrome, VS Code, Google Antigravity CLI/launcher, VLC, and offline BIOS/UEFI Calamares installer)."
           fi

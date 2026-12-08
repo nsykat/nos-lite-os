@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# NOS 1.0 Lite (64-bit Debian Bookworm, macOS Edition) — Master ISO Build Script
+# NOS 1.0 (64-bit Debian Bookworm, macOS Desktop) — Master ISO Build Script
 # Works cleanly inside WSL2 (Debian/Ubuntu) or Docker on Windows & Linux.
 # ==============================================================================
 set -euo pipefail
@@ -8,7 +8,7 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_DIR="${PROJECT_DIR}/output"
 WORK_DIR="/var/tmp/nos-live-build"
-ISO_NAME="nos-lite-1.0-amd64.iso"
+ISO_NAME="nos-1.0-amd64.iso"
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "[ERROR] Please run build.sh as root (e.g., sudo ./build.sh)"
@@ -16,7 +16,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 echo "============================================================"
-echo " Building NOS 1.0 Lite (amd64 | Debian Bookworm | 1GB RAM)  "
+echo " Building NOS 1.0 (amd64 | Debian Bookworm | 1GB RAM Ready) "
 echo "============================================================"
 
 # 1. Ensure Debian live-build dependencies are installed on the host/WSL2
@@ -24,7 +24,7 @@ export DEBIAN_FRONTEND=noninteractive
 if ! command -v lb >/dev/null 2>&1; then
     echo "[1/5] Installing live-build, debootstrap, and xorriso..."
     apt-get update
-    apt-get install -y live-build debootstrap squashfs-tools xorriso isolinux syslinux-efi grub-pc-bin grub-efi-amd64-bin mtools dosfstools rsync
+    apt-get install -y live-build debootstrap squashfs-tools xorriso isolinux syslinux-efi grub-pc-bin grub-efi-amd64-bin mtools dosfstools librsvg2-bin rsync
 fi
 
 # 2. Stage inside native Linux ext4 filesystem (/var/tmp) so chroot/mknod works even when source is on Windows NTFS (/mnt/d)
@@ -35,7 +35,7 @@ mkdir -p "${WORK_DIR}" "${OUTPUT_DIR}"
 cd "${WORK_DIR}"
 
 # 3. Initialize Debian Bookworm amd64 live-build configuration
-echo "[3/5] Running lb config for NOS 1.0 Lite..."
+echo "[3/5] Running lb config for NOS 1.0..."
 lb config noauto \
     --architectures amd64 \
     --distribution bookworm \
@@ -45,10 +45,10 @@ lb config noauto \
     --apt-recommends false \
     --apt-indices false \
     --memtest none \
-    --iso-application "NOS 1.0 Lite" \
+    --iso-application "NOS 1.0" \
     --iso-publisher "NOS Project" \
-    --iso-volume "NOS_LITE_1_0" \
-    --bootappend-live "boot=live components quiet splash hostname=nos-lite username=nos user-fullname=NOS-User swap=true"
+    --iso-volume "NOS_1_0" \
+    --bootappend-live "boot=live components quiet splash hostname=nos username=nos user-fullname=NOS-User swap=true"
 
 # 4. Overlay NOS custom package lists, hooks, and macOS desktop files
 echo "[4/5] Copying NOS custom configurations & fixing line endings/permissions..."
@@ -70,7 +70,7 @@ chmod +x "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
 chmod +x "${WORK_DIR}/config/includes.chroot/etc/skel/.config/openbox/autostart" || true
 
 # 5. Build the bootable hybrid ISO
-echo "[5/5] Building bootable SquashFS & ISO image (this takes ~10-20 minutes)..."
+echo "[5/5] Building bootable SquashFS & ISO image (this takes ~15-20 minutes)..."
 lb build
 
 if [ -f "live-image-amd64.hybrid.iso" ]; then

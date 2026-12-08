@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "[NOS] Customizing BIOS (ISOLINUX) & UEFI (GRUB) boot menus and splash screen..."
+echo "[NOS] Customizing BIOS (ISOLINUX) & UEFI (GRUB) boot menus and splash screen for NOS 1.0..."
 
 if [ -d "live" ]; then
     BIN_ROOT="."
@@ -19,44 +19,44 @@ INITRD_PATH=$(ls "$BIN_ROOT"/live/initrd* 2>/dev/null | sort -V | tail -n 1 || t
 if [ -n "$VMLINUZ_PATH" ] && [ -n "$INITRD_PATH" ]; then
     VMLINUZ_FILE="/live/$(basename "$VMLINUZ_PATH")"
     INITRD_FILE="/live/$(basename "$INITRD_PATH")"
-    BOOT_ARGS="boot=live components quiet splash hostname=nos-lite username=nos user-fullname=NOS-User swap=true"
+    BOOT_ARGS="boot=live components quiet splash hostname=nos username=nos user-fullname=NOS-User swap=true"
 
     # 1. Update BIOS / ISOLINUX Boot Menu (isolinux/live.cfg)
     if [ -d "$BIN_ROOT/isolinux" ]; then
         cat << EOF > "$BIN_ROOT/isolinux/live.cfg"
 label live-nos
-	menu label ^Try NOS 1.0 Lite (Live macOS Desktop)
+	menu label ^Try NOS 1.0 (Live Desktop)
 	menu default
 	linux $VMLINUZ_FILE
 	initrd $INITRD_FILE
 	append $BOOT_ARGS
 
 label install-nos
-	menu label ^Install NOS 1.0 Lite to Hard Drive
+	menu label ^Install NOS 1.0 to Hard Drive
 	linux $VMLINUZ_FILE
 	initrd $INITRD_FILE
 	append $BOOT_ARGS nos_install=1
 
 label live-nos-failsafe
-	menu label NOS 1.0 Lite (^Fail-Safe Mode)
+	menu label NOS 1.0 (^Fail-Safe Mode)
 	linux $VMLINUZ_FILE
 	initrd $INITRD_FILE
-	append boot=live components memtest noapic noapm nodma nomce nolapic nosmp nosplash vga=788 hostname=nos-lite username=nos
+	append boot=live components memtest noapic noapm nodma nomce nolapic nosmp nosplash vga=788 hostname=nos username=nos
 EOF
         for CFG in "$BIN_ROOT"/isolinux/*.cfg; do
-            [ -f "$CFG" ] && sed -i 's/Debian GNU\/Linux/NOS 1.0 Lite/g' "$CFG" || true
+            [ -f "$CFG" ] && sed -i 's/Debian GNU\/Linux/NOS 1.0/g' "$CFG" || true
         done
     fi
 
     # 2. Update UEFI / GRUB Boot Menu (boot/grub/grub.cfg)
     if [ -f "$BIN_ROOT/boot/grub/grub.cfg" ]; then
-        sed -i 's/Debian GNU\/Linux/NOS 1.0 Lite/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
-        sed -i 's/Live system (amd64)/Try NOS 1.0 Lite (Live macOS Desktop)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
-        sed -i 's/Live system (amd64 fail-safe mode)/NOS 1.0 Lite (Fail-Safe Mode)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Debian GNU\/Linux/NOS 1.0/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Live system (amd64)/Try NOS 1.0 (Live Desktop)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Live system (amd64 fail-safe mode)/NOS 1.0 (Fail-Safe Mode)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
 
         cat << EOF >> "$BIN_ROOT/boot/grub/grub.cfg"
 
-menuentry "Install NOS 1.0 Lite to Hard Drive" --hotkey=i {
+menuentry "Install NOS 1.0 to Hard Drive" --hotkey=i {
 	linux	$VMLINUZ_FILE $BOOT_ARGS nos_install=1
 	initrd	$INITRD_FILE
 }
@@ -64,7 +64,7 @@ EOF
     fi
 fi
 
-# 3. Render Custom 640x480 NOS 1.0 Lite Boot Splash (replaces yellow Debian construction helmet!)
+# 3. Render Custom 640x480 NOS 1.0 Boot Splash
 if command -v rsvg-convert >/dev/null 2>&1; then
     SPLASH_SVG="/tmp/nos-boot-splash.svg"
     cat << 'EOF' > "$SPLASH_SVG"
@@ -84,8 +84,8 @@ if command -v rsvg-convert >/dev/null 2>&1; then
   <path d="M0,360 C180,310 340,420 640,330 L640,480 L0,480 Z" fill="#1e293b" fill-opacity="0.55"/>
   <rect x="44" y="38" width="64" height="64" rx="16" fill="url(#badge)"/>
   <path d="M62 86V54L90 86V54" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="126" y="68" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="bold">NOS 1.0 Lite</text>
-  <text x="126" y="95" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="14">64-bit Debian Minimal  |  macOS Desktop  |  1 GB RAM Optimized</text>
+  <text x="126" y="68" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="bold">NOS 1.0</text>
+  <text x="126" y="95" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="14">64-bit Debian System  |  macOS Desktop  |  1 GB RAM Ready</text>
 </svg>
 EOF
     if [ -d "$BIN_ROOT/isolinux" ]; then

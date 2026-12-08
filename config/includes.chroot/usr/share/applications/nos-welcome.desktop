@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=NOS Welcome & Tweaks
-Comment=NOS 1.0 Lite Control Center, RAM Status & OS Installer
+Comment=NOS 1.0 Control Center, RAM Status & OS Installer
 Exec=/usr/local/bin/nos-welcome
-Icon=preferences-system
+Icon=/usr/share/pixmaps/nos-logo.svg
 Terminal=false
 Categories=System;Settings;
