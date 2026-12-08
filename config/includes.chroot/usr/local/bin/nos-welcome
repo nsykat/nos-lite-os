@@ -11,7 +11,7 @@ ACTION=$(yad --title="Welcome to NOS 1.0" \
     --form \
     --field="Install NOS 1.0 to Hard Drive:fbtn" "/usr/local/bin/nos-installer" \
     --field="Open Software Manager (Synaptic):fbtn" "/usr/local/bin/nos-synaptic" \
-    --field="User Profile & Account Settings:fbtn" "/usr/local/bin/nos-profile" \
+    --field="User Profile and Account Settings:fbtn" "/usr/local/bin/nos-profile" \
     --field="Power / Shut Down / Restart:fbtn" "/usr/local/bin/nos-power" \
     --field="Don't show automatically at login:chk" "FALSE" \
     --button="Close:0")

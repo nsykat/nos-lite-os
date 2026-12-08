@@ -13,6 +13,11 @@ yad --title="About This NOS" \
     --image="/usr/share/pixmaps/nos-logo.svg" \
     --width=440 --height=280 --center \
     --text="<b><big>NOS 1.0</big></b>\n<i>macOS Edition • Debian 12 (Bookworm) 64-bit</i>\n\n<b>Processor:</b> $CPU_MODEL\n<b>Memory:</b> $RAM_TOTAL Physical ($RAM_USED in use)\n<b>Compressed Swap:</b> $ZRAM_TOTAL active\n<b>Kernel:</b> Linux $KERNEL_VER\n" \
-    --button="Activity Monitor:lxtask" \
-    --button="System Tweaks:/usr/local/bin/nos-welcome" \
+    --button="Activity Monitor:2" \
+    --button="System Tweaks:4" \
     --button="OK:0"
+
+case "$?" in
+    2) exec lxtask ;;
+    4) exec /usr/local/bin/nos-welcome ;;
+esac

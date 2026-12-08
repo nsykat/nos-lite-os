@@ -23,10 +23,10 @@ OUT=$(yad --title="NOS User Profile — $CURRENT_USER" \
     --field="Display Name:" "$FULL_NAME" \
     --field="Change Account Password:fbtn" "lxterminal -t 'Change Password' -e sh -c 'passwd; echo; read -p \"Press Enter to close...\" _'" \
     --field="Open Home Folder ($HOME):fbtn" "pcmanfm $HOME" \
-    --field="Appearance & Theme Settings:fbtn" "lxappearance" \
+    --field="Appearance and Theme Settings:fbtn" "lxappearance" \
     --field="Lock / Switch User:fbtn" "dm-tool switch-to-greeter" \
     --button="Power / Turn Off...:2" \
-    --button="Save & Close:0")
+    --button="Save and Close:0")
 
 RET=$?
 if [ "$RET" -eq 2 ]; then
@@ -34,6 +34,6 @@ if [ "$RET" -eq 2 ]; then
 elif [ "$RET" -eq 0 ] && [ -n "$OUT" ]; then
     NEW_NAME=$(echo "$OUT" | cut -d'|' -f1 | tr -d ',:')
     if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$FULL_NAME" ]; then
-        pkexec usermod -c "$NEW_NAME" "$CURRENT_USER" || true
+        sudo -n usermod -c "$NEW_NAME" "$CURRENT_USER" 2>/dev/null || pkexec usermod -c "$NEW_NAME" "$CURRENT_USER" || true
     fi
 fi
