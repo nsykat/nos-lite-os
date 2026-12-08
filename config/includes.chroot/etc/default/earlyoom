@@ -1,4 +1,4 @@
 # NOS 1.0 Lite - earlyoom Anti-Freeze Configuration
 # Protects desktop shell AND code editors; prefers reclaiming runaway Chrome tabs first.
 
-EARLYOOM_ARGS="-m 4 -s 8 -r 60 --avoid '(^|/)(init|systemd|Xorg|lightdm|openbox|tint2|plank|nm-applet|code|Antigravity|agy)$' --prefer '(^|/)(chrome|chromium|firefox|Web Content|Isolated Web Co)$'"
+EARLYOOM_ARGS="-m 4 -s 8 -r 60 --avoid '(^|/)(init|systemd|Xorg|lightdm|openbox|tint2|plank|nm-applet|code|Antigravity|agy|wps|et|wpp|wpspdf)$' --prefer '(^|/)(chrome|chromium|firefox|Web Content|Isolated Web Co)$'"

@@ -35,6 +35,8 @@ if [ -f "$BRANDING_FILE" ]; then
     sed -i 's/^[[:space:]]*shortVersionedName:.*/    shortVersionedName:  NOS 1.0/' "$BRANDING_FILE" || true
 fi
 
-# Slim down image size (strip apt lists and deb cache)
+# Slim down image size so full suite (Chrome + VS Code + WPS Office + VLC) stays compact (< 1.8 GiB)
 apt-get clean
-rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb /usr/share/man/* /usr/share/info/* /usr/share/lintian/*
+find /usr/share/doc -depth -type f ! -name copyright -delete 2>/dev/null || true
+find /usr/share/doc -empty -delete 2>/dev/null || true

@@ -1,0 +1,69 @@
+#!/bin/sh
+# NOS 1.0 - Graphical Software Center (Curated App Store + .deb Installer + Synaptic)
+# Runs natively in user session so it opens instantaneously with zero pkexec X11 issues.
+
+pkg_status() {
+    if dpkg -s "$1" 2>/dev/null | grep -q "^Status: install ok installed"; then
+        echo "Installed"
+    else
+        echo "Available"
+    fi
+}
+
+while true; do
+    SELECTION=$(yad --list --checklist \
+        --title="NOS 1.0 Software Center" \
+        --window-icon="system-software-install" \
+        --width=720 --height=480 --center \
+        --text="<b><big>NOS 1.0 Software Center</big></b>\nSelect applications below to install or update, install a local <b>.deb</b> file, or launch Synaptic." \
+        --column="Select" --column="Package" --column="Application" --column="Category" --column="Status" \
+        --hide-column=2 --print-column=2 --separator=" " \
+        FALSE "wps-office" "WPS Office Suite (Writer, Calc, Slides, PDF)" "Office" "$(pkg_status wps-office)" \
+        FALSE "google-chrome-stable" "Google Chrome Web Browser" "Internet" "$(pkg_status google-chrome-stable)" \
+        FALSE "code" "Visual Studio Code IDE" "Development" "$(pkg_status code)" \
+        FALSE "vlc" "VLC Media Player" "Multimedia" "$(pkg_status vlc)" \
+        FALSE "firefox-esr" "Mozilla Firefox ESR Browser" "Internet" "$(pkg_status firefox-esr)" \
+        FALSE "telegram-desktop" "Telegram Desktop Messenger" "Internet" "$(pkg_status telegram-desktop)" \
+        FALSE "qbittorrent" "qBittorrent Client" "Internet" "$(pkg_status qbittorrent)" \
+        FALSE "filezilla" "FileZilla FTP and SFTP Client" "Internet" "$(pkg_status filezilla)" \
+        FALSE "libreoffice" "LibreOffice Full Suite" "Office" "$(pkg_status libreoffice)" \
+        FALSE "gimp" "GIMP Photo and Image Editor" "Graphics" "$(pkg_status gimp)" \
+        FALSE "inkscape" "Inkscape Vector Graphics Studio" "Graphics" "$(pkg_status inkscape)" \
+        FALSE "obs-studio" "OBS Studio Screen Recorder" "Multimedia" "$(pkg_status obs-studio)" \
+        FALSE "audacity" "Audacity Audio Studio" "Multimedia" "$(pkg_status audacity)" \
+        FALSE "git" "Git Version Control" "Development" "$(pkg_status git)" \
+        FALSE "python3-pip" "Python 3 and Pip Package Manager" "Development" "$(pkg_status python3-pip)" \
+        FALSE "nodejs" "Node.js JavaScript Runtime" "Development" "$(pkg_status nodejs)" \
+        FALSE "build-essential" "GCC / C++ Compiler Toolchain" "Development" "$(pkg_status build-essential)" \
+        FALSE "bleachbit" "BleachBit System Cleaner" "System" "$(pkg_status bleachbit)" \
+        --button="Advanced Synaptic Manager:4" \
+        --button="Install Local .deb File:6" \
+        --button="Close:2" \
+        --button="Install Checked Apps:0")
+
+    RET=$?
+    case "$RET" in
+        0)
+            PKGS=$(echo "$SELECTION" | tr '|' ' ' | xargs)
+            if [ -n "$PKGS" ]; then
+                lxterminal -t "NOS Software Center — Installing Apps" -e sh -c "echo 'Updating package lists and installing: $PKGS'; echo; sudo apt-get update && sudo apt-get install -y $PKGS; echo; read -p 'Done! Press Enter to return to Software Center...' _"
+            else
+                yad --info --title="No Apps Checked" --width=340 --center \
+                    --text="Please check one or more boxes in the <b>Select</b> column first."
+            fi
+            ;;
+        4)
+            /usr/local/bin/nos-synaptic &
+            exit 0
+            ;;
+        6)
+            DEB_FILE=$(yad --file --title="Select a .deb Package to Install" --width=640 --height=420 --center --file-filter="Debian Packages (*.deb) | *.deb")
+            if [ -n "$DEB_FILE" ] && [ -f "$DEB_FILE" ]; then
+                lxterminal -t "Installing $(basename "$DEB_FILE")" -e sh -c "echo 'Installing local package: $DEB_FILE'; echo; sudo apt-get update; sudo apt-get install -y \"$DEB_FILE\"; echo; read -p 'Finished! Press Enter to close...' _"
+            fi
+            ;;
+        *)
+            exit 0
+            ;;
+    esac
+done

@@ -42,6 +42,7 @@ lb config noauto \
     --debian-installer false \
     --archive-areas "main contrib non-free non-free-firmware" \
     --binary-images iso-hybrid \
+    --chroot-squashfs-compression-type xz \
     --apt-recommends false \
     --apt-indices false \
     --memtest none \

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NOS Software Center
+GenericName=App Store and Package Installer
+Comment=Browse and install applications, .deb packages, and updates on NOS 1.0
+Exec=/usr/local/bin/nos-software-center
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+StartupNotify=true

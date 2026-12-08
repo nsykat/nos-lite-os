@@ -54,11 +54,17 @@ create_dockitem "01-finder" "/usr/share/applications/pcmanfm.desktop"
 create_dockitem "02-chrome" "/usr/share/applications/google-chrome.desktop"
 create_dockitem "03-antigravity" "/usr/share/applications/antigravity.desktop"
 create_dockitem "04-vscode" "/usr/share/applications/code.desktop"
-create_dockitem "05-vlc" "/usr/share/applications/vlc.desktop"
-create_dockitem "06-terminal" "/usr/share/applications/lxterminal.desktop"
-create_dockitem "07-monitor" "/usr/share/applications/lxtask.desktop"
-create_dockitem "08-welcome" "/usr/share/applications/nos-welcome.desktop"
-create_dockitem "09-installer" "/usr/share/applications/nos-installer.desktop"
+for WPS_APP in /usr/share/applications/wps-office-prometheus.desktop /usr/share/applications/wps-office-wps.desktop; do
+    if [ -f "$WPS_APP" ]; then
+        create_dockitem "05-wps" "$WPS_APP"
+        break
+    fi
+done
+create_dockitem "06-vlc" "/usr/share/applications/vlc.desktop"
+create_dockitem "07-store" "/usr/share/applications/nos-software-center.desktop"
+create_dockitem "08-terminal" "/usr/share/applications/lxterminal.desktop"
+create_dockitem "09-monitor" "/usr/share/applications/lxtask.desktop"
+create_dockitem "10-installer" "/usr/share/applications/nos-installer.desktop"
 
 # Compile system-wide dconf defaults for Plank so icon order, size, zoom & translucent theme apply cleanly
 mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
