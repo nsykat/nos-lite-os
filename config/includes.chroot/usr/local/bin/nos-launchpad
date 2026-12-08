@@ -1,0 +1,3 @@
+#!/bin/sh
+# NOS 1.0 - macOS Launchpad Full-Screen App Grid
+exec rofi -show drun -theme "$HOME/.config/rofi/launchpad.rasi"

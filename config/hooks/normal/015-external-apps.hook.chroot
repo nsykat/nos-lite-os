@@ -43,6 +43,19 @@ if curl -fsSL https://github.com/dv-anomaly/ttf-wps-fonts/archive/refs/heads/mas
 fi
 rm -rf /tmp/wps-fonts-dl
 
+# 2c. macOS Sonoma WhiteSur Squircle Icon Pack & WhiteSur-Dark GTK Theme (0 MB RAM overhead)
+echo "[NOS] Installing WhiteSur macOS Sonoma squircle icons and GTK theme..."
+mkdir -p /tmp/whitesur-icons /tmp/whitesur-gtk /usr/share/icons /usr/share/themes
+curl -fsSL --retry 3 https://github.com/vinceliuice/WhiteSur-icon-theme/archive/refs/heads/master.tar.gz \
+    | tar -xz -C /tmp/whitesur-icons --strip-components=1
+(cd /tmp/whitesur-icons && bash ./install.sh -d /usr/share/icons -a)
+rm -rf /tmp/whitesur-icons
+
+curl -fsSL --retry 3 https://github.com/vinceliuice/WhiteSur-gtk-theme/archive/refs/heads/master.tar.gz \
+    | tar -xz -C /tmp/whitesur-gtk --strip-components=1
+(cd /tmp/whitesur-gtk && bash ./install.sh -d /usr/share/themes -c Dark)
+rm -rf /tmp/whitesur-gtk
+
 # 3. Google Antigravity CLI (agy) & Desktop IDE Integration
 echo "[NOS] Setting up Google Antigravity CLI & IDE..."
 if curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh; then

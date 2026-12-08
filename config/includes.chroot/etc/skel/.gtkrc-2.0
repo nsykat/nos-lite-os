@@ -1,5 +1,5 @@
-gtk-theme-name="Arc-Dark"
-gtk-icon-theme-name="Papirus-Dark"
+gtk-theme-name="WhiteSur-Dark"
+gtk-icon-theme-name="WhiteSur-dark"
 gtk-font-name="Inter 10"
 gtk-cursor-theme-name="Adwaita"
 gtk-toolbar-style=GTK_TOOLBAR_ICONS

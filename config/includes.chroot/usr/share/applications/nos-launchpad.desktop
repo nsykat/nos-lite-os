@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Launchpad
+GenericName=Application Grid
+Comment=macOS Launchpad full-screen application grid
+Exec=/usr/local/bin/nos-launchpad
+Icon=/usr/share/pixmaps/nos-launchpad.svg
+Terminal=false
+Categories=Utility;
+StartupNotify=false

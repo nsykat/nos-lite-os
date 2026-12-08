@@ -1,38 +1,46 @@
 #!/bin/sh
 set -e
 
-echo "[NOS] Configuring macOS-style Plank dock, dconf defaults, SVG icon caches, and LightDM..."
+echo "[NOS] Configuring macOS Sonoma Plank glass dock, WhiteSur icons, dconf defaults, and LightDM..."
 
 # Set Openbox as the default X session
 update-alternatives --set x-session-manager /usr/bin/openbox-session || true
 
-# Refresh GTK SVG/PNG icon caches so Papirus-Dark & dock icons never fall back to legacy icons
-for ICON_DIR in /usr/share/icons/Papirus-Dark /usr/share/icons/Papirus /usr/share/icons/hicolor; do
+# Refresh GTK SVG/PNG icon caches for WhiteSur macOS squircle icons
+for ICON_DIR in /usr/share/icons/WhiteSur-dark /usr/share/icons/WhiteSur /usr/share/icons/hicolor; do
     if [ -d "$ICON_DIR" ]; then
         gtk-update-icon-cache -f -t "$ICON_DIR" || true
     fi
 done
 
-# Configure LightDM GTK Greeter with NOS macOS dark theme, avatar, clock & power menu
+# Configure LightDM GTK Greeter with NOS macOS Sonoma dark theme, custom background & logo
 mkdir -p /etc/lightdm
 cat << 'EOF' > /etc/lightdm/lightdm-gtk-greeter.conf
 [greeter]
 background=/usr/share/backgrounds/nos-background.jpg
 default-user-image=/usr/share/pixmaps/nos-logo.png
-theme-name=Arc-Dark
-icon-theme-name=Papirus-Dark
+theme-name=WhiteSur-Dark
+icon-theme-name=WhiteSur-dark
 font-name=Inter 10
 indicators=~host;~spacer;~clock;~spacer;~session;~power
 clock-format=%a %b %-d  %-I:%M %p
 position=50%,center 50%,center
 EOF
 
-# Pre-populate Plank Dock launchers in /etc/skel in exact macOS dock order
+# Pre-populate Plank Dock launchers in /etc/skel in authentic macOS Sonoma order
 DOCK_DIR="/etc/skel/.config/plank/dock1/launchers"
 mkdir -p "$DOCK_DIR"
 rm -f "$DOCK_DIR"/*.dockitem
 
 DOCK_ITEMS_LIST=""
+
+append_dock_name() {
+    if [ -z "$DOCK_ITEMS_LIST" ]; then
+        DOCK_ITEMS_LIST="'$1.dockitem'"
+    else
+        DOCK_ITEMS_LIST="$DOCK_ITEMS_LIST, '$1.dockitem'"
+    fi
+}
 
 create_dockitem() {
     NAME="$1"
@@ -42,31 +50,37 @@ create_dockitem() {
 [PlankDockItemPreferences]
 Launcher=file://$DESKTOP_FILE
 EOF
-        if [ -z "$DOCK_ITEMS_LIST" ]; then
-            DOCK_ITEMS_LIST="'$NAME.dockitem'"
-        else
-            DOCK_ITEMS_LIST="$DOCK_ITEMS_LIST, '$NAME.dockitem'"
-        fi
+        append_dock_name "$NAME"
     fi
 }
 
 create_dockitem "01-finder" "/usr/share/applications/pcmanfm.desktop"
-create_dockitem "02-chrome" "/usr/share/applications/google-chrome.desktop"
-create_dockitem "03-antigravity" "/usr/share/applications/antigravity.desktop"
-create_dockitem "04-vscode" "/usr/share/applications/code.desktop"
+create_dockitem "02-launchpad" "/usr/share/applications/nos-launchpad.desktop"
+create_dockitem "03-chrome" "/usr/share/applications/google-chrome.desktop"
+create_dockitem "04-antigravity" "/usr/share/applications/antigravity.desktop"
+create_dockitem "05-vscode" "/usr/share/applications/code.desktop"
 for WPS_APP in /usr/share/applications/wps-office-prometheus.desktop /usr/share/applications/wps-office-wps.desktop; do
     if [ -f "$WPS_APP" ]; then
-        create_dockitem "05-wps" "$WPS_APP"
+        create_dockitem "06-wps" "$WPS_APP"
         break
     fi
 done
-create_dockitem "06-vlc" "/usr/share/applications/vlc.desktop"
-create_dockitem "07-store" "/usr/share/applications/nos-software-center.desktop"
-create_dockitem "08-terminal" "/usr/share/applications/lxterminal.desktop"
-create_dockitem "09-monitor" "/usr/share/applications/lxtask.desktop"
-create_dockitem "10-installer" "/usr/share/applications/nos-installer.desktop"
+create_dockitem "07-vlc" "/usr/share/applications/vlc.desktop"
+create_dockitem "08-store" "/usr/share/applications/nos-software-center.desktop"
+create_dockitem "09-terminal" "/usr/share/applications/lxterminal.desktop"
+create_dockitem "10-monitor" "/usr/share/applications/lxtask.desktop"
+create_dockitem "11-installer" "/usr/share/applications/nos-installer.desktop"
 
-# Compile system-wide dconf defaults for Plank so icon order, size, zoom & translucent theme apply cleanly
+# Add authentic macOS Trash Can docklet at the right end of the Plank dock
+if [ -f /usr/lib/x86_64-linux-gnu/plank/docklets/libdocklet-trash.so ] || ls /usr/lib/*/plank/docklets/libdocklet-trash.so >/dev/null 2>&1; then
+    cat << 'EOF' > "$DOCK_DIR/12-trash.dockitem"
+[PlankDockItemPreferences]
+Launcher=docklet://trash
+EOF
+    append_dock_name "12-trash"
+fi
+
+# Compile system-wide dconf defaults for Plank using our floating rounded NOS-Sonoma glass theme
 mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
 cat << 'EOF' > /etc/dconf/profile/user
 user-db:user
@@ -78,12 +92,12 @@ cat << EOF > /etc/dconf/db/local.d/01-nos-plank
 alignment='center'
 dock-items=[$DOCK_ITEMS_LIST]
 hide-mode='intellihide'
-icon-size=44
+icon-size=48
 pinned-only=false
 position='bottom'
-theme='Gtk+'
+theme='NOS-Sonoma'
 zoom-enabled=true
-zoom-percent=130
+zoom-percent=138
 EOF
 
 dconf update || true

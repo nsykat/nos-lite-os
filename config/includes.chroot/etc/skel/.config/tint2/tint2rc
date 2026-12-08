@@ -1,16 +1,17 @@
 # NOS 1.0 Lite - Tint2 macOS Top Status, Profile & Power Bar
 
-# Background 1: Top Bar Dark Translucent Slate
+# Background 1: Frosted Translucent macOS Sonoma Top Menu Bar
 rounded = 0
-border_width = 0
-background_color = #161922 90
-border_color = #2a3040 100
+border_width = 1
+border_sides = B
+background_color = #0e1320 76
+border_color = #ffffff 16
 
-# Background 2: Hover / Active Pill
+# Background 2: Hover / Active Frosted Pill
 rounded = 6
 border_width = 0
-background_color = #2d3448 92
-border_color = #4c566a 100
+background_color = #ffffff 16
+border_color = #ffffff 24
 
 # Panel Layout:
 # P = NOS Logo Menu | P = Search | T = Active Window | F = Spacer | S = Tray | C = Clock | E = User Profile | P = Power/Turn Off

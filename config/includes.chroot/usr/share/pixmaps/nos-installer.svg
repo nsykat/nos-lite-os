@@ -5,7 +5,8 @@
       <stop offset="100%" stop-color="#0284c7"/>
     </linearGradient>
   </defs>
-  <rect x="12" y="12" width="104" height="104" rx="24" fill="url(#disk)"/>
-  <path d="M64 30V74M64 74L46 56M64 74L82 56" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="34" y="88" width="60" height="10" rx="5" fill="#ffffff" fill-opacity="0.9"/>
+  <rect x="14" y="14" width="100" height="100" rx="22.5" fill="url(#disk)"/>
+  <rect x="14.5" y="14.5" width="99" height="99" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1"/>
+  <path d="M64 34V73M64 73L48 57M64 73L80 57" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="38" y="85" width="52" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.92"/>
 </svg>

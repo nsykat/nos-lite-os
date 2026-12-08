@@ -6,7 +6,8 @@
       <stop offset="100%" stop-color="#06b6d4"/>
     </linearGradient>
   </defs>
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#ag)"/>
-  <path d="M64 26L94 96H78L71 79H57L50 96H34L64 26ZM64 47L59 65H69L64 47Z" fill="#ffffff"/>
-  <circle cx="94" cy="34" r="7" fill="#38bdf8"/>
+  <rect x="14" y="14" width="100" height="100" rx="22.5" fill="url(#ag)"/>
+  <rect x="14.5" y="14.5" width="99" height="99" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1"/>
+  <path d="M64 33L89 91H75.5L69.8 77H58.2L52.5 91H39L64 33ZM64 51L59.8 65.5H68.2L64 51Z" fill="#ffffff"/>
+  <circle cx="89" cy="39" r="6" fill="#38bdf8"/>
 </svg>

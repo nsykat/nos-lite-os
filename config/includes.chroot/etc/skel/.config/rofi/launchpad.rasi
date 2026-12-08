@@ -1,0 +1,74 @@
+configuration {
+    modi: "drun";
+    show-icons: true;
+    icon-theme: "WhiteSur-dark";
+    font: "Inter Medium 10";
+    display-drun: "⌕ Search Applications";
+    drun-display-format: "{name}";
+}
+
+* {
+    bg: #0b101ed8;
+    search-bg: #1c2438cc;
+    fg: #f0f4fcff;
+    accent: #3b82f688;
+    background-color: transparent;
+    text-color: @fg;
+}
+
+window {
+    fullscreen: true;
+    background-color: @bg;
+    padding: 60px 110px;
+}
+
+mainbox {
+    children: [ inputbar, listview ];
+    spacing: 36px;
+}
+
+inputbar {
+    children: [ prompt, entry ];
+    background-color: @search-bg;
+    border: 1px;
+    border-color: #ffffff30;
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin: 0px 32%;
+    spacing: 10px;
+}
+
+prompt {
+    text-color: #93c5fdff;
+}
+
+listview {
+    columns: 6;
+    lines: 3;
+    spacing: 22px;
+    cycle: false;
+    dynamic: true;
+    layout: vertical;
+    flow: horizontal;
+}
+
+element {
+    orientation: vertical;
+    padding: 16px 8px;
+    border-radius: 16px;
+    spacing: 10px;
+}
+
+element selected {
+    background-color: @accent;
+}
+
+element-icon {
+    size: 64px;
+    horizontal-align: 0.5;
+}
+
+element-text {
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+}

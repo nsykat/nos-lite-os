@@ -1,68 +1,70 @@
-# NOS-Dark Openbox-3 macOS Dark Window Decoration Theme (with Traffic-Light Button Hovers)
+# NOS-Dark Openbox-3 macOS Sonoma Window Theme (Circular Traffic-Light Dots + Symbol Hover Cutouts)
 
 border.width: 1
-padding.width: 8
-padding.height: 5
+padding.width: 10
+padding.height: 6
 window.handle.width: 0
 window.client.padding.width: 0
 window.label.text.justify: Center
 
-# Active Window Titlebar (Sleek Dark Slate matching macOS Top Bar)
+# Active Window Titlebar (Deep macOS Sonoma Dark Charcoal)
 window.active.title.bg: Flat Solid
-window.active.title.bg.color: #1e222e
+window.active.title.bg.color: #1c202b
 window.active.label.bg: Parentrelative
 window.active.label.text.color: #eceff4
-window.active.border.color: #343b4f
+window.active.border.color: #32394c
 
 # Inactive Window Titlebar
 window.inactive.title.bg: Flat Solid
-window.inactive.title.bg.color: #171a24
+window.inactive.title.bg.color: #161922
 window.inactive.label.bg: Parentrelative
-window.inactive.label.text.color: #7c869c
+window.inactive.label.text.color: #7a8499
 window.inactive.border.color: #252a38
 
-# Traffic-Light Window Buttons (Left Side: Close=Coral Red, Iconify=Amber, Maximize=Green)
+# Circular Traffic-Light Window Dots (Left Side: Red=#ff5f56, Yellow=#ffbd2e, Green=#28c840)
 window.active.button.unpressed.bg: Parentrelative
-window.active.button.unpressed.image.color: #cfd6e6
-window.active.button.pressed.bg: Flat Solid
-window.active.button.pressed.bg.color: #3b4252
+window.active.button.unpressed.image.color: #d8dee9
+window.active.button.pressed.bg: Parentrelative
 window.active.button.pressed.image.color: #ffffff
 window.active.button.disabled.bg: Parentrelative
-window.active.button.disabled.image.color: #4c566a
+window.active.button.disabled.image.color: #3e4556
+window.active.button.hover.bg: Parentrelative
 
 window.active.button.close.unpressed.image.color: #ff5f56
-window.active.button.close.hover.bg: Flat Solid
-window.active.button.close.hover.bg.color: #ff5f56
-window.active.button.close.hover.image.color: #1e222e
+window.active.button.close.hover.bg: Parentrelative
+window.active.button.close.hover.image.color: #ff5f56
+window.active.button.close.pressed.image.color: #e0483e
 
 window.active.button.iconify.unpressed.image.color: #ffbd2e
-window.active.button.iconify.hover.bg: Flat Solid
-window.active.button.iconify.hover.bg.color: #ffbd2e
-window.active.button.iconify.hover.image.color: #1e222e
+window.active.button.iconify.hover.bg: Parentrelative
+window.active.button.iconify.hover.image.color: #ffbd2e
+window.active.button.iconify.pressed.image.color: #dea123
 
-window.active.button.max.unpressed.image.color: #27c93f
-window.active.button.max.hover.bg: Flat Solid
-window.active.button.max.hover.bg.color: #27c93f
-window.active.button.max.hover.image.color: #1e222e
+window.active.button.max.unpressed.image.color: #28c840
+window.active.button.max.hover.bg: Parentrelative
+window.active.button.max.hover.image.color: #28c840
+window.active.button.max.pressed.image.color: #1aab29
 
+# Inactive windows show muted grey circles just like macOS Sonoma
 window.inactive.button.unpressed.bg: Parentrelative
-window.inactive.button.unpressed.image.color: #596275
+window.inactive.button.unpressed.image.color: #3e4556
 window.inactive.button.pressed.bg: Parentrelative
 window.inactive.button.disabled.bg: Parentrelative
-window.inactive.button.hover.bg: Flat Solid
-window.inactive.button.hover.bg.color: #2d3446
-window.inactive.button.hover.image.color: #eceff4
+window.inactive.button.hover.bg: Parentrelative
+window.inactive.button.close.hover.image.color: #ff5f56
+window.inactive.button.iconify.hover.image.color: #ffbd2e
+window.inactive.button.max.hover.image.color: #28c840
 
-# Openbox Menus
+# Openbox Context Menus
 menu.border.width: 1
-menu.border.color: #3b4252
+menu.border.color: #384157
 menu.title.bg: Flat Solid
-menu.title.bg.color: #1b1e28
-menu.title.text.color: #88c0d0
+menu.title.bg.color: #161b26
+menu.title.text.color: #93c5fd
 menu.items.bg: Flat Solid
-menu.items.bg.color: #1e222e
+menu.items.bg.color: #1c2130
 menu.items.text.color: #eceff4
 menu.items.disabled.text.color: #596275
 menu.items.active.bg: Flat Solid
-menu.items.active.bg.color: #4c8bf5
+menu.items.active.bg.color: #2563eb
 menu.items.active.text.color: #ffffff
