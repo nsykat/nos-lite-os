@@ -1,0 +1,12 @@
+#!/bin/sh
+# NOS 1.0 Lite - X11-Authorized Synaptic Package Manager Launcher
+
+xhost +SI:localuser:root >/dev/null 2>&1 || xhost +local:root >/dev/null 2>&1 || true
+
+if [ "$(id -u)" -eq 0 ]; then
+    exec /usr/sbin/synaptic "$@"
+elif sudo -n true 2>/dev/null; then
+    exec sudo -E env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" /usr/sbin/synaptic "$@"
+else
+    exec pkexec env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" /usr/sbin/synaptic "$@"
+fi

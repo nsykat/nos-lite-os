@@ -14,7 +14,7 @@
     <center>yes</center>
   </placement>
   <theme>
-    <name>Arc-Dark</name>
+    <name>NOS-Dark</name>
     <!-- macOS Traffic-Light Layout: Close (C), Minimize/Iconify (I), Maximize (M) on the LEFT, Label (L) -->
     <titleLayout>CIML</titleLayout>
     <keepBorder>yes</keepBorder>

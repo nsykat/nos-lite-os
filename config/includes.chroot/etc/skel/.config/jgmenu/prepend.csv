@@ -1,7 +1,8 @@
 About This NOS,/usr/local/bin/nos-about,/usr/share/pixmaps/nos-logo.svg
+Install NOS to Hard Drive...,/usr/local/bin/nos-installer,/usr/share/pixmaps/nos-installer.svg
 ^sep()
 System Settings...,/usr/local/bin/nos-welcome,preferences-system
 User Profile...,/usr/local/bin/nos-profile,/usr/share/pixmaps/nos-user.svg
-Software Center...,pkexec synaptic,system-software-install
+Software Center...,/usr/local/bin/nos-synaptic,system-software-install
 Spotlight Search...,/usr/local/bin/nos-spotlight,system-search
 ^sep(Applications)

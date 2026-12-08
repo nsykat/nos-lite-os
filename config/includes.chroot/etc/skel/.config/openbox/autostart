@@ -23,7 +23,10 @@ nm-applet &
 volumeicon &
 cbatticon -n &
 
-# Launch NOS Welcome on first boot unless dismissed
-if [ ! -f "$HOME/.config/nos-welcome-dismissed" ]; then
+# Auto-launch Graphical Hard Drive Installer if user picked "Install NOS 1.0 Lite" at Boot Menu,
+# otherwise launch NOS Welcome screen on first boot
+if grep -q "nos_install=1" /proc/cmdline; then
+    (sleep 2 && /usr/local/bin/nos-installer) &
+elif [ ! -f "$HOME/.config/nos-welcome-dismissed" ]; then
     (sleep 3 && /usr/local/bin/nos-welcome) &
 fi

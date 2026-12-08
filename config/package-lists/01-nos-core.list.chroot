@@ -31,10 +31,21 @@ pipewire-alsa
 wireplumber
 alsa-utils
 
-# CLI Essentials
+# CLI Essentials & Disk Installer Backend (Calamares Unpack + Offline BIOS/UEFI GRUB)
 sudo
 curl
 ca-certificates
 bash-completion
 htop
 neofetch
+squashfs-tools
+rsync
+parted
+e2fsprogs
+dosfstools
+mtools
+cryptsetup
+grub-pc
+grub-efi-amd64-bin
+efibootmgr
+os-prober

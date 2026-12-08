@@ -58,7 +58,7 @@ create_dockitem "05-vlc" "/usr/share/applications/vlc.desktop"
 create_dockitem "06-terminal" "/usr/share/applications/lxterminal.desktop"
 create_dockitem "07-monitor" "/usr/share/applications/lxtask.desktop"
 create_dockitem "08-welcome" "/usr/share/applications/nos-welcome.desktop"
-create_dockitem "09-installer" "/usr/share/applications/calamares.desktop"
+create_dockitem "09-installer" "/usr/share/applications/nos-installer.desktop"
 
 # Compile system-wide dconf defaults for Plank so icon order, size, zoom & translucent theme apply cleanly
 mkdir -p /etc/dconf/profile /etc/dconf/db/local.d

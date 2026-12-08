@@ -1,0 +1,21 @@
+#!/bin/sh
+# NOS 1.0 Lite - X11-Authorized Graphical OS Installer Wrapper (Calamares)
+# Fixes pkexec stripping DISPLAY/XAUTHORITY so Qt5 Calamares opens reliably every time.
+
+if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
+    yad --info --title="NOS Already Installed" --width=380 --center \
+        --text="<b>NOS 1.0 Lite</b> is already running from an installed disk."
+    exit 0
+fi
+
+# Authorize local root connection to the active X11 display
+xhost +SI:localuser:root >/dev/null 2>&1 || xhost +local:root >/dev/null 2>&1 || true
+
+# Use Debian's install-debian helper if present, or launch calamares preserving X11 env
+if [ "$(id -u)" -eq 0 ]; then
+    exec /usr/bin/calamares "$@"
+elif sudo -n true 2>/dev/null; then
+    exec sudo -E env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" QT_QPA_PLATFORM=xcb /usr/bin/calamares "$@"
+else
+    exec pkexec env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" QT_QPA_PLATFORM=xcb /usr/bin/calamares "$@"
+fi

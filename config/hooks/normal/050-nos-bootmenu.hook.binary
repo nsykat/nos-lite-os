@@ -1,0 +1,98 @@
+#!/bin/sh
+set -e
+
+echo "[NOS] Customizing BIOS (ISOLINUX) & UEFI (GRUB) boot menus and splash screen..."
+
+if [ -d "live" ]; then
+    BIN_ROOT="."
+elif [ -d "binary/live" ]; then
+    BIN_ROOT="binary"
+else
+    echo "[NOS] Warning: live/ directory not found in $(pwd), skipping bootmenu hook."
+    exit 0
+fi
+
+# Detect exact kernel and initrd filenames generated inside live/
+VMLINUZ_PATH=$(ls "$BIN_ROOT"/live/vmlinuz* 2>/dev/null | sort -V | tail -n 1 || true)
+INITRD_PATH=$(ls "$BIN_ROOT"/live/initrd* 2>/dev/null | sort -V | tail -n 1 || true)
+
+if [ -n "$VMLINUZ_PATH" ] && [ -n "$INITRD_PATH" ]; then
+    VMLINUZ_FILE="/live/$(basename "$VMLINUZ_PATH")"
+    INITRD_FILE="/live/$(basename "$INITRD_PATH")"
+    BOOT_ARGS="boot=live components quiet splash hostname=nos-lite username=nos user-fullname=NOS-User swap=true"
+
+    # 1. Update BIOS / ISOLINUX Boot Menu (isolinux/live.cfg)
+    if [ -d "$BIN_ROOT/isolinux" ]; then
+        cat << EOF > "$BIN_ROOT/isolinux/live.cfg"
+label live-nos
+	menu label ^Try NOS 1.0 Lite (Live macOS Desktop)
+	menu default
+	linux $VMLINUZ_FILE
+	initrd $INITRD_FILE
+	append $BOOT_ARGS
+
+label install-nos
+	menu label ^Install NOS 1.0 Lite to Hard Drive
+	linux $VMLINUZ_FILE
+	initrd $INITRD_FILE
+	append $BOOT_ARGS nos_install=1
+
+label live-nos-failsafe
+	menu label NOS 1.0 Lite (^Fail-Safe Mode)
+	linux $VMLINUZ_FILE
+	initrd $INITRD_FILE
+	append boot=live components memtest noapic noapm nodma nomce nolapic nosmp nosplash vga=788 hostname=nos-lite username=nos
+EOF
+        for CFG in "$BIN_ROOT"/isolinux/*.cfg; do
+            [ -f "$CFG" ] && sed -i 's/Debian GNU\/Linux/NOS 1.0 Lite/g' "$CFG" || true
+        done
+    fi
+
+    # 2. Update UEFI / GRUB Boot Menu (boot/grub/grub.cfg)
+    if [ -f "$BIN_ROOT/boot/grub/grub.cfg" ]; then
+        sed -i 's/Debian GNU\/Linux/NOS 1.0 Lite/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Live system (amd64)/Try NOS 1.0 Lite (Live macOS Desktop)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Live system (amd64 fail-safe mode)/NOS 1.0 Lite (Fail-Safe Mode)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+
+        cat << EOF >> "$BIN_ROOT/boot/grub/grub.cfg"
+
+menuentry "Install NOS 1.0 Lite to Hard Drive" --hotkey=i {
+	linux	$VMLINUZ_FILE $BOOT_ARGS nos_install=1
+	initrd	$INITRD_FILE
+}
+EOF
+    fi
+fi
+
+# 3. Render Custom 640x480 NOS 1.0 Lite Boot Splash (replaces yellow Debian construction helmet!)
+if command -v rsvg-convert >/dev/null 2>&1; then
+    SPLASH_SVG="/tmp/nos-boot-splash.svg"
+    cat << 'EOF' > "$SPLASH_SVG"
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="55%" stop-color="#171b36"/>
+      <stop offset="100%" stop-color="#0d4a5e"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#bg)"/>
+  <path d="M0,360 C180,310 340,420 640,330 L640,480 L0,480 Z" fill="#1e293b" fill-opacity="0.55"/>
+  <rect x="44" y="38" width="64" height="64" rx="16" fill="url(#badge)"/>
+  <path d="M62 86V54L90 86V54" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="126" y="68" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="bold">NOS 1.0 Lite</text>
+  <text x="126" y="95" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="14">64-bit Debian Minimal  |  macOS Desktop  |  1 GB RAM Optimized</text>
+</svg>
+EOF
+    if [ -d "$BIN_ROOT/isolinux" ]; then
+        rsvg-convert -w 640 -h 480 "$SPLASH_SVG" -o "$BIN_ROOT/isolinux/splash.png" || true
+    fi
+    if [ -d "$BIN_ROOT/boot/grub" ]; then
+        rsvg-convert -w 640 -h 480 "$SPLASH_SVG" -o "$BIN_ROOT/boot/grub/splash.png" || true
+    fi
+    rm -f "$SPLASH_SVG"
+fi

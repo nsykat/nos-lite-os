@@ -61,6 +61,39 @@ if [ -d /opt/nos-local-packages ]; then
     rm -rf /opt/nos-local-packages
 fi
 
+# Cache UEFI GRUB .deb packages locally so Calamares can install UEFI or BIOS offline without internet
+echo "[NOS] Caching UEFI GRUB bootloader packages for offline Calamares installation..."
+mkdir -p /var/cache/nos-bootloaders
+(
+    cd /var/cache/nos-bootloaders
+    apt-get download grub-efi-amd64 grub-efi-amd64-signed shim-signed shim-helpers-amd64-signed shim-unsigned mokutil 2>/dev/null || true
+)
+
+# Upgrade /usr/sbin/bootloader-config so Calamares works 100% offline (BIOS & UEFI) as well as online
+cat << 'EOF' > /usr/sbin/bootloader-config
+#!/bin/sh
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+if [ -d /sys/firmware/efi ]; then
+    echo "[NOS] UEFI firmware detected — configuring grub-efi-amd64..."
+    if ! dpkg -s grub-efi-amd64 >/dev/null 2>&1; then
+        dpkg --purge --force-depends grub-pc grub-gfxpayload-lists 2>/dev/null || true
+        if ls /var/cache/nos-bootloaders/*.deb >/dev/null 2>&1; then
+            dpkg -i --force-confdef --force-confold /var/cache/nos-bootloaders/*.deb || true
+        else
+            apt-get update && apt-get install -y --no-install-recommends grub-efi-amd64 shim-signed
+        fi
+    fi
+else
+    echo "[NOS] BIOS/Legacy firmware detected — verifying pre-installed grub-pc..."
+    if ! dpkg -s grub-pc >/dev/null 2>&1; then
+        apt-get update && apt-get install -y --no-install-recommends grub-pc
+    fi
+fi
+EOF
+chmod 755 /usr/sbin/bootloader-config
+
 # Clean apt caches to keep ISO compact
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb

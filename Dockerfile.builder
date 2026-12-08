@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
     grub-efi-amd64-bin \
     mtools \
     dosfstools \
+    librsvg2-bin \
     rsync \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*

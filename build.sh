@@ -61,10 +61,11 @@ if [ -d "${PROJECT_DIR}/local-packages" ]; then
 fi
 
 # Strip any Windows CRLF line endings from shell scripts/configs copied from NTFS
-find "${WORK_DIR}/config" -type f \( -name "*.chroot" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "nos-*" -o -name "*.conf" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
+find "${WORK_DIR}/config" -type f \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "nos-*" -o -name "*.conf" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
     -exec sed -i 's/\r$//' {} +
 
 chmod +x "${WORK_DIR}/config/hooks/normal/"*.chroot || true
+chmod +x "${WORK_DIR}/config/hooks/normal/"*.binary || true
 chmod +x "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
 chmod +x "${WORK_DIR}/config/includes.chroot/etc/skel/.config/openbox/autostart" || true
 
