@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NOS System Monitor
+GenericName=CPU, GPU, RAM, Disk and Network Monitor
+Comment=Unified real-time CPU, Graphics, Memory, Disk, Network and Process Monitor
+Exec=/usr/local/bin/nos-monitor
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+StartupNotify=true

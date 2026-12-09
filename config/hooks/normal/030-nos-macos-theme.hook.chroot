@@ -68,7 +68,7 @@ done
 create_dockitem "07-vlc" "/usr/share/applications/vlc.desktop"
 create_dockitem "08-store" "/usr/share/applications/nos-software-center.desktop"
 create_dockitem "09-terminal" "/usr/share/applications/lxterminal.desktop"
-create_dockitem "10-monitor" "/usr/share/applications/lxtask.desktop"
+create_dockitem "10-monitor" "/usr/share/applications/nos-monitor.desktop"
 create_dockitem "11-installer" "/usr/share/applications/nos-installer.desktop"
 
 # Add authentic macOS Trash Can docklet at the right end of the Plank dock

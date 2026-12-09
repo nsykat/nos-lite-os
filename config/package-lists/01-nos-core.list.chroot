@@ -4,10 +4,14 @@ live-boot
 live-config
 live-config-systemd
 systemd-sysv
+libpam-systemd
+dbus-user-session
 user-setup
 dbus-x11
 polkitd
 pkexec
+plymouth
+plymouth-themes
 
 # 1GB RAM Compression & Anti-Freeze Protection
 zram-tools
@@ -24,11 +28,14 @@ pciutils
 usbutils
 locales
 
-# Audio (Lightweight PipeWire Stack)
+# Audio (Complete PipeWire User-Session Stack — prevents YouTube HTML5 audio-clock stall)
 pipewire
 pipewire-pulse
 pipewire-alsa
+libspa-0.2-modules
 wireplumber
+rtkit
+pulseaudio-utils
 alsa-utils
 
 # CLI Essentials & Disk Installer Backend (Calamares Unpack + Offline BIOS/UEFI GRUB)

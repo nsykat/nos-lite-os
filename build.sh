@@ -49,7 +49,7 @@ lb config noauto \
     --iso-application "NOS 1.0" \
     --iso-publisher "NOS Project" \
     --iso-volume "NOS_1_0" \
-    --bootappend-live "boot=live components quiet splash hostname=nos username=nos user-fullname=NOS-User swap=true"
+    --bootappend-live "boot=live components quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 hostname=nos username=nos user-fullname=NOS-User swap=true"
 
 # 4. Overlay NOS custom package lists, hooks, and macOS desktop files
 echo "[4/5] Copying NOS custom configurations & fixing line endings/permissions..."
@@ -64,7 +64,7 @@ fi
 # Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz files!)
 find "${WORK_DIR}/config" -type f \
     ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" \
-    \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xbm" -o -name "*.theme" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
+    \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xbm" -o -name "*.theme" -o -name "*.plymouth" -o -name "*.script" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
     -exec sed -i 's/\r$//' {} +
 sed -i 's/\r$//' "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
 
@@ -75,7 +75,7 @@ chmod +x "${WORK_DIR}/config/includes.chroot/etc/skel/.config/openbox/autostart"
 
 # 5. Build the bootable hybrid ISO (with x86 BCJ filter for compact SquashFS)
 echo "[5/5] Building bootable SquashFS & ISO image (this takes ~15-25 minutes)..."
-export MKSQUASHFS_OPTIONS="-comp xz -Xbcj x86"
+export MKSQUASHFS_OPTIONS="-b 1048576 -comp xz -Xbcj x86"
 lb build
 
 if [ -f "live-image-amd64.hybrid.iso" ]; then

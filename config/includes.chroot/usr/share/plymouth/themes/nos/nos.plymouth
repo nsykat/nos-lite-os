@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=NOS 1.0
+Description=NOS 1.0 Dark Minimal Graphical Boot Splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/nos
+ScriptFile=/usr/share/plymouth/themes/nos/nos.script

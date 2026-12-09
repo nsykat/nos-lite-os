@@ -68,9 +68,9 @@
     <keybind key="W-Return">
       <action name="Execute"><command>lxterminal</command></action>
     </keybind>
-    <!-- Activity Monitor (Task Manager): Ctrl+Shift+Esc -->
+    <!-- System Monitor (CPU, GPU, RAM, Disk, Network): Ctrl+Shift+Esc -->
     <keybind key="C-S-Escape">
-      <action name="Execute"><command>lxtask</command></action>
+      <action name="Execute"><command>/usr/local/bin/nos-monitor</command></action>
     </keybind>
     <!-- Screenshot: PrintScreen -->
     <keybind key="Print">

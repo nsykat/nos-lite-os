@@ -18,9 +18,9 @@ dunst &
 tint2 &
 plank &
 
-# System Tray Applets (Wi-Fi, Audio, Battery)
+# System Tray Applets & Reliable PipeWire Audio / Volume Initializer
+/usr/local/bin/nos-audio-init &
 nm-applet &
-volumeicon &
 cbatticon -n &
 
 # Auto-launch Graphical Hard Drive Installer if user picked "Install NOS 1.0 Lite" at Boot Menu,

@@ -19,7 +19,7 @@ INITRD_PATH=$(ls "$BIN_ROOT"/live/initrd* 2>/dev/null | sort -V | tail -n 1 || t
 if [ -n "$VMLINUZ_PATH" ] && [ -n "$INITRD_PATH" ]; then
     VMLINUZ_FILE="/live/$(basename "$VMLINUZ_PATH")"
     INITRD_FILE="/live/$(basename "$INITRD_PATH")"
-    BOOT_ARGS="boot=live components quiet splash hostname=nos username=nos user-fullname=NOS-User swap=true"
+    BOOT_ARGS="boot=live components quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 hostname=nos username=nos user-fullname=NOS-User swap=true"
 
     # 1. Update BIOS / ISOLINUX Boot Menu (isolinux/live.cfg)
     if [ -d "$BIN_ROOT/isolinux" ]; then

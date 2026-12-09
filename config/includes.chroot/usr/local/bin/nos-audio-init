@@ -1,0 +1,37 @@
+#!/bin/sh
+# NOS 1.0 - Reliable PipeWire & Audio Clock Initializer
+# Ensures pipewire, wireplumber, and pipewire-pulse are running in the user session
+# (providing either real hardware audio or a clock-synced Dummy Output in soundless VMs)
+# so YouTube / HTML5 video in Chrome & VLC plays smoothly without stalling at 0:00.
+
+# Start systemd user PipeWire units if systemd --user is active
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user start pipewire.socket pipewire-pulse.socket >/dev/null 2>&1 || true
+    systemctl --user start pipewire.service wireplumber.service pipewire-pulse.service >/dev/null 2>&1 || true
+fi
+
+sleep 0.8
+
+# Fallback direct launch if running in a minimal session without systemd --user socket activation
+if ! pgrep -u "$(id -u)" -x pipewire >/dev/null 2>&1; then
+    pipewire >/dev/null 2>&1 &
+    sleep 0.4
+fi
+if ! pgrep -u "$(id -u)" -x wireplumber >/dev/null 2>&1; then
+    wireplumber >/dev/null 2>&1 &
+    sleep 0.4
+fi
+if ! pgrep -u "$(id -u)" -x pipewire-pulse >/dev/null 2>&1; then
+    pipewire-pulse >/dev/null 2>&1 &
+    sleep 0.4
+fi
+
+# Unmute default sink & set comfortable 80% default volume
+amixer sset Master unmute 80% >/dev/null 2>&1 || true
+pactl set-sink-mute @DEFAULT_SINK@ 0 >/dev/null 2>&1 || true
+pactl set-sink-volume @DEFAULT_SINK@ 80% >/dev/null 2>&1 || true
+
+# Start tray volume applet after audio server is ready
+if ! pgrep -u "$(id -u)" -x volumeicon >/dev/null 2>&1; then
+    volumeicon >/dev/null 2>&1 &
+fi

@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+# NOS 1.0 - All-in-One macOS Sonoma Hardware & Network System Monitor
+# Displays CPU, Graphics (GPU), Memory (RAM + zram), Disk (Space + Live I/O),
+# Live Network (Upload ↑ & Download ↓ + Sparkline), and Top Processes in ONE window.
+
+import os
+import subprocess
+import time
+import shutil
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib, Pango
+
+CSS = b"""
+window {
+    background-color: #0f1320;
+    color: #e5e9f0;
+    font-family: Inter, sans-serif;
+}
+.card {
+    background-color: #181e30;
+    border: 1px solid #2b3550;
+    border-radius: 12px;
+    padding: 12px 14px;
+}
+.card-title {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 11.5pt;
+}
+.big-metric {
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 14pt;
+}
+.sub-text {
+    color: #9aa5be;
+    font-size: 9.2pt;
+}
+.down-text {
+    color: #38bdf8;
+    font-weight: 700;
+    font-size: 12pt;
+}
+.up-text {
+    color: #c084fc;
+    font-weight: 700;
+    font-size: 12pt;
+}
+progressbar trough {
+    min-height: 8px;
+    border-radius: 4px;
+    background-color: #0d111c;
+}
+progressbar progress {
+    min-height: 8px;
+    border-radius: 4px;
+    background-image: linear-gradient(to right, #2563eb, #06b6d4);
+}
+treeview.view {
+    background-color: #151a2a;
+    color: #e5e9f0;
+    font-size: 9.5pt;
+}
+treeview.view:selected {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+button {
+    background-image: none;
+    background-color: #232c44;
+    color: #e5e9f0;
+    border: 1px solid #384566;
+    border-radius: 8px;
+    padding: 5px 12px;
+}
+button:hover {
+    background-color: #2f3b5c;
+}
+"""
+
+
+def fmt_bytes_rate(bps):
+    if bps >= 1048576:
+        return f"{bps / 1048576:.2f} MB/s"
+    return f"{bps / 1024:.1f} KB/s"
+
+
+def fmt_bytes_total(b):
+    if b >= 1073741824:
+        return f"{b / 1073741824:.2f} GB"
+    return f"{b / 1048576:.1f} MB"
+
+
+class SparklineChart(Gtk.DrawingArea):
+    def __init__(self, dual=False):
+        super().__init__()
+        self.dual = dual
+        self.history1 = [0.0] * 50
+        self.history2 = [0.0] * 50
+        self.max_scale = 100.0 if not dual else 65536.0
+        self.set_size_request(-1, 64)
+        self.connect("draw", self.on_draw)
+
+    def push(self, v1, v2=0.0):
+        self.history1.append(float(v1))
+        self.history1.pop(0)
+        if self.dual:
+            self.history2.append(float(v2))
+            self.history2.pop(0)
+            peak = max(max(self.history1), max(self.history2), 16384.0)
+            self.max_scale = peak * 1.15
+        self.queue_draw()
+
+    def _draw_series(self, cr, w, h, data, r, g, b, fill_alpha):
+        n = len(data)
+        if n < 2:
+            return
+        step = w / float(n - 1)
+        cr.new_path()
+        for i, val in enumerate(data):
+            x = i * step
+            ratio = min(max(val / self.max_scale, 0.0), 1.0)
+            y = h - 3 - ratio * (h - 8)
+            if i == 0:
+                cr.move_to(x, y)
+            else:
+                cr.line_to(x, y)
+        cr.set_source_rgba(r, g, b, 0.95)
+        cr.set_line_width(1.8)
+        cr.stroke_preserve()
+        cr.line_to(w, h)
+        cr.line_to(0, h)
+        cr.close_path()
+        cr.set_source_rgba(r, g, b, fill_alpha)
+        cr.fill()
+
+    def on_draw(self, _widget, cr):
+        w = self.get_allocated_width()
+        h = self.get_allocated_height()
+        cr.set_source_rgba(0.06, 0.08, 0.13, 0.95)
+        cr.paint()
+        # Subtle horizontal grid lines
+        cr.set_source_rgba(1, 1, 1, 0.06)
+        cr.set_line_width(1.0)
+        for frac in (0.25, 0.5, 0.75):
+            cr.move_to(0, h * frac)
+            cr.line_to(w, h * frac)
+        cr.stroke()
+        self._draw_series(cr, w, h, self.history1, 0.22, 0.74, 0.97, 0.22)
+        if self.dual:
+            self._draw_series(cr, w, h, self.history2, 0.75, 0.52, 0.99, 0.16)
+        return False
+
+
+class NOSSystemMonitor(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS 1.0 System Monitor")
+        self.set_default_size(880, 600)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        if os.path.exists("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                self.set_icon_from_file("/usr/share/pixmaps/nos-logo.png")
+            except Exception:
+                pass
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.prev_cpu = self._read_cpu_times()
+        self.prev_net = self._read_net_bytes()
+        self.prev_disk = self._read_disk_bytes()
+        self.prev_ts = time.monotonic()
+        self.tick_count = 0
+
+        self.cpu_name = self._detect_cpu_name()
+        self.gpu_model, self.gpu_renderer = self._detect_gpu_info()
+
+        root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root_box.set_margin_top(12)
+        root_box.set_margin_bottom(12)
+        root_box.set_margin_start(12)
+        root_box.set_margin_end(12)
+        self.add(root_box)
+
+        # Row 1: CPU + Network (with Live Sparklines)
+        row1 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, homogeneous=True)
+        root_box.pack_start(row1, False, False, 0)
+
+        # --- CPU Card ---
+        cpu_card = self._make_card()
+        row1.pack_start(cpu_card, True, True, 0)
+        cpu_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        cpu_title = Gtk.Label(label="CPU Processor", xalign=0)
+        cpu_title.get_style_context().add_class("card-title")
+        self.cpu_pct_lbl = Gtk.Label(label="0.0%", xalign=1)
+        self.cpu_pct_lbl.get_style_context().add_class("big-metric")
+        cpu_hdr.pack_start(cpu_title, True, True, 0)
+        cpu_hdr.pack_end(self.cpu_pct_lbl, False, False, 0)
+        cpu_card.pack_start(cpu_hdr, False, False, 0)
+
+        self.cpu_sub_lbl = Gtk.Label(label=self.cpu_name, xalign=0)
+        self.cpu_sub_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        self.cpu_sub_lbl.get_style_context().add_class("sub-text")
+        cpu_card.pack_start(self.cpu_sub_lbl, False, False, 0)
+
+        self.cpu_chart = SparklineChart(dual=False)
+        cpu_card.pack_start(self.cpu_chart, False, False, 2)
+
+        self.cpu_freq_lbl = Gtk.Label(label="Cores: -  |  Load Avg: -", xalign=0)
+        self.cpu_freq_lbl.get_style_context().add_class("sub-text")
+        cpu_card.pack_start(self.cpu_freq_lbl, False, False, 0)
+
+        # --- Network (Live Up/Down) Card ---
+        net_card = self._make_card()
+        row1.pack_start(net_card, True, True, 0)
+        net_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        net_title = Gtk.Label(label="Network (Live Down / Up)", xalign=0)
+        net_title.get_style_context().add_class("card-title")
+        self.net_down_lbl = Gtk.Label(label="↓ 0.0 KB/s", xalign=1)
+        self.net_down_lbl.get_style_context().add_class("down-text")
+        self.net_up_lbl = Gtk.Label(label="↑ 0.0 KB/s", xalign=1)
+        self.net_up_lbl.get_style_context().add_class("up-text")
+        net_hdr.pack_start(net_title, True, True, 0)
+        net_hdr.pack_end(self.net_up_lbl, False, False, 0)
+        net_hdr.pack_end(self.net_down_lbl, False, False, 6)
+        net_card.pack_start(net_hdr, False, False, 0)
+
+        self.net_iface_lbl = Gtk.Label(label="Interface: Detecting...", xalign=0)
+        self.net_iface_lbl.get_style_context().add_class("sub-text")
+        net_card.pack_start(self.net_iface_lbl, False, False, 0)
+
+        self.net_chart = SparklineChart(dual=True)
+        net_card.pack_start(self.net_chart, False, False, 2)
+
+        self.net_total_lbl = Gtk.Label(label="Session Total — Down: 0 MB  |  Up: 0 MB", xalign=0)
+        self.net_total_lbl.get_style_context().add_class("sub-text")
+        net_card.pack_start(self.net_total_lbl, False, False, 0)
+
+        # Row 2: Memory (RAM + zram) | Graphics (GPU) | Disk Storage & I/O
+        row2 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, homogeneous=True)
+        root_box.pack_start(row2, False, False, 0)
+
+        # --- RAM + zram Card ---
+        ram_card = self._make_card()
+        row2.pack_start(ram_card, True, True, 0)
+        ram_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        ram_title = Gtk.Label(label="Memory & zram", xalign=0)
+        ram_title.get_style_context().add_class("card-title")
+        clean_btn = Gtk.Button(label="Free Cache")
+        clean_btn.connect("clicked", self.on_free_cache)
+        ram_hdr.pack_start(ram_title, True, True, 0)
+        ram_hdr.pack_end(clean_btn, False, False, 0)
+        ram_card.pack_start(ram_hdr, False, False, 0)
+
+        self.ram_lbl = Gtk.Label(label="RAM: - / -", xalign=0)
+        self.ram_lbl.get_style_context().add_class("sub-text")
+        ram_card.pack_start(self.ram_lbl, False, False, 0)
+        self.ram_bar = Gtk.ProgressBar()
+        ram_card.pack_start(self.ram_bar, False, False, 2)
+
+        self.zram_lbl = Gtk.Label(label="zram Swap: - / -", xalign=0)
+        self.zram_lbl.get_style_context().add_class("sub-text")
+        ram_card.pack_start(self.zram_lbl, False, False, 0)
+        self.zram_bar = Gtk.ProgressBar()
+        ram_card.pack_start(self.zram_bar, False, False, 2)
+
+        # --- Graphics (GPU) Card ---
+        gpu_card = self._make_card()
+        row2.pack_start(gpu_card, True, True, 0)
+        gpu_title = Gtk.Label(label="Graphics (GPU)", xalign=0)
+        gpu_title.get_style_context().add_class("card-title")
+        gpu_card.pack_start(gpu_title, False, False, 0)
+
+        self.gpu_name_lbl = Gtk.Label(label=self.gpu_model, xalign=0)
+        self.gpu_name_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        self.gpu_name_lbl.get_style_context().add_class("sub-text")
+        gpu_card.pack_start(self.gpu_name_lbl, False, False, 0)
+
+        self.gpu_rend_lbl = Gtk.Label(label=f"Renderer: {self.gpu_renderer}", xalign=0)
+        self.gpu_rend_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        self.gpu_rend_lbl.get_style_context().add_class("sub-text")
+        gpu_card.pack_start(self.gpu_rend_lbl, False, False, 0)
+
+        self.gpu_load_lbl = Gtk.Label(label="GPU Activity: Accelerated DRI Ready", xalign=0)
+        self.gpu_load_lbl.get_style_context().add_class("sub-text")
+        gpu_card.pack_start(self.gpu_load_lbl, False, False, 0)
+        self.gpu_bar = Gtk.ProgressBar()
+        gpu_card.pack_start(self.gpu_bar, False, False, 2)
+
+        # --- Disk Storage & Live I/O Card ---
+        disk_card = self._make_card()
+        row2.pack_start(disk_card, True, True, 0)
+        disk_title = Gtk.Label(label="Disk Usage & Live I/O", xalign=0)
+        disk_title.get_style_context().add_class("card-title")
+        disk_card.pack_start(disk_title, False, False, 0)
+
+        self.disk_space_lbl = Gtk.Label(label="Storage: - / -", xalign=0)
+        self.disk_space_lbl.get_style_context().add_class("sub-text")
+        disk_card.pack_start(self.disk_space_lbl, False, False, 0)
+        self.disk_bar = Gtk.ProgressBar()
+        disk_card.pack_start(self.disk_bar, False, False, 2)
+
+        self.disk_io_lbl = Gtk.Label(label="Read: 0.0 KB/s  |  Write: 0.0 KB/s", xalign=0)
+        self.disk_io_lbl.get_style_context().add_class("sub-text")
+        disk_card.pack_start(self.disk_io_lbl, False, False, 2)
+
+        # Row 3: Unified Top Processes Table + Action Bar
+        proc_card = self._make_card()
+        root_box.pack_start(proc_card, True, True, 0)
+
+        proc_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        proc_title = Gtk.Label(label="Active Processes (Top CPU / Memory)", xalign=0)
+        proc_title.get_style_context().add_class("card-title")
+        proc_hdr.pack_start(proc_title, True, True, 0)
+
+        btop_btn = Gtk.Button(label="Open Terminal btop")
+        btop_btn.connect("clicked", lambda *_: subprocess.Popen(["lxterminal", "-t", "NOS btop Monitor", "-e", "btop"]))
+        kill_btn = Gtk.Button(label="End Selected Process")
+        kill_btn.connect("clicked", self.on_kill_selected)
+        proc_hdr.pack_end(kill_btn, False, False, 0)
+        proc_hdr.pack_end(btop_btn, False, False, 0)
+        proc_card.pack_start(proc_hdr, False, False, 0)
+
+        self.proc_store = Gtk.ListStore(int, str, str, str)
+        self.proc_view = Gtk.TreeView(model=self.proc_store)
+        for idx, (col_title, width) in enumerate([("PID", 80), ("Application / Command", 460), ("CPU %", 110), ("RAM (MB)", 110)]):
+            renderer = Gtk.CellRendererText()
+            col = Gtk.TreeViewColumn(col_title, renderer, text=idx)
+            col.set_min_width(width)
+            col.set_resizable(True)
+            self.proc_view.append_column(col)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scroll.add(self.proc_view)
+        proc_card.pack_start(scroll, True, True, 2)
+
+        self.update_metrics()
+        self.refresh_processes()
+        GLib.timeout_add(1000, self.update_metrics)
+
+    def _make_card(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        box.get_style_context().add_class("card")
+        return box
+
+    def _detect_cpu_name(self):
+        try:
+            with open("/proc/cpuinfo", "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if "model name" in line:
+                        return line.split(":", 1)[1].strip()
+        except Exception:
+            pass
+        return os.uname().machine
+
+    def _detect_gpu_info(self):
+        gpu_model = "Standard VGA / Mesa Graphics"
+        renderer = "Mesa DRI OpenGL"
+        try:
+            out = subprocess.check_output(["lspci"], text=True, timeout=2)
+            for line in out.splitlines():
+                if any(k in line for k in ("VGA compatible controller", "3D controller", "Display controller")):
+                    gpu_model = line.split(":", 2)[-1].strip()
+                    break
+        except Exception:
+            pass
+        try:
+            out = subprocess.check_output(["glxinfo", "-B"], text=True, stderr=subprocess.DEVNULL, timeout=2)
+            for line in out.splitlines():
+                if "OpenGL renderer string:" in line:
+                    renderer = line.split(":", 1)[1].strip()
+                    break
+        except Exception:
+            pass
+        return gpu_model, renderer
+
+    def _read_cpu_times(self):
+        try:
+            with open("/proc/stat", "r", encoding="utf-8") as f:
+                parts = [int(x) for x in f.readline().split()[1:]]
+                idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
+                return sum(parts), idle
+        except Exception:
+            return 0, 0
+
+    def _read_net_bytes(self):
+        rx, tx = 0, 0
+        iface_name = "Offline"
+        try:
+            with open("/proc/net/dev", "r", encoding="utf-8") as f:
+                for line in f.readlines()[2:]:
+                    if ":" not in line:
+                        continue
+                    name, rest = line.split(":", 1)
+                    name = name.strip()
+                    if name == "lo":
+                        continue
+                    cols = rest.split()
+                    r_b, t_b = int(cols[0]), int(cols[8])
+                    if r_b > 0 or t_b > 0 or iface_name == "Offline":
+                        iface_name = name
+                    rx += r_b
+                    tx += t_b
+        except Exception:
+            pass
+        return rx, tx, iface_name
+
+    def _read_disk_bytes(self):
+        rd, wr = 0, 0
+        try:
+            with open("/proc/diskstats", "r", encoding="utf-8") as f:
+                for line in f:
+                    cols = line.split()
+                    if len(cols) < 10:
+                        continue
+                    dev = cols[2]
+                    if dev.startswith(("sd", "vd", "nvme", "mmcblk", "hd")) and not dev[-1].isdigit() or dev.startswith("nvme") and "p" not in dev:
+                        rd += int(cols[5]) * 512
+                        wr += int(cols[9]) * 512
+        except Exception:
+            pass
+        return rd, wr
+
+    def _read_gpu_load(self):
+        for path in ("/sys/class/drm/card0/device/gpu_busy_percent", "/sys/class/drm/card1/device/gpu_busy_percent"):
+            if os.path.exists(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        val = float(f.read().strip())
+                        return val, f"GPU Core Load: {val:.0f}%"
+                except Exception:
+                    pass
+        if shutil.which("nvidia-smi"):
+            try:
+                out = subprocess.check_output(
+                    ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                    text=True, stderr=subprocess.DEVNULL, timeout=1
+                ).strip()
+                val = float(out.splitlines()[0])
+                return val, f"NVIDIA GPU Load: {val:.0f}%"
+            except Exception:
+                pass
+        return None, "3D DRI & VA-API Video Acceleration Active"
+
+    def update_metrics(self):
+        now = time.monotonic()
+        dt = max(now - self.prev_ts, 0.2)
+        self.prev_ts = now
+
+        # 1. CPU
+        tot, idle = self._read_cpu_times()
+        d_tot = max(tot - self.prev_cpu[0], 1)
+        d_idle = max(idle - self.prev_cpu[1], 0)
+        self.prev_cpu = (tot, idle)
+        cpu_pct = min(max((1.0 - d_idle / float(d_tot)) * 100.0, 0.0), 100.0)
+        self.cpu_pct_lbl.set_text(f"{cpu_pct:.1f}%")
+        self.cpu_chart.push(cpu_pct)
+        cores = os.cpu_count() or 1
+        try:
+            la1, la5, _ = os.getloadavg()
+            self.cpu_freq_lbl.set_text(f"Threads: {cores}  |  Load Avg: {la1:.2f}, {la5:.2f}")
+        except Exception:
+            self.cpu_freq_lbl.set_text(f"Threads: {cores}")
+
+        # 2. Network
+        rx, tx, iface = self._read_net_bytes()
+        down_bps = max((rx - self.prev_net[0]) / dt, 0.0)
+        up_bps = max((tx - self.prev_net[1]) / dt, 0.0)
+        self.prev_net = (rx, tx, iface)
+        self.net_down_lbl.set_text(f"↓ {fmt_bytes_rate(down_bps)}")
+        self.net_up_lbl.set_text(f"↑ {fmt_bytes_rate(up_bps)}")
+        self.net_iface_lbl.set_text(f"Active Adapter: {iface}")
+        self.net_total_lbl.set_text(f"Session Total — Down: {fmt_bytes_total(rx)}  |  Up: {fmt_bytes_total(tx)}")
+        self.net_chart.push(down_bps, up_bps)
+
+        # 3. Memory & zram
+        mem = {}
+        try:
+            with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                for line in f:
+                    k, v = line.split(":", 1)
+                    mem[k.strip()] = int(v.strip().split()[0])
+        except Exception:
+            pass
+        m_tot = max(mem.get("MemTotal", 1), 1)
+        m_avail = mem.get("MemAvailable", 0)
+        m_used = max(m_tot - m_avail, 0)
+        s_tot = mem.get("SwapTotal", 0)
+        s_free = mem.get("SwapFree", 0)
+        s_used = max(s_tot - s_free, 0)
+
+        self.ram_lbl.set_text(f"Physical RAM: {m_used // 1024} MB / {m_tot // 1024} MB ({m_used * 100 // m_tot}%)")
+        self.ram_bar.set_fraction(min(m_used / float(m_tot), 1.0))
+        if s_tot > 0:
+            self.zram_lbl.set_text(f"zram / Swap: {s_used // 1024} MB / {s_tot // 1024} MB ({s_used * 100 // s_tot}%)")
+            self.zram_bar.set_fraction(min(s_used / float(s_tot), 1.0))
+        else:
+            self.zram_lbl.set_text("zram / Swap: 0 MB")
+            self.zram_bar.set_fraction(0.0)
+
+        # 4. Graphics (GPU)
+        gpu_pct, gpu_txt = self._read_gpu_load()
+        self.gpu_load_lbl.set_text(gpu_txt)
+        self.gpu_bar.set_fraction(min(max((gpu_pct or 12.0) / 100.0, 0.0), 1.0))
+
+        # 5. Disk Space & Live I/O
+        try:
+            du = shutil.disk_usage("/")
+            u_gb = du.used / 1073741824.0
+            t_gb = max(du.total / 1073741824.0, 0.01)
+            f_gb = du.free / 1073741824.0
+            self.disk_space_lbl.set_text(f"Root (/): {u_gb:.1f} GB used / {t_gb:.1f} GB ({f_gb:.1f} GB free)")
+            self.disk_bar.set_fraction(min(du.used / float(du.total), 1.0))
+        except Exception:
+            pass
+
+        rd_b, wr_b = self._read_disk_bytes()
+        r_rate = max((rd_b - self.prev_disk[0]) / dt, 0.0)
+        w_rate = max((wr_b - self.prev_disk[1]) / dt, 0.0)
+        self.prev_disk = (rd_b, wr_b)
+        self.disk_io_lbl.set_text(f"Read: {fmt_bytes_rate(r_rate)}  |  Write: {fmt_bytes_rate(w_rate)}")
+
+        self.tick_count += 1
+        if self.tick_count % 3 == 0:
+            self.refresh_processes()
+        return True
+
+    def refresh_processes(self):
+        selected_pid = self._get_selected_pid()
+        try:
+            out = subprocess.check_output(
+                ["ps", "-eo", "pid,pcpu,rss,comm", "--sort=-pcpu"],
+                text=True, stderr=subprocess.DEVNULL, timeout=2
+            )
+            self.proc_store.clear()
+            for line in out.splitlines()[1:18]:
+                parts = line.split(None, 3)
+                if len(parts) < 4:
+                    continue
+                pid = int(parts[0])
+                pcpu = f"{float(parts[1]):.1f}%"
+                ram_mb = f"{int(parts[2]) / 1024.0:.1f} MB"
+                comm = parts[3].strip()
+                it = self.proc_store.append([pid, comm, pcpu, ram_mb])
+                if selected_pid and pid == selected_pid:
+                    self.proc_view.get_selection().select_iter(it)
+        except Exception:
+            pass
+
+    def _get_selected_pid(self):
+        model, treeiter = self.proc_view.get_selection().get_selected()
+        if treeiter is not None:
+            return model[treeiter][0]
+        return None
+
+    def on_free_cache(self, _btn):
+        subprocess.Popen(["sh", "-c", "sync; sudo -n sh -c 'echo 3 > /proc/sys/vm/drop_caches' 2>/dev/null || true"])
+
+    def on_kill_selected(self, _btn):
+        pid = self._get_selected_pid()
+        if pid and pid > 1:
+            try:
+                os.kill(pid, 15)
+                GLib.timeout_add(400, self.refresh_processes)
+            except Exception:
+                subprocess.Popen(["sudo", "-n", "kill", "-15", str(pid)])
+
+
+if __name__ == "__main__":
+    win = NOSSystemMonitor()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()

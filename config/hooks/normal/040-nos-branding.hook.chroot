@@ -24,12 +24,21 @@ EOF
 echo "NOS 1.0 \n \l" > /etc/issue
 echo "nos" > /etc/hostname
 
-# Brand Installed-Disk GRUB Bootloader with NOS 1.0 title and custom background.jpeg
+# Brand Installed-Disk GRUB Bootloader with NOS 1.0 title, silent boot & custom background.jpeg
 mkdir -p /etc/default/grub.d
 cat << 'EOF' > /etc/default/grub.d/99-nos-branding.cfg
 GRUB_DISTRIBUTOR="NOS 1.0"
 GRUB_BACKGROUND="/usr/share/backgrounds/nos-grub.png"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0"
 EOF
+
+# Activate custom NOS 1.0 Plymouth graphical boot splash inside initramfs
+if [ -d /usr/share/plymouth/themes/nos ] && [ -f /usr/share/pixmaps/nos-logo.png ]; then
+    cp -f /usr/share/pixmaps/nos-logo.png /usr/share/plymouth/themes/nos/logo.png
+    if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+        plymouth-set-default-theme -R nos || true
+    fi
+fi
 
 # Customize Calamares installer strings AND replace Debian swirl logo & welcome banner with custom NOS artwork
 CAL_DIR="/etc/calamares/branding/debian"
