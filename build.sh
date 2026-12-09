@@ -61,9 +61,12 @@ if [ -d "${PROJECT_DIR}/local-packages" ]; then
     rsync -a "${PROJECT_DIR}/local-packages/" "${WORK_DIR}/config/includes.chroot/opt/nos-local-packages/"
 fi
 
-# Strip any Windows CRLF line endings from shell scripts/configs copied from NTFS
-find "${WORK_DIR}/config" -type f \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xbm" -o -name "*.theme" -o -name "nos-*" -o -name "*.conf" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
+# Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz files!)
+find "${WORK_DIR}/config" -type f \
+    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" \
+    \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xbm" -o -name "*.theme" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
     -exec sed -i 's/\r$//' {} +
+sed -i 's/\r$//' "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
 
 chmod +x "${WORK_DIR}/config/hooks/normal/"*.chroot || true
 chmod +x "${WORK_DIR}/config/hooks/normal/"*.binary || true
