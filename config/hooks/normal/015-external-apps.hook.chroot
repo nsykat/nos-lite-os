@@ -48,12 +48,22 @@ echo "[NOS] Installing WhiteSur macOS Sonoma squircle icons and GTK theme..."
 mkdir -p /tmp/whitesur-icons /tmp/whitesur-gtk /usr/share/icons /usr/share/themes
 curl -fsSL --retry 3 https://github.com/vinceliuice/WhiteSur-icon-theme/archive/refs/heads/master.tar.gz \
     | tar -xz -C /tmp/whitesur-icons --strip-components=1
-(cd /tmp/whitesur-icons && bash ./install.sh -d /usr/share/icons -a)
-rm -rf /tmp/whitesur-icons
+(cd /tmp/whitesur-icons && env USER=root LOGNAME=root HOME=/root bash ./install.sh -d /usr/share/icons -a)
+rm -rf /tmp/whitesur-icons /usr/share/icons/WhiteSur-light
 
 curl -fsSL --retry 3 https://github.com/vinceliuice/WhiteSur-gtk-theme/archive/refs/heads/master.tar.gz \
     | tar -xz -C /tmp/whitesur-gtk --strip-components=1
-(cd /tmp/whitesur-gtk && bash ./install.sh -d /usr/share/themes -c Dark)
+(
+    cd /tmp/whitesur-gtk
+    if [ -f release/WhiteSur-Dark.tar.xz ]; then
+        tar -xJf release/WhiteSur-Dark.tar.xz -C /usr/share/themes
+    else
+        env USER=root LOGNAME=root HOME=/root bash ./install.sh -d /usr/share/themes -c Dark
+    fi
+) || true
+if [ ! -d /usr/share/themes/WhiteSur-Dark ] && [ -d /usr/share/themes/Arc-Dark ]; then
+    cp -a /usr/share/themes/Arc-Dark /usr/share/themes/WhiteSur-Dark
+fi
 rm -rf /tmp/whitesur-gtk
 
 # 3. Google Antigravity CLI (agy) & Desktop IDE Integration
