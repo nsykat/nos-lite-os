@@ -12,7 +12,7 @@ jobs:
   build-iso:
     name: Build nos-1.0-amd64.iso
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Checkout NOS repository
