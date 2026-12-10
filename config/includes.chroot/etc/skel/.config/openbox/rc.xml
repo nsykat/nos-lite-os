@@ -72,9 +72,16 @@
     <keybind key="C-S-Escape">
       <action name="Execute"><command>/usr/local/bin/nos-monitor</command></action>
     </keybind>
-    <!-- Screenshot: PrintScreen -->
+    <!-- Instant Full Screenshot (to Desktop + Clipboard): PrintScreen -->
     <keybind key="Print">
-      <action name="Execute"><command>scrot -e 'mv $f ~/Pictures/ 2>/dev/null || true'</command></action>
+      <action name="Execute"><command>/usr/local/bin/nos-capture --quick</command></action>
+    </keybind>
+    <!-- macOS Capture & Screen Recorder Studio: Super+Shift+5 and Super+Shift+S -->
+    <keybind key="W-S-5">
+      <action name="Execute"><command>/usr/local/bin/nos-capture</command></action>
+    </keybind>
+    <keybind key="W-S-s">
+      <action name="Execute"><command>/usr/local/bin/nos-capture</command></action>
     </keybind>
     <!-- Window Management -->
     <keybind key="A-F4">

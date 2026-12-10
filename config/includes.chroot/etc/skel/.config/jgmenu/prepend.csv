@@ -2,6 +2,8 @@ About This NOS,/usr/local/bin/nos-about,/usr/share/pixmaps/nos-logo.png
 Install NOS to Hard Drive...,/usr/local/bin/nos-installer,/usr/share/pixmaps/nos-installer.svg
 ^sep()
 System Settings...,/usr/local/bin/nos-welcome,preferences-system
+Control Center...,/usr/local/bin/nos-control-center,preferences-desktop
+Screenshot and Screen Recorder...,/usr/local/bin/nos-capture,/usr/share/pixmaps/nos-capture.svg
 System Monitor...,/usr/local/bin/nos-monitor,utilities-system-monitor
 User Profile...,/usr/local/bin/nos-profile,/usr/share/pixmaps/nos-user.svg
 Software Center...,/usr/local/bin/nos-software-center,system-software-install

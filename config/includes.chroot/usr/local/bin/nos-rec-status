@@ -1,0 +1,25 @@
+#!/bin/sh
+# NOS 1.0 - Top-Bar Screen Capture & Live Recording Timer Stream for Tint2
+# Shows Camera icon + "Capture" when idle, and Red Stop Dot + "00:14" timer while recording.
+
+STATE_FILE="/tmp/nos-rec-$(id -u).state"
+
+while true; do
+    if [ -f "$STATE_FILE" ]; then
+        read -r REC_PID START_TS REC_FILE < "$STATE_FILE" || true
+        if [ -n "$REC_PID" ] && kill -0 "$REC_PID" 2>/dev/null; then
+            NOW=$(date +%s)
+            ELAPSED=$((NOW - START_TS))
+            [ "$ELAPSED" -lt 0 ] && ELAPSED=0
+            MINS=$((ELAPSED / 60))
+            SECS=$((ELAPSED % 60))
+            printf "/usr/share/pixmaps/nos-rec-dot.svg\n%02d:%02d\n" "$MINS" "$SECS"
+            sleep 1
+            continue
+        else
+            rm -f "$STATE_FILE"
+        fi
+    fi
+    printf "/usr/share/pixmaps/nos-camera.svg\nCapture\n"
+    sleep 1
+done

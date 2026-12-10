@@ -66,18 +66,19 @@ for WPS_APP in /usr/share/applications/wps-office-prometheus.desktop /usr/share/
     fi
 done
 create_dockitem "07-vlc" "/usr/share/applications/vlc.desktop"
-create_dockitem "08-store" "/usr/share/applications/nos-software-center.desktop"
-create_dockitem "09-terminal" "/usr/share/applications/lxterminal.desktop"
-create_dockitem "10-monitor" "/usr/share/applications/nos-monitor.desktop"
-create_dockitem "11-installer" "/usr/share/applications/nos-installer.desktop"
+create_dockitem "08-capture" "/usr/share/applications/nos-capture.desktop"
+create_dockitem "09-store" "/usr/share/applications/nos-software-center.desktop"
+create_dockitem "10-terminal" "/usr/share/applications/lxterminal.desktop"
+create_dockitem "11-monitor" "/usr/share/applications/nos-monitor.desktop"
+create_dockitem "12-installer" "/usr/share/applications/nos-installer.desktop"
 
 # Add authentic macOS Trash Can docklet at the right end of the Plank dock
 if [ -f /usr/lib/x86_64-linux-gnu/plank/docklets/libdocklet-trash.so ] || ls /usr/lib/*/plank/docklets/libdocklet-trash.so >/dev/null 2>&1; then
-    cat << 'EOF' > "$DOCK_DIR/12-trash.dockitem"
+    cat << 'EOF' > "$DOCK_DIR/13-trash.dockitem"
 [PlankDockItemPreferences]
 Launcher=docklet://trash
 EOF
-    append_dock_name "12-trash"
+    append_dock_name "13-trash"
 fi
 
 # Compile system-wide dconf defaults for Plank using our floating rounded NOS-Sonoma glass theme

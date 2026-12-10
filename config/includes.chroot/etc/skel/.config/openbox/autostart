@@ -1,29 +1,34 @@
 #!/bin/sh
-# NOS 1.0 Lite - macOS-Style Desktop Session Autostart
+# NOS 1.0 - macOS Tahoe/Sequoia Desktop Session Autostart
 
-# Initialize standard user folders (Desktop, Documents, Downloads, Pictures)
+# Initialize standard user folders (Desktop, Documents, Downloads, Pictures, Videos)
 xdg-user-dirs-update &
 
-# Set custom NOS 1.0 Desktop Wallpaper
+# Set early wallpaper & launch PCManFM desktop manager for real clickable Desktop icons/files
 feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
 
-# Start lightweight XRender RGBA compositor FIRST so Plank & Tint2 render cleanly without rectangular boxes
+# Start lightweight XRender RGBA compositor FIRST so Plank, Tint2 & Desktop Widgets render with true glass transparency
 /usr/local/bin/nos-hw-tune
 
-# Authentication agent & lightweight notification daemon
+# Render clickable Desktop folders, screenshots & screen recordings over custom NOS wallpaper
+pcmanfm --desktop &
+
+# Authentication agent & notification daemon
 lxpolkit &
 dunst &
 
-# macOS Top Menu Bar (Tint2) & Bottom App Dock (Plank)
+# macOS Top Menu Bar (Tint2), Bottom Frosted Glass Dock (Plank) & Frosted Calendar+Weather Desktop Widget
 tint2 &
 plank &
+(sleep 1.5 && /usr/local/bin/nos-widgets) &
 
-# System Tray Applets & Reliable PipeWire Audio / Volume Initializer
+# Reliable PipeWire Audio + Volume Applet, Wi-Fi, Bluetooth & Battery Tray Icons
 /usr/local/bin/nos-audio-init &
 nm-applet &
+command -v blueman-applet >/dev/null 2>&1 && blueman-applet &
 cbatticon -n &
 
-# Auto-launch Graphical Hard Drive Installer if user picked "Install NOS 1.0 Lite" at Boot Menu,
+# Auto-launch Graphical Hard Drive Installer if user picked "Install NOS 1.0" at Boot Menu,
 # otherwise launch NOS Welcome screen on first boot
 if grep -q "nos_install=1" /proc/cmdline; then
     (sleep 2 && /usr/local/bin/nos-installer) &

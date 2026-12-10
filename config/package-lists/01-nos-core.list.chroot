@@ -21,6 +21,8 @@ zstd
 # Networking & Hardware Support
 network-manager
 network-manager-gnome
+bluez
+blueman
 wpasupplicant
 wireless-tools
 firmware-linux-free

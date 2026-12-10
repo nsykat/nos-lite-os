@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+# NOS 1.0 - macOS Sonoma/Tahoe Top-Right Frosted Control Center
+# Quick Toggles (Wi-Fi, Bluetooth, Focus DND, Desktop Widgets) + Display Brightness & Sound Sliders.
+
+import os
+import shutil
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+CSS = b"""
+window {
+    background-color: transparent;
+}
+.cc-panel {
+    background-color: rgba(18, 24, 40, 0.93);
+    border: 1px solid rgba(195, 225, 255, 0.25);
+    border-radius: 20px;
+    padding: 14px;
+}
+.cc-card {
+    background-color: rgba(34, 44, 70, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 14px;
+    padding: 10px 12px;
+}
+.sec-lbl {
+    color: #e2e8f0;
+    font-weight: 700;
+    font-size: 9.5pt;
+}
+button.pill {
+    background-image: none;
+    background-color: rgba(38, 49, 78, 0.85);
+    color: #e5e9f0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-weight: 700;
+    font-size: 9.5pt;
+}
+button.pill-active {
+    background-image: none;
+    background-color: #2563eb;
+    color: #ffffff;
+    border: 1px solid #60a5fa;
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-weight: 700;
+    font-size: 9.5pt;
+}
+button.mini {
+    background-image: none;
+    background-color: rgba(38, 49, 78, 0.85);
+    color: #dbeafe;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 9pt;
+    font-weight: 600;
+}
+button.mini:hover, button.pill:hover {
+    background-color: #3b82f6;
+    color: #ffffff;
+}
+scale trough {
+    min-height: 10px;
+    border-radius: 5px;
+    background-color: #0e1322;
+}
+scale highlight {
+    min-height: 10px;
+    border-radius: 5px;
+    background-color: #38bdf8;
+}
+"""
+
+
+def get_wifi_enabled():
+    try:
+        out = subprocess.check_output(["nmcli", "radio", "wifi"], text=True, timeout=1).strip()
+        return out == "enabled"
+    except Exception:
+        return True
+
+
+def get_dnd_enabled():
+    try:
+        out = subprocess.check_output(["dunstctl", "is-paused"], text=True, timeout=1).strip()
+        return out == "true"
+    except Exception:
+        return False
+
+
+def get_widgets_running():
+    return subprocess.call(["pgrep", "-f", "nos-widgets"], stdout=subprocess.DEVNULL) == 0
+
+
+def get_current_volume():
+    try:
+        out = subprocess.check_output(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], text=True, timeout=1)
+        for tok in out.split():
+            if tok.endswith("%"):
+                return max(0, min(100, int(tok[:-1])))
+    except Exception:
+        pass
+    return 80
+
+
+def get_xrandr_outputs():
+    outputs = []
+    try:
+        out = subprocess.check_output(["xrandr", "--query"], text=True, timeout=1)
+        for line in out.splitlines():
+            if " connected" in line:
+                outputs.append(line.split()[0])
+    except Exception:
+        pass
+    return outputs
+
+
+class NOSControlCenter(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS Control Center")
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_resizable(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.outputs = get_xrandr_outputs()
+
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        panel.set_size_request(330, -1)
+        panel.get_style_context().add_class("cc-panel")
+        self.add(panel)
+
+        # 2x2 Quick Toggle Grid
+        grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
+        panel.pack_start(grid, False, False, 0)
+
+        self.wifi_btn = Gtk.Button(label="Wi-Fi: On")
+        self.wifi_btn.connect("clicked", self.toggle_wifi)
+        grid.attach(self.wifi_btn, 0, 0, 1, 1)
+
+        self.bt_btn = Gtk.Button(label="Bluetooth")
+        self.bt_btn.get_style_context().add_class("pill-active")
+        self.bt_btn.connect("clicked", self.open_bluetooth)
+        grid.attach(self.bt_btn, 1, 0, 1, 1)
+
+        self.dnd_btn = Gtk.Button(label="Focus: Off")
+        self.dnd_btn.connect("clicked", self.toggle_dnd)
+        grid.attach(self.dnd_btn, 0, 1, 1, 1)
+
+        self.wid_btn = Gtk.Button(label="Widgets: On")
+        self.wid_btn.connect("clicked", self.toggle_widgets)
+        grid.attach(self.wid_btn, 1, 1, 1, 1)
+
+        self.refresh_pill_styles()
+
+        # Display Brightness Slider Card
+        disp_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        disp_card.get_style_context().add_class("cc-card")
+        disp_lbl = Gtk.Label(label="Display Brightness", xalign=0)
+        disp_lbl.get_style_context().add_class("sec-lbl")
+        disp_card.pack_start(disp_lbl, False, False, 0)
+
+        self.bright_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 30, 100, 2)
+        self.bright_scale.set_draw_value(False)
+        self.bright_scale.set_value(100)
+        self.bright_scale.connect("value-changed", self.on_brightness_changed)
+        disp_card.pack_start(self.bright_scale, False, False, 0)
+        panel.pack_start(disp_card, False, False, 0)
+
+        # Sound Volume Slider Card
+        snd_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        snd_card.get_style_context().add_class("cc-card")
+        snd_lbl = Gtk.Label(label="Sound Output", xalign=0)
+        snd_lbl.get_style_context().add_class("sec-lbl")
+        snd_card.pack_start(snd_lbl, False, False, 0)
+
+        self.vol_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+        self.vol_scale.set_draw_value(False)
+        self.vol_scale.set_value(get_current_volume())
+        self.vol_scale.connect("value-changed", self.on_volume_changed)
+        snd_card.pack_start(self.vol_scale, False, False, 0)
+        panel.pack_start(snd_card, False, False, 0)
+
+        # Footer Quick Shortcuts
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, homogeneous=True)
+        for lbl, cmd in [
+            ("Capture", ["/usr/local/bin/nos-capture"]),
+            ("Monitor", ["/usr/local/bin/nos-monitor"]),
+            ("Power", ["/usr/local/bin/nos-power"]),
+            ("Close", None),
+        ]:
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("mini")
+            if cmd:
+                b.connect("clicked", lambda _w, c=cmd: (subprocess.Popen(c), Gtk.main_quit()))
+            else:
+                b.connect("clicked", lambda *_: Gtk.main_quit())
+            footer.pack_start(b, True, True, 0)
+        panel.pack_start(footer, False, False, 2)
+
+        self.connect("key-press-event", lambda _w, e: Gtk.main_quit() if e.keyval == Gdk.KEY_Escape else None)
+        self.connect("realize", self.position_top_right)
+
+    def position_top_right(self, *_args):
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        geom = mon.get_geometry()
+        req = self.get_preferred_size()[1]
+        self.move(geom.x + geom.width - max(req.width, 340) - 12, geom.y + 34)
+
+    def _set_pill(self, btn, active, text):
+        btn.set_label(text)
+        ctx = btn.get_style_context()
+        ctx.remove_class("pill")
+        ctx.remove_class("pill-active")
+        ctx.add_class("pill-active" if active else "pill")
+
+    def refresh_pill_styles(self):
+        wifi_on = get_wifi_enabled()
+        self._set_pill(self.wifi_btn, wifi_on, "Wi-Fi: On" if wifi_on else "Wi-Fi: Off")
+        dnd_on = get_dnd_enabled()
+        self._set_pill(self.dnd_btn, dnd_on, "Focus: On" if dnd_on else "Focus: Off")
+        wid_on = get_widgets_running()
+        self._set_pill(self.wid_btn, wid_on, "Widgets: On" if wid_on else "Widgets: Off")
+
+    def toggle_wifi(self, *_args):
+        target = "off" if get_wifi_enabled() else "on"
+        subprocess.call(["nmcli", "radio", "wifi", target])
+        self.refresh_pill_styles()
+
+    def open_bluetooth(self, *_args):
+        if shutil.which("blueman-manager"):
+            subprocess.Popen(["blueman-manager"])
+        Gtk.main_quit()
+
+    def toggle_dnd(self, *_args):
+        subprocess.call(["dunstctl", "set-paused", "toggle"])
+        self.refresh_pill_styles()
+
+    def toggle_widgets(self, *_args):
+        if get_widgets_running():
+            subprocess.call(["pkill", "-f", "nos-widgets"])
+        else:
+            subprocess.Popen(["/usr/local/bin/nos-widgets"])
+        self.refresh_pill_styles()
+
+    def on_brightness_changed(self, scale):
+        pct = int(scale.get_value())
+        # Hardware backlight if present, plus xrandr software brightness (works in VMware & external displays!)
+        if os.listdir("/sys/class/backlight") if os.path.isdir("/sys/class/backlight") else []:
+            subprocess.Popen(["brightnessctl", "set", f"{pct}%"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            val = f"{pct / 100.0:.2f}"
+            for out in self.outputs:
+                subprocess.Popen(["xrandr", "--output", out, "--brightness", val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def on_volume_changed(self, scale):
+        pct = int(scale.get_value())
+        subprocess.Popen(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{pct}%"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+if __name__ == "__main__":
+    # Toggle close if Control Center is already open
+    my_pid = str(os.getpid())
+    try:
+        pids = subprocess.check_output(["pgrep", "-f", "python3 /usr/local/bin/nos-control-center"], text=True).split()
+        others = [p for p in pids if p != my_pid]
+        if others:
+            for p in others:
+                subprocess.call(["kill", p])
+            raise SystemExit(0)
+    except SystemExit:
+        raise
+    except Exception:
+        pass
+    win = NOSControlCenter()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()

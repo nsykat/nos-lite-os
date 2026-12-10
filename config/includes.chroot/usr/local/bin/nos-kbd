@@ -1,0 +1,47 @@
+#!/bin/sh
+# NOS 1.0 - Top-Right English / Bangla (InScript, Probhat, Avro Phonetic) Keyboard Switcher
+
+STATE_FILE="/tmp/nos-kbd-$(id -u).mode"
+[ ! -f "$STATE_FILE" ] && echo "EN" > "$STATE_FILE"
+
+if [ "${1:-}" = "--watch" ]; then
+    while true; do
+        cat "$STATE_FILE" 2>/dev/null || echo "EN"
+        sleep 2
+    done
+    exit 0
+fi
+
+CFG_TMP="/tmp/nos-kbd-$(id -u).jgmenurc"
+cat << 'EOF' > "$CFG_TMP"
+stay_alive = 0
+tint2_look = 0
+position_mode = pointer
+menu_width = 240
+menu_padding_top = 6
+menu_padding_right = 6
+menu_padding_bottom = 6
+menu_padding_left = 6
+menu_radius = 12
+menu_border = 1
+item_height = 28
+item_padding_x = 8
+item_radius = 7
+font = Inter 9.5
+icon_size = 18
+icon_theme = WhiteSur-dark
+color_menu_bg = #131929 94
+color_menu_border = #c8e1ff 26
+color_norm_fg = #f0f4fc 100
+color_sel_bg = #2563eb 100
+color_sel_fg = #ffffff 100
+EOF
+
+cat << EOF | jgmenu --simple --config-file="$CFG_TMP"
+ABC — English (US),sh -c 'setxkbmap us; ibus engine xkb:us::eng 2>/dev/null || true; echo "EN" > "$STATE_FILE"',input-keyboard
+বাংলা — Bangla InScript,sh -c 'setxkbmap in -variant ben; echo "বাং" > "$STATE_FILE"',input-keyboard
+বাংলা — Bangla Probhat,sh -c 'setxkbmap bd -variant probhat; echo "বাং" > "$STATE_FILE"',input-keyboard
+বাংলা — Avro Phonetic,sh -c 'pgrep -x ibus-daemon >/dev/null || ibus-daemon -drx; sleep 0.4; setxkbmap us; ibus engine avro-phonetic 2>/dev/null || true; echo "অভ্র" > "$STATE_FILE"',input-keyboard
+^sep()
+Input Settings (IBus)...,ibus-setup,preferences-desktop-locale
+EOF

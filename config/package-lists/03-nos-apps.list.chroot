@@ -17,6 +17,8 @@ xarchiver
 unzip
 p7zip-full
 scrot
+xclip
+ffmpeg
 
 # Repo Signing & Shared Runtime Libraries for Chrome, VS Code & Antigravity
 gpg

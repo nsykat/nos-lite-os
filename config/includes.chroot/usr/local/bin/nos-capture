@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+# NOS 1.0 - macOS Cmd+Shift+5 Floating Screenshot & Screen + Audio Recorder Studio
+
+import os
+import sys
+import time
+import signal
+import shutil
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+
+UID = os.getuid()
+STATE_FILE = f"/tmp/nos-rec-{UID}.state"
+
+CSS = b"""
+window {
+    background-color: transparent;
+}
+.capture-bar {
+    background-color: rgba(18, 23, 38, 0.92);
+    border: 1px solid rgba(190, 220, 255, 0.26);
+    border-radius: 18px;
+    padding: 10px 14px;
+}
+.title-lbl {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 9.5pt;
+}
+button {
+    background-image: none;
+    background-color: rgba(38, 48, 74, 0.9);
+    color: #f0f4fc;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-weight: 600;
+    font-size: 9.5pt;
+}
+button:hover {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+.rec-btn {
+    background-color: #dc2626;
+    color: #ffffff;
+    border-color: #f87171;
+}
+.rec-btn:hover {
+    background-color: #ef4444;
+}
+combobox button {
+    padding: 5px 10px;
+}
+"""
+
+
+def get_save_dir():
+    desk = os.path.expanduser("~/Desktop")
+    if os.path.isdir(desk):
+        return desk
+    pics = os.path.expanduser("~/Pictures")
+    os.makedirs(pics, exist_ok=True)
+    return pics
+
+
+def notify(title, body, icon="camera-photo"):
+    if shutil.which("notify-send"):
+        subprocess.Popen(["notify-send", "-i", icon, title, body])
+
+
+def copy_image_clipboard(filepath):
+    if shutil.which("xclip") and os.path.exists(filepath):
+        subprocess.Popen(
+            ["xclip", "-selection", "clipboard", "-t", "image/png", "-i", filepath],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+
+
+def is_recording():
+    if not os.path.exists(STATE_FILE):
+        return None
+    try:
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            parts = f.read().strip().split(" ", 2)
+            pid = int(parts[0])
+            os.kill(pid, 0)
+            return pid, int(parts[1]), parts[2]
+    except Exception:
+        try:
+            os.remove(STATE_FILE)
+        except Exception:
+            pass
+        return None
+
+
+def stop_recording():
+    info = is_recording()
+    if not info:
+        return False
+    pid, _start, out_path = info
+    try:
+        # Send SIGINT so ffmpeg writes the MP4 moov trailer cleanly
+        os.kill(pid, signal.SIGINT)
+        for _ in range(30):
+            time.sleep(0.1)
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                break
+    except Exception:
+        pass
+    try:
+        os.remove(STATE_FILE)
+    except Exception:
+        pass
+    notify("Screen Recording Saved", f"Saved to {os.path.basename(out_path)} on Desktop", "media-record")
+    return True
+
+
+def quick_fullscreen_shot():
+    ts = time.strftime("%Y-%m-%d_%H-%M-%S")
+    out = os.path.join(get_save_dir(), f"Screenshot_{ts}.png")
+    subprocess.call(["scrot", out])
+    copy_image_clipboard(out)
+    notify("Screenshot Captured", f"Saved {os.path.basename(out)} (copied to clipboard)", "camera-photo")
+
+
+class NOSCaptureStudio(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS Capture Studio")
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_resizable(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bar.get_style_context().add_class("capture-bar")
+        self.add(bar)
+
+        btn_full = Gtk.Button(label="Full Screen")
+        btn_full.set_tooltip_text("Capture entire screen to Desktop & clipboard")
+        btn_full.connect("clicked", lambda *_: self.take_shot("full"))
+        bar.pack_start(btn_full, False, False, 0)
+
+        btn_win = Gtk.Button(label="Window")
+        btn_win.set_tooltip_text("Capture active window")
+        btn_win.connect("clicked", lambda *_: self.take_shot("window"))
+        bar.pack_start(btn_win, False, False, 0)
+
+        btn_area = Gtk.Button(label="Select Area")
+        btn_area.set_tooltip_text("Drag mouse to capture a region")
+        btn_area.connect("clicked", lambda *_: self.take_shot("area"))
+        bar.pack_start(btn_area, False, False, 0)
+
+        btn_timer = Gtk.Button(label="5s Timer")
+        btn_timer.set_tooltip_text("Capture full screen after 5 seconds")
+        btn_timer.connect("clicked", lambda *_: self.take_shot("timer"))
+        bar.pack_start(btn_timer, False, False, 0)
+
+        sep = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        bar.pack_start(sep, False, False, 4)
+
+        self.audio_combo = Gtk.ComboBoxText()
+        self.audio_combo.append("system", "Audio: System Sound")
+        self.audio_combo.append("mic", "Audio: Microphone")
+        self.audio_combo.append("none", "Audio: Silent")
+        self.audio_combo.set_active(0)
+        bar.pack_start(self.audio_combo, False, False, 0)
+
+        btn_rec = Gtk.Button(label="● Record Screen")
+        btn_rec.get_style_context().add_class("rec-btn")
+        btn_rec.set_tooltip_text("Start 30fps MP4 screen recording (click top-bar timer to stop)")
+        btn_rec.connect("clicked", self.start_record)
+        bar.pack_start(btn_rec, False, False, 0)
+
+        btn_folder = Gtk.Button(label="Desktop")
+        btn_folder.connect("clicked", lambda *_: (subprocess.Popen(["pcmanfm", get_save_dir()]), Gtk.main_quit()))
+        bar.pack_start(btn_folder, False, False, 0)
+
+        btn_close = Gtk.Button(label="✕")
+        btn_close.connect("clicked", lambda *_: Gtk.main_quit())
+        bar.pack_start(btn_close, False, False, 0)
+
+        self.connect("key-press-event", self.on_key)
+        self.connect("realize", self.position_bottom_center)
+
+    def position_bottom_center(self, *_args):
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        geom = mon.get_geometry()
+        req = self.get_preferred_size()[1]
+        x = geom.x + (geom.width - req.width) // 2
+        y = geom.y + geom.height - req.height - 92
+        self.move(max(x, 20), max(y, 40))
+
+    def on_key(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+
+    def take_shot(self, mode):
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        time.sleep(0.28)
+        ts = time.strftime("%Y-%m-%d_%H-%M-%S")
+        out = os.path.join(get_save_dir(), f"Screenshot_{ts}.png")
+        cmd = ["scrot", out]
+        if mode == "window":
+            cmd = ["scrot", "-u", out]
+        elif mode == "area":
+            cmd = ["scrot", "-s", "-f", out]
+        elif mode == "timer":
+            notify("5-Second Timer Started", "Get your screen ready...", "camera-photo")
+            cmd = ["scrot", "-d", "5", out]
+        rc = subprocess.call(cmd)
+        if rc == 0 and os.path.exists(out):
+            copy_image_clipboard(out)
+            notify("Screenshot Saved", f"{os.path.basename(out)} saved to Desktop & Clipboard", "camera-photo")
+        Gtk.main_quit()
+
+    def start_record(self, *_args):
+        audio_mode = self.audio_combo.get_active_id() or "system"
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        time.sleep(0.2)
+
+        screen = Gdk.Screen.get_default()
+        w = (screen.get_width() // 2) * 2
+        h = (screen.get_height() // 2) * 2
+        disp_env = os.environ.get("DISPLAY", ":0.0")
+        ts = time.strftime("%Y-%m-%d_%H-%M-%S")
+        out = os.path.join(get_save_dir(), f"ScreenRecord_{ts}.mp4")
+
+        audio_args = []
+        if audio_mode != "none":
+            pulse_src = "default"
+            if audio_mode == "system":
+                try:
+                    sink = subprocess.check_output(
+                        ["pactl", "get-default-sink"], text=True, stderr=subprocess.DEVNULL, timeout=1
+                    ).strip()
+                    if sink:
+                        pulse_src = f"{sink}.monitor"
+                except Exception:
+                    pulse_src = "default"
+            audio_args = ["-f", "pulse", "-ac", "2", "-i", pulse_src, "-c:a", "aac", "-b:a", "128k"]
+
+        base_cmd = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-f", "x11grab", "-framerate", "30", "-video_size", f"{w}x{h}", "-i", disp_env,
+        ]
+        enc_args = [
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", out
+        ]
+
+        proc = subprocess.Popen(
+            base_cmd + audio_args + enc_args,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        time.sleep(0.45)
+        # Fallback to video-only if audio source wasn't available
+        if proc.poll() is not None and audio_args:
+            proc = subprocess.Popen(
+                base_cmd + enc_args,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+
+        if proc.poll() is None:
+            with open(STATE_FILE, "w", encoding="utf-8") as f:
+                f.write(f"{proc.pid} {int(time.time())} {out}\n")
+            notify("Screen Recording Started", "Click the red timer in the top bar when ready to stop.", "media-record")
+        else:
+            notify("Screen Recorder Error", "Could not start FFmpeg x11grab capture.", "dialog-error")
+        Gtk.main_quit()
+
+
+if __name__ == "__main__":
+    if "--stop" in sys.argv:
+        stop_recording()
+        sys.exit(0)
+    if "--quick" in sys.argv:
+        quick_fullscreen_shot()
+        sys.exit(0)
+    # If already recording, clicking Capture stops the active recording immediately!
+    if is_recording():
+        stop_recording()
+        sys.exit(0)
+    win = NOSCaptureStudio()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()

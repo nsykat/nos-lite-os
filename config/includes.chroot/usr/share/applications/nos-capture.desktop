@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot & Screen Recorder
+GenericName=Screen Capture Studio
+Comment=Take screenshots or record 30fps MP4 screen video with audio
+Exec=/usr/local/bin/nos-capture
+Icon=/usr/share/pixmaps/nos-capture.svg
+Terminal=false
+Categories=AudioVideo;Utility;
+StartupNotify=false

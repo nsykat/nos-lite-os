@@ -1,24 +1,24 @@
-# NOS 1.0 Lite - Tint2 macOS Top Status, Profile & Power Bar
+# NOS 1.0 - Ultra-Translucent macOS Tahoe/Sequoia Top Menu Bar
 
-# Background 1: Frosted Translucent macOS Sonoma Top Menu Bar
+# Background 1: Transparent Frosted Glass Top Bar
 rounded = 0
 border_width = 1
 border_sides = B
-background_color = #0e1320 76
-border_color = #ffffff 16
+background_color = #090d18 42
+border_color = #ffffff 12
 
-# Background 2: Hover / Active Frosted Pill
-rounded = 6
+# Background 2: Subtle Glass Pill
+rounded = 7
 border_width = 0
-background_color = #ffffff 16
+background_color = #ffffff 15
 border_color = #ffffff 24
 
 # Panel Layout:
-# P = NOS Menu | P = Search | T = Active Window | F = Spacer | S = Tray | E = Live Up/Down NetSpeed | C = Clock | E = User Profile | P = Power
-panel_items = PPTFSECEP
+# Left: [NOS] Finder File Edit View Go Window Help | Middle: Active Window + Spacer | Right: Capture/Rec, NetSpeed, Kbd, Tray, Search, ControlCenter, Clock, Profile, Power
+panel_items = PPPPPPPPTFEEESPPCEP
 panel_size = 100% 28
 panel_margin = 0 0
-panel_padding = 6 2 6
+panel_padding = 6 2 4
 panel_background_id = 1
 wm_menu = 1
 panel_dock = 0
@@ -28,31 +28,79 @@ panel_monitor = all
 strut_policy = follow_size
 panel_window_name = nos-topbar
 
-# 1. Left NOS Menu Button (macOS Apple Menu Equivalent - Custom SVG Logo, no broken glyph!)
+# P1: Left NOS Logo Menu (macOS Apple Menu Equivalent)
 button = new
 button_icon = /usr/share/pixmaps/nos-logo.png
-button_text = NOS
-button_font = Inter Bold 10
-button_font_color = #ffffff 100
 button_background_id = 0
-button_padding = 6 2 5
+button_padding = 6 2
 button_max_icon_size = 18
 button_lclick_command = jgmenu_run
 button_tooltip = NOS Menu (About, Settings, Apps & Power)
 
-# 2. Spotlight Search Button
+# P2: Finder (Bold)
 button = new
-button_icon = /usr/share/pixmaps/nos-search.svg
-button_text = Search
-button_font = Inter 9.5
-button_font_color = #cfd6e6 100
+button_text = Finder
+button_font = Inter Bold 9.5
+button_font_color = #ffffff 100
 button_background_id = 0
-button_padding = 6 2 5
-button_max_icon_size = 14
-button_lclick_command = /usr/local/bin/nos-spotlight
-button_tooltip = Spotlight Search (Alt+Space)
+button_padding = 5 2
+button_lclick_command = /usr/local/bin/nos-menubar finder
 
-# Taskbar (Shows focused window title cleanly in the top bar)
+# P3: File
+button = new
+button_text = File
+button_font = Inter Medium 9.5
+button_font_color = #e2e8f0 96
+button_background_id = 0
+button_padding = 5 2
+button_lclick_command = /usr/local/bin/nos-menubar file
+
+# P4: Edit
+button = new
+button_text = Edit
+button_font = Inter Medium 9.5
+button_font_color = #e2e8f0 96
+button_background_id = 0
+button_padding = 5 2
+button_lclick_command = /usr/local/bin/nos-menubar edit
+
+# P5: View
+button = new
+button_text = View
+button_font = Inter Medium 9.5
+button_font_color = #e2e8f0 96
+button_background_id = 0
+button_padding = 5 2
+button_lclick_command = /usr/local/bin/nos-menubar view
+
+# P6: Go
+button = new
+button_text = Go
+button_font = Inter Medium 9.5
+button_font_color = #e2e8f0 96
+button_background_id = 0
+button_padding = 5 2
+button_lclick_command = /usr/local/bin/nos-menubar go
+
+# P7: Window
+button = new
+button_text = Window
+button_font = Inter Medium 9.5
+button_font_color = #e2e8f0 96
+button_background_id = 0
+button_padding = 5 2
+button_lclick_command = /usr/local/bin/nos-menubar window
+
+# P8: Help
+button = new
+button_text = Help
+button_font = Inter Medium 9.5
+button_font_color = #e2e8f0 96
+button_background_id = 0
+button_padding = 5 2
+button_lclick_command = /usr/local/bin/nos-menubar help
+
+# T: Taskbar (Active Window Pill)
 taskbar_mode = single_desktop
 taskbar_hide_if_empty = 1
 taskbar_padding = 6 2 4
@@ -63,24 +111,32 @@ taskbar_name = 0
 task_text = 1
 task_icon = 1
 task_centered = 0
-task_maximum_size = 240 24
-task_padding = 8 2 6
-task_font = Inter SemiBold 9.5
-task_font_color = #9aa5be 85
+task_maximum_size = 190 24
+task_padding = 8 2 5
+task_font = Inter SemiBold 9
+task_font_color = #cbd5e1 85
 task_active_font_color = #ffffff 100
 task_background_id = 0
 task_active_background_id = 2
 mouse_left = toggle_iconify
 mouse_middle = close
 
-# System Tray (Wi-Fi, Volume, Battery)
-systray_padding = 6 2 6
-systray_background_id = 0
-systray_sort = right2left
-systray_icon_size = 16
-systray_icon_asb = 100 0 0
+# E1: Screenshot / Live Screen Recording Timer Pill (Click to Capture or Stop Recording)
+execp = new
+execp_command = /usr/local/bin/nos-rec-status
+execp_interval = 0
+execp_continuous = 2
+execp_has_icon = 1
+execp_cache_icon = 0
+execp_max_icon_size = 15
+execp_font = Inter SemiBold 9
+execp_font_color = #f8fafc 100
+execp_padding = 7 2 4
+execp_background_id = 2
+execp_lclick_command = /usr/local/bin/nos-capture
+execp_tooltip = Screenshot & Screen Recorder (Click to open or stop active recording)
 
-# Live Upload / Download Network Speed Pill (updates every 2s, click to open All-in-One NOS System Monitor)
+# E2: Live Download / Upload Network Speed Pill (Click to open All-in-One System Monitor)
 execp = new
 execp_command = /usr/local/bin/nos-netspeed
 execp_interval = 0
@@ -88,39 +144,77 @@ execp_continuous = 1
 execp_has_icon = 0
 execp_font = Inter SemiBold 9
 execp_font_color = #7dd3fc 100
-execp_padding = 8 2 4
+execp_padding = 7 2 4
 execp_background_id = 2
 execp_lclick_command = /usr/local/bin/nos-monitor
-execp_tooltip = Live Download / Upload Speed (Click to open NOS System Monitor)
+execp_tooltip = Live Download / Upload Speed (Click for CPU, GPU, RAM, Disk & Network Monitor)
 
-# Clock (macOS Top-Right Format)
-time1_format = %a %b %-d   %-I:%M %p
+# E3: Keyboard Input Switcher (EN / Bangla InScript / Probhat / Avro)
+execp = new
+execp_command = /usr/local/bin/nos-kbd --watch
+execp_interval = 0
+execp_continuous = 1
+execp_has_icon = 0
+execp_font = Inter Bold 9
+execp_font_color = #ffffff 100
+execp_padding = 6 2
+execp_background_id = 2
+execp_lclick_command = /usr/local/bin/nos-kbd --menu
+execp_tooltip = Input Source (English US / Bangla InScript / Probhat / Avro)
+
+# S: System Tray (Wi-Fi, Bluetooth, Sound, Battery)
+systray_padding = 5 2 5
+systray_background_id = 0
+systray_sort = right2left
+systray_icon_size = 16
+systray_icon_asb = 100 0 0
+
+# P9: Spotlight Search Icon
+button = new
+button_icon = /usr/share/pixmaps/nos-search.svg
+button_background_id = 0
+button_padding = 5 2
+button_max_icon_size = 15
+button_lclick_command = /usr/local/bin/nos-spotlight
+button_tooltip = Spotlight Search (Alt+Space)
+
+# P10: macOS Control Center Icon
+button = new
+button_icon = /usr/share/pixmaps/nos-cc.svg
+button_background_id = 0
+button_padding = 5 2
+button_max_icon_size = 16
+button_lclick_command = /usr/local/bin/nos-control-center
+button_tooltip = Control Center (Wi-Fi, Bluetooth, Brightness & Sound)
+
+# C: Clock
+time1_format = %a %b %-d  %-I:%M %p
 time1_font = Inter Medium 9.5
 clock_font_color = #ffffff 100
-clock_padding = 8 2
+clock_padding = 6 2
 clock_background_id = 0
 clock_lclick_command = /usr/local/bin/nos-about
-clock_tooltip = Click for About This NOS
+clock_tooltip = About This NOS
 
-# User Profile Pill (Shows Avatar + Active Username dynamically)
+# E4: User Profile Pill
 execp = new
 execp_command = printf "/usr/share/pixmaps/nos-user.svg\n%s\n" "$(id -un)"
 execp_interval = 0
 execp_has_icon = 1
 execp_cache_icon = 1
-execp_max_icon_size = 16
-execp_font = Inter Medium 9.5
+execp_max_icon_size = 15
+execp_font = Inter Medium 9
 execp_font_color = #e5e9f0 100
-execp_padding = 8 2 5
+execp_padding = 6 2 4
 execp_background_id = 2
 execp_lclick_command = /usr/local/bin/nos-profile
 execp_tooltip = User Profile & Account Settings
 
-# 3. Far-Right Power / Turn Off Button
+# P11: Far-Right Power / Turn Off Button
 button = new
 button_icon = /usr/share/pixmaps/nos-power.svg
 button_background_id = 0
-button_padding = 6 2
-button_max_icon_size = 16
+button_padding = 5 2
+button_max_icon_size = 15
 button_lclick_command = /usr/local/bin/nos-power
 button_tooltip = Turn Off, Restart, Sleep, Lock or Log Out
