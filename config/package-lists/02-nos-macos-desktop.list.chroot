@@ -31,6 +31,7 @@ plank
 jgmenu
 rofi
 picom
+libepoxy0
 dconf-cli
 wmctrl
 

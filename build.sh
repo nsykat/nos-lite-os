@@ -61,12 +61,22 @@ if [ -d "${PROJECT_DIR}/local-packages" ]; then
     rsync -a "${PROJECT_DIR}/local-packages/" "${WORK_DIR}/config/includes.chroot/opt/nos-local-packages/"
 fi
 
-# Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz files!)
+# Overlay pre-compiled Picom v12.5 binary (for macOS Scale-Into-Dock animations) if built in container
+if [ -x /opt/picom-v12/picom ]; then
+    echo "[NOS] Bundling Picom v12.5 macOS animation compositor..."
+    mkdir -p "${WORK_DIR}/config/includes.chroot/usr/local/bin"
+    cp -f /opt/picom-v12/picom "${WORK_DIR}/config/includes.chroot/usr/local/bin/picom-v12"
+    chmod 755 "${WORK_DIR}/config/includes.chroot/usr/local/bin/picom-v12"
+fi
+
+# Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz/picom-v12 files!)
 find "${WORK_DIR}/config" -type f \
-    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" \
+    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" ! -name "picom-v12" \
     \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xbm" -o -name "*.theme" -o -name "*.plymouth" -o -name "*.script" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
     -exec sed -i 's/\r$//' {} +
-sed -i 's/\r$//' "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
+for SCRIPT_FILE in "${WORK_DIR}/config/includes.chroot/usr/local/bin/"nos-*; do
+    [ -f "$SCRIPT_FILE" ] && sed -i 's/\r$//' "$SCRIPT_FILE" || true
+done
 
 chmod +x "${WORK_DIR}/config/hooks/normal/"*.chroot || true
 chmod +x "${WORK_DIR}/config/hooks/normal/"*.binary || true

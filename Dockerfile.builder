@@ -16,7 +16,41 @@ RUN apt-get update && apt-get install -y \
     librsvg2-bin \
     rsync \
     ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    curl \
+    gcc \
+    meson \
+    ninja-build \
+    pkg-config \
+    libconfig-dev \
+    libdbus-1-dev \
+    libegl-dev \
+    libev-dev \
+    libgl-dev \
+    libepoxy-dev \
+    libpcre2-dev \
+    libpixman-1-dev \
+    libx11-dev \
+    libx11-xcb-dev \
+    libxcb1-dev \
+    libxcb-composite0-dev \
+    libxcb-damage0-dev \
+    libxcb-glx0-dev \
+    libxcb-image0-dev \
+    libxcb-present-dev \
+    libxcb-randr0-dev \
+    libxcb-render0-dev \
+    libxcb-render-util0-dev \
+    libxcb-shape0-dev \
+    libxcb-sync-dev \
+    libxcb-xfixes0-dev \
+    uthash-dev \
+    && mkdir -p /tmp/picom-src \
+    && curl -fsSL https://github.com/yshui/picom/archive/refs/tags/v12.5.tar.gz | tar -xz -C /tmp/picom-src --strip-components=1 \
+    && cd /tmp/picom-src \
+    && meson setup --buildtype=release -Dwith_docs=false build \
+    && ninja -C build \
+    && install -Dm755 build/src/picom /opt/picom-v12/picom \
+    && rm -rf /tmp/picom-src /var/lib/apt/lists/*
 
 WORKDIR /workspace
 ENTRYPOINT ["bash", "/workspace/build.sh"]

@@ -1,18 +1,32 @@
 #!/bin/sh
-# NOS Hardware Auto-Profiler (nos-hw-tune)
-# Always keeps lightweight XRender RGBA compositing active (~6 MB RAM) so Plank Dock
-# renders transparently without any rectangular box, while disabling window shadows on <= 1.5 GB RAM.
+# NOS 1.0 - Compositor & macOS Window Animation Launcher (nos-hw-tune)
+# Prefers Picom v12.5 with authentic macOS Scale-Into-Dock Minimize/Restore animations,
+# auto-selecting hardware GLX when a 3D GPU is active and fast XRender on software/VM framebuffers.
 
-TOTAL_RAM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
-TOTAL_RAM_MB=$((TOTAL_RAM_KB / 1024))
-
+pkill -x picom-v12 2>/dev/null || true
 pkill -x picom 2>/dev/null || true
-sleep 0.3
+sleep 0.25
 
-if [ "$TOTAL_RAM_MB" -le 1536 ]; then
-    # 1 GB RAM Mode: RGBA transparency ON (required for Plank), extra window shadows OFF
-    picom --config "$HOME/.config/picom/picom.conf" --no-dock-shadow --shadow-opacity=0.0 -b 2>/dev/null || true
-else
-    # 2 GB+ RAM Mode: RGBA transparency + clean macOS drop shadows ON
+BACKEND="xrender"
+if command -v glxinfo >/dev/null 2>&1; then
+    RENDERER=$(glxinfo -B 2>/dev/null | awk -F': ' '/OpenGL renderer string/ {print $2; exit}')
+    case "$RENDERER" in
+        ""|*llvmpipe*|*softpipe*|*Software*)
+            BACKEND="xrender"
+            ;;
+        *)
+            BACKEND="glx"
+            ;;
+    esac
+fi
+
+if [ -x /usr/local/bin/picom-v12 ] && [ -f "$HOME/.config/picom/picom-v12.conf" ]; then
+    /usr/local/bin/picom-v12 --config "$HOME/.config/picom/picom-v12.conf" --backend "$BACKEND" -b 2>/dev/null || \
+    /usr/local/bin/picom-v12 --config "$HOME/.config/picom/picom-v12.conf" --backend xrender -b 2>/dev/null || true
+    sleep 0.25
+fi
+
+# Fallback to stock Debian picom 9.1 if picom-v12 is not active
+if ! pgrep -x picom-v12 >/dev/null 2>&1; then
     picom --config "$HOME/.config/picom/picom.conf" -b 2>/dev/null || true
 fi

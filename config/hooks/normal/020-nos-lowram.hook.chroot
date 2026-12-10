@@ -24,5 +24,13 @@ systemctl disable apt-daily.timer || true
 systemctl disable apt-daily-upgrade.timer || true
 systemctl mask systemd-networkd-wait-online.service || true
 
-# Ensure custom NOS scripts are executable
-chmod +x /usr/local/bin/nos-* || true
+# Ensure custom NOS scripts are executable & verify Picom v12.5 animation compositor linkage
+chmod +x /usr/local/bin/nos-* /usr/local/bin/picom-v12 2>/dev/null || true
+if [ -x /usr/local/bin/picom-v12 ]; then
+    echo "[NOS] Picom animation engine version: $(/usr/local/bin/picom-v12 --version)"
+    if ldd /usr/local/bin/picom-v12 | grep -q "not found"; then
+        echo "[NOS] ERROR: Missing shared library for picom-v12:"
+        ldd /usr/local/bin/picom-v12
+        exit 1
+    fi
+fi
