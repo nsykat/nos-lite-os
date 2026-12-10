@@ -17,6 +17,8 @@ RUN apt-get update && apt-get install -y \
     rsync \
     ca-certificates \
     curl \
+    git \
+    cmake \
     gcc \
     meson \
     ninja-build \
@@ -59,6 +61,7 @@ RUN apt-get update && apt-get install -y \
     && ninja -C build \
     && install -Dm755 build/src/picom /opt/picom-v12/picom \
     && /opt/picom-v12/picom --version \
+    && ldd /opt/picom-v12/picom \
     && rm -rf /tmp/picom-src /var/lib/apt/lists/*
 
 COPY config/includes.chroot/etc/skel/.config/picom/picom-v12.conf /tmp/picom-v12.conf
