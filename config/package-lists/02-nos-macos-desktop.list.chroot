@@ -1,4 +1,4 @@
-# NOS 1.0 Lite - macOS-Style Lightweight Desktop Shell (~200-230 MB Idle RAM)
+# NOS 1.0 - macOS-Style Lightweight Desktop Shell (~200-230 MB Idle RAM)
 
 # Display Server & Drivers
 xserver-xorg-core
@@ -32,6 +32,12 @@ jgmenu
 rofi
 picom
 libepoxy0
+libev4
+libxcb-util1
+libxcb-xinerama0
+libxcb-icccm4
+libxcb-ewmh2
+libxcb-keysyms1
 dconf-cli
 wmctrl
 

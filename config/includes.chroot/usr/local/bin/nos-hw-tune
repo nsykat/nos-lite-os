@@ -27,6 +27,6 @@ if [ -x /usr/local/bin/picom-v12 ] && [ -f "$HOME/.config/picom/picom-v12.conf" 
 fi
 
 # Fallback to stock Debian picom 9.1 if picom-v12 is not active
-if ! pgrep -x picom-v12 >/dev/null 2>&1; then
+if ! pgrep -x picom-v12 >/dev/null 2>&1 && ! pgrep -f "/usr/local/bin/picom-v12" >/dev/null 2>&1; then
     picom --config "$HOME/.config/picom/picom.conf" -b 2>/dev/null || true
 fi
