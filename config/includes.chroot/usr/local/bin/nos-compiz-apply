@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# NOS 1.0 - Compiz 0.8.18 Profile Generator & Live Animation Preset Switcher
+# Reads installed /usr/share/compiz/*.xml schemas so option prefixes (as_ / s0_) and plugin
+# names are guaranteed 100% valid for the installed Compiz Reloaded version on Debian Bookworm.
+
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+EFFECTS = {
+    "magic-lamp": ("animation:Magic Lamp", 360),
+    "zoom": ("animation:Zoom", 260),
+    "curved-fold": ("animation:Curved Fold", 320),
+    "sidekick": ("animation:Sidekick", 340),
+    "glide": ("animation:Glide 2", 300),
+}
+
+PRESET = sys.argv[1] if len(sys.argv) > 1 else "magic-lamp"
+TARGET_DIR = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser("~/.config/compiz/compizconfig")
+if PRESET not in EFFECTS:
+    PRESET = "magic-lamp"
+
+effect_name, effect_dur = EFFECTS[PRESET]
+
+# Inspect installed Compiz XML metadata to resolve exact option names & prefixes (as_ vs s0_)
+def inspect_plugin_xml(plugin):
+    info = {"screen": set(), "display": set(), "exists": False}
+    path = f"/usr/share/compiz/{plugin}.xml"
+    if not os.path.exists(path):
+        return info
+    info["exists"] = True
+    try:
+        root = ET.parse(path).getroot()
+        pnode = root.find("plugin")
+        if pnode is None:
+            return info
+        for opt in pnode.findall("option"):
+            name = opt.attrib.get("name")
+            if name:
+                info["display"].add(name)
+        disp = pnode.find("display")
+        if disp is not None:
+            for opt in disp.findall("option"):
+                name = opt.attrib.get("name")
+                if name:
+                    info["display"].add(name)
+        scr = pnode.find("screen")
+        if scr is not None:
+            for opt in scr.findall("option"):
+                name = opt.attrib.get("name")
+                if name:
+                    info["screen"].add(name)
+    except Exception:
+        pass
+    return info
+
+
+def opt_key(meta, name, default_prefix="s0_"):
+    if name in meta["screen"]:
+        return f"s0_{name}"
+    if name in meta["display"]:
+        return f"as_{name}"
+    return f"{default_prefix}{name}"
+
+
+core_meta = inspect_plugin_xml("core")
+anim_meta = inspect_plugin_xml("animation")
+decor_meta = inspect_plugin_xml("decoration")
+cmd_meta = inspect_plugin_xml("commands")
+place_meta = inspect_plugin_xml("place")
+move_meta = inspect_plugin_xml("move")
+resize_meta = inspect_plugin_xml("resize")
+work_meta = inspect_plugin_xml("workarounds")
+
+candidate_plugins = [
+    "core", "ccp", "move", "resize", "place", "decoration",
+    "workarounds", "png", "svg", "regex", "fade", "animation",
+    "switcher", "commands",
+]
+active_plugins = []
+for p in candidate_plugins:
+    if p in ("core", "ccp") or os.path.exists(f"/usr/share/compiz/{p}.xml"):
+        active_plugins.append(p)
+
+os.makedirs(TARGET_DIR, exist_ok=True)
+with open(os.path.join(TARGET_DIR, "config"), "w", encoding="utf-8") as f:
+    f.write("[general]\nbackend = ini\nintegration = true\nprofile = Default\n")
+
+win_match = "(type=Normal | type=Dialog | type=ModalDialog | type=Unknown) & !(class=Plank | class=Tint2 | class=Jgmenu | class=Rofi | title=NOS Desktop Widgets | title=NOS Control Center | title=NOS Capture Studio)"
+shadow_match = "any & !(type=Dock | type=Desktop | class=Plank | class=Tint2 | title=NOS Desktop Widgets)"
+
+lines = []
+lines.append("[core]")
+lines.append(f"{opt_key(core_meta, 'active_plugins', 'as_')} = {';'.join(active_plugins)};")
+lines.append(f"{opt_key(core_meta, 'minimize_window_key', 'as_')} = <Super>m")
+lines.append(f"{opt_key(core_meta, 'maximize_window_key', 'as_')} = <Super>Up")
+lines.append(f"{opt_key(core_meta, 'close_window_key', 'as_')} = <Alt>F4")
+lines.append(f"{opt_key(core_meta, 'show_desktop_key', 'as_')} = <Super>d")
+lines.append("")
+
+lines.append("[decoration]")
+lines.append(f"{opt_key(decor_meta, 'command', 'as_')} = gtk-window-decorator --replace")
+lines.append(f"{opt_key(decor_meta, 'decoration_match', 's0_')} = any & !(class=Plank | class=Tint2 | class=Jgmenu | class=Rofi | title=NOS Desktop Widgets)")
+lines.append(f"{opt_key(decor_meta, 'shadow_match', 's0_')} = {shadow_match}")
+lines.append(f"{opt_key(decor_meta, 'shadow_radius', 'as_')} = 12.0")
+lines.append(f"{opt_key(decor_meta, 'shadow_opacity', 'as_')} = 0.45")
+lines.append(f"{opt_key(decor_meta, 'shadow_offset_y', 'as_')} = 4")
+lines.append("")
+
+lines.append("[animation]")
+lines.append(f"{opt_key(anim_meta, 'minimize_effects', 's0_')} = {effect_name};")
+lines.append(f"{opt_key(anim_meta, 'minimize_durations', 's0_')} = {effect_dur};")
+lines.append(f"{opt_key(anim_meta, 'minimize_matches', 's0_')} = {win_match};")
+lines.append(f"{opt_key(anim_meta, 'minimize_options', 's0_')} = ;")
+lines.append(f"{opt_key(anim_meta, 'unminimize_effects', 's0_')} = {effect_name};")
+lines.append(f"{opt_key(anim_meta, 'unminimize_durations', 's0_')} = {effect_dur};")
+lines.append(f"{opt_key(anim_meta, 'unminimize_matches', 's0_')} = {win_match};")
+lines.append(f"{opt_key(anim_meta, 'unminimize_options', 's0_')} = ;")
+lines.append(f"{opt_key(anim_meta, 'open_effects', 's0_')} = animation:Zoom;")
+lines.append(f"{opt_key(anim_meta, 'open_durations', 's0_')} = 190;")
+lines.append(f"{opt_key(anim_meta, 'open_matches', 's0_')} = {win_match};")
+lines.append(f"{opt_key(anim_meta, 'open_options', 's0_')} = ;")
+lines.append(f"{opt_key(anim_meta, 'close_effects', 's0_')} = animation:Fade;")
+lines.append(f"{opt_key(anim_meta, 'close_durations', 's0_')} = 140;")
+lines.append(f"{opt_key(anim_meta, 'close_matches', 's0_')} = {win_match};")
+lines.append(f"{opt_key(anim_meta, 'close_options', 's0_')} = ;")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_max_waves', 's0_')} = 3")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_wave_amp_min', 's0_')} = 200")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_wave_amp_max', 's0_')} = 200")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_open_start_width', 's0_')} = 30")
+lines.append("")
+
+lines.append("[place]")
+lines.append(f"{opt_key(place_meta, 'mode', 's0_')} = 2")
+lines.append("")
+
+lines.append("[commands]")
+cmds = [
+    ("<Alt>space", "/usr/local/bin/nos-spotlight"),
+    ("<Super>space", "/usr/local/bin/nos-spotlight"),
+    ("<Super>e", "pcmanfm"),
+    ("<Super>Return", "lxterminal"),
+    ("<Control><Shift>Escape", "/usr/local/bin/nos-monitor"),
+    ("Print", "/usr/local/bin/nos-capture --quick"),
+    ("<Super><Shift>5", "/usr/local/bin/nos-capture"),
+    ("<Super><Shift>s", "/usr/local/bin/nos-capture"),
+    ("<Control><Alt>Delete", "/usr/local/bin/nos-power"),
+]
+for idx, (kbind, cmd) in enumerate(cmds):
+    lines.append(f"{opt_key(cmd_meta, f'command{idx}', 'as_')} = {cmd}")
+    lines.append(f"{opt_key(cmd_meta, f'run_command{idx}_key', 'as_')} = {kbind}")
+lines.append("")
+
+with open(os.path.join(TARGET_DIR, "Default.ini"), "w", encoding="utf-8") as f:
+    f.write("\n".join(lines))

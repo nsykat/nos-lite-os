@@ -1,42 +1,78 @@
 #!/bin/sh
-# NOS 1.0 - Compositor & macOS Window Animation Launcher (nos-hw-tune)
-# Prefers Picom v12.5 with authentic macOS Scale-Into-Dock Minimize/Restore animations,
-# auto-selecting hardware GLX when a 3D GPU is active and fast XRender on software/VM framebuffers.
+# NOS 1.0 - Compositor & macOS Window Animation Engine (nos-hw-tune)
+# Supports:
+#   - magic-lamp (Default — true curved S-wave macOS Genie funnel via Compiz Magic Lamp)
+#   - zoom, curved-fold, sidekick, glide (Selectable Compiz animations)
+#   - off (1 GB Ultra-Lite Openbox + Picom v12.5 mode)
+# Automatically falls back to Openbox + Picom v12.5 if Compiz/OpenGL fails to initialize.
 
-pkill -x picom-v12 2>/dev/null || true
-pkill -x picom 2>/dev/null || true
-sleep 0.25
-
-BACKEND="xrender"
-if command -v glxinfo >/dev/null 2>&1; then
-    RENDERER=$(glxinfo -B 2>/dev/null | awk -F': ' '/OpenGL renderer string/ {print $2; exit}')
-    case "$RENDERER" in
-        ""|*llvmpipe*|*softpipe*|*Software*)
-            BACKEND="xrender"
-            ;;
-        *)
-            BACKEND="glx"
-            ;;
-    esac
+ANIM_MODE="magic-lamp"
+if [ -f "$HOME/.config/nos-anim-mode" ]; then
+    ANIM_MODE=$(cat "$HOME/.config/nos-anim-mode" 2>/dev/null | tr -d '\r\n' || echo "magic-lamp")
 fi
+[ -z "$ANIM_MODE" ] && ANIM_MODE="magic-lamp"
+# Migrate legacy "macos" token to new default "magic-lamp"
+[ "$ANIM_MODE" = "macos" ] && ANIM_MODE="magic-lamp"
 
 CFG_V12="$HOME/.config/picom/picom-v12.conf"
 CFG_STOCK="$HOME/.config/picom/picom.conf"
-ANIM_MODE="macos"
-[ -f "$HOME/.config/nos-anim-mode" ] && ANIM_MODE=$(cat "$HOME/.config/nos-anim-mode" 2>/dev/null || echo "macos")
 
-if [ "$ANIM_MODE" = "off" ]; then
-    picom --config "$CFG_STOCK" -b 2>/dev/null || true
+start_openbox_picom() {
+    pkill -x gtk-window-decorator 2>/dev/null || true
+    if pgrep -x compiz >/dev/null 2>&1; then
+        openbox --replace >/dev/null 2>&1 &
+        sleep 0.6
+    fi
+    pkill -x picom-v12 2>/dev/null || true
+    pkill -x picom 2>/dev/null || true
+    sleep 0.2
+
+    BACKEND="xrender"
+    if command -v glxinfo >/dev/null 2>&1; then
+        RENDERER=$(glxinfo -B 2>/dev/null | awk -F': ' '/OpenGL renderer string/ {print $2; exit}')
+        case "$RENDERER" in
+            ""|*llvmpipe*|*softpipe*|*Software*) BACKEND="xrender" ;;
+            *) BACKEND="glx" ;;
+        esac
+    fi
+
+    if [ -x /usr/local/bin/picom-v12 ] && [ -f "$CFG_V12" ]; then
+        /usr/local/bin/picom-v12 --config "$CFG_V12" --backend "$BACKEND" -b 2>/dev/null || \
+        /usr/local/bin/picom-v12 --config "$CFG_V12" --backend xrender -b 2>/dev/null || true
+        sleep 0.25
+    fi
+    if ! pgrep -x picom-v12 >/dev/null 2>&1 && ! pgrep -f "/usr/local/bin/picom-v12" >/dev/null 2>&1; then
+        picom --config "$CFG_STOCK" -b 2>/dev/null || true
+    fi
+}
+
+if [ "$ANIM_MODE" = "off" ] || ! command -v compiz >/dev/null 2>&1; then
+    start_openbox_picom
     exit 0
 fi
 
-if [ -x /usr/local/bin/picom-v12 ] && [ -f "$CFG_V12" ]; then
-    /usr/local/bin/picom-v12 --config "$CFG_V12" --backend "$BACKEND" -b 2>/dev/null || \
-    /usr/local/bin/picom-v12 --config "$CFG_V12" --backend xrender -b 2>/dev/null || true
-    sleep 0.25
+# Apply selected Compiz animation preset (magic-lamp, zoom, curved-fold, sidekick, glide)
+if [ -x /usr/local/bin/nos-compiz-apply ]; then
+    python3 /usr/local/bin/nos-compiz-apply "$ANIM_MODE" "$HOME/.config/compiz/compizconfig" 2>/dev/null || true
 fi
 
-# Fallback to stock Debian picom 9.1 if picom-v12 is not active
-if ! pgrep -x picom-v12 >/dev/null 2>&1 && ! pgrep -f "/usr/local/bin/picom-v12" >/dev/null 2>&1; then
-    picom --config "$CFG_STOCK" -b 2>/dev/null || true
+# Ensure dark macOS traffic-light theme & left button layout in dconf for gtk-window-decorator
+gsettings set org.gnome.desktop.wm.preferences theme 'NOS-Dark' 2>/dev/null || true
+gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:' 2>/dev/null || true
+
+# Stop Picom before starting Compiz (Compiz provides its own OpenGL compositor)
+pkill -x picom-v12 2>/dev/null || true
+pkill -x picom 2>/dev/null || true
+sleep 0.2
+
+if command -v gtk-window-decorator >/dev/null 2>&1; then
+    gtk-window-decorator --replace >/dev/null 2>&1 &
+fi
+
+compiz --replace ccp >/tmp/nos-compiz.log 2>&1 &
+sleep 1.4
+
+# Safety net: if Compiz could not initialize OpenGL on this hardware, auto-recover to Openbox + Picom
+if ! pgrep -x compiz >/dev/null 2>&1; then
+    start_openbox_picom
 fi

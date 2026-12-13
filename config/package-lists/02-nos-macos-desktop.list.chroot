@@ -23,9 +23,15 @@ xinit
 lightdm
 lightdm-gtk-greeter
 
-# Window Manager, macOS Top Bar, Bottom Dock & Spotlight Launcher
+# Window Manager, Compiz Magic Lamp (macOS Genie), Top Bar, Bottom Dock & Spotlight Launcher
 openbox
 obconf
+compiz-core
+compiz-plugins
+compiz-plugins-main
+compiz-gnome
+libcompizconfig0
+gsettings-desktop-schemas
 tint2
 plank
 jgmenu

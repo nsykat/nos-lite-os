@@ -1,5 +1,4 @@
-output/*.iso
-output/*.sha256
+output/
 local-packages/*.deb
 local-packages/*.tar.gz
 *.mp4

@@ -26,7 +26,12 @@ systemctl mask systemd-networkd-wait-online.service || true
 
 # Ensure custom NOS scripts are executable & verify Picom v12.5 animation compositor linkage
 chmod +x /usr/local/bin/nos-* /usr/local/bin/picom-v12 2>/dev/null || true
-python3 -m py_compile /usr/local/bin/nos-widgets /usr/local/bin/nos-control-center /usr/local/bin/nos-dock-settings /usr/local/bin/nos-capture /usr/local/bin/nos-monitor
+python3 -m py_compile /usr/local/bin/nos-widgets /usr/local/bin/nos-control-center /usr/local/bin/nos-dock-settings /usr/local/bin/nos-capture /usr/local/bin/nos-monitor /usr/local/bin/nos-compiz-apply
+python3 -c 'import xml.etree.ElementTree as ET; ET.parse("/usr/share/themes/NOS-Dark/metacity-1/metacity-theme-1.xml"); print("[NOS] Metacity NOS-Dark XML syntax OK")'
+if command -v compiz >/dev/null 2>&1; then
+    echo "[NOS] Compiz installed: $(compiz --version | head -n 1)"
+    ls -la /usr/share/compiz/animation.xml || true
+fi
 if [ -x /usr/local/bin/picom-v12 ]; then
     echo "[NOS] Picom animation engine version: $(/usr/local/bin/picom-v12 --version)"
     if ldd /usr/local/bin/picom-v12 | grep -q "not found"; then

@@ -103,4 +103,24 @@ EOF
 
 dconf update || true
 
+# Configure dark macOS Metacity theme & left Traffic-Light dots for gtk-window-decorator (Compiz)
+cat << 'EOF' > /etc/dconf/db/local.d/02-nos-wm
+[org/gnome/desktop/wm/preferences]
+theme='NOS-Dark'
+button-layout='close,minimize,maximize:'
+titlebar-font='Inter Bold 10'
+
+[org/compiz/gwd]
+use-metacity-theme=true
+metacity-theme-active-opacity=1.0
+metacity-theme-inactive-opacity=0.96
+EOF
+
+dconf update || true
+
+# Pre-generate Compiz Magic Lamp (macOS Genie default) profile in /etc/skel
+if [ -x /usr/local/bin/nos-compiz-apply ]; then
+    python3 /usr/local/bin/nos-compiz-apply magic-lamp /etc/skel/.config/compiz/compizconfig
+fi
+
 chmod +x /etc/skel/.config/openbox/autostart || true
