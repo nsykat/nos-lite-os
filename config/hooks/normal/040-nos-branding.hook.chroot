@@ -55,18 +55,37 @@ if [ -d "$CAL_DIR" ] && [ -f "$BRANDING_FILE" ]; then
         [ -f "$CAL_DIR/$OLD_BANNER" ] && cp -f /usr/share/pixmaps/nos-calamares-welcome.png "$CAL_DIR/$OLD_BANNER" || true
     done
 
-    sed -i 's/^[[:space:]]*welcomeStyleCalamares:.*/welcomeStyleCalamares: false/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*productName:.*/    productName:         NOS 1.0/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*shortProductName:.*/    shortProductName:    NOS/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*version:.*/    version:             1.0/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*shortVersion:.*/    shortVersion:        1.0/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*versionedName:.*/    versionedName:       NOS 1.0/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*shortVersionedName:.*/    shortVersionedName:  NOS 1.0/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*productLogo:.*/    productLogo:         "nos-logo.png"/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*productIcon:.*/    productIcon:         "nos-logo.png"/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*productWelcome:.*/    productWelcome:      "nos-welcome.png"/' "$BRANDING_FILE" || true
-    sed -i 's/^[[:space:]]*sidebarBackground:.*/    sidebarBackground:   "#0e1322"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)welcomeStyleCalamares:.*/\1welcomeStyleCalamares: false/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)productName:.*/\1productName:         "NOS 1.0"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)shortProductName:.*/\1shortProductName:    "NOS"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)version:.*/\1version:             "1.0"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)shortVersion:.*/\1shortVersion:        "1.0"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)versionedName:.*/\1versionedName:       "NOS 1.0"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)shortVersionedName:.*/\1shortVersionedName:  "NOS 1.0"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)bootloaderEntryName:.*/\1bootloaderEntryName: "NOS"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)productLogo:.*/\1productLogo:         "nos-logo.png"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)productIcon:.*/\1productIcon:         "nos-logo.png"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)productWelcome:.*/\1productWelcome:      "nos-welcome.png"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)sidebarBackground:.*/\1sidebarBackground:   "#0e1322"/' "$BRANDING_FILE" || true
+
+    # Validate YAML syntax of branding.desc at build time if python3-yaml is installed
+    python3 -c 'import sys
+try:
+    import yaml
+except ImportError:
+    sys.exit(0)
+yaml.safe_load(open(sys.argv[1], "r", encoding="utf-8"))
+print("[NOS] Verified Calamares branding.desc YAML syntax OK")' "$BRANDING_FILE"
 fi
+
+# Ensure any Debian Calamares desktop launcher uses our X11-safe /usr/local/bin/nos-installer wrapper
+for DESK_SHORTCUT in /etc/skel/Desktop/install-debian.desktop /usr/share/applications/install-debian.desktop; do
+    if [ -f "$DESK_SHORTCUT" ]; then
+        sed -i -E 's|^Exec=.*|Exec=/usr/local/bin/nos-installer|' "$DESK_SHORTCUT" || true
+        sed -i -E 's|^Name=.*|Name=Install NOS 1.0|' "$DESK_SHORTCUT" || true
+        sed -i -E 's|^Icon=.*|Icon=/usr/share/pixmaps/nos-installer.svg|' "$DESK_SHORTCUT" || true
+    fi
+done
 
 # Slim down image size so full suite (Chrome + VS Code + WPS Office + VLC) stays compact (< 1.85 GiB)
 apt-get clean

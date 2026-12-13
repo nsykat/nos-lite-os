@@ -9,10 +9,11 @@ ACTION=$(yad --title="Welcome to NOS 1.0" \
     --width=480 --height=360 --center \
     --text="<b><big>Welcome to NOS 1.0</big></b>\n<i>64-bit Debian System • macOS Desktop • 1 GB RAM Optimized</i>\n\n<b>Memory in Use:</b> $MEM_USED   |   <b>zram Active:</b> $ZRAM_SWAP\n\n<b>Quick Shortcuts:</b>\n• <b>Alt + Space</b> — Spotlight App Search\n• <b>Super + E</b> — Finder (File Manager)\n• <b>Ctrl + Shift + Esc</b> — Activity Monitor\n" \
     --form \
-    --field="Install NOS 1.0 to Hard Drive:fbtn" "/usr/local/bin/nos-installer" \
-    --field="Open NOS Software Center:fbtn" "/usr/local/bin/nos-software-center" \
-    --field="User Profile and Account Settings:fbtn" "/usr/local/bin/nos-profile" \
-    --field="Power / Shut Down / Restart:fbtn" "/usr/local/bin/nos-power" \
+    --field="Install NOS 1.0 to Hard Drive:fbtn" "sh -c '/usr/local/bin/nos-installer &'" \
+    --field="Open NOS Software Center:fbtn" "sh -c '/usr/local/bin/nos-software-center &'" \
+    --field="Desktop and Dock Settings:fbtn" "sh -c '/usr/local/bin/nos-dock-settings &'" \
+    --field="User Profile and Account Settings:fbtn" "sh -c '/usr/local/bin/nos-profile &'" \
+    --field="Power / Shut Down / Restart:fbtn" "sh -c '/usr/local/bin/nos-power &'" \
     --field="Don't show automatically at login:chk" "FALSE" \
     --button="Close:0")
 

@@ -7,13 +7,46 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
     exit 0
 fi
 
-# Authorize local root connection to the active X11 display
+# Prevent duplicate Calamares instances
+if pgrep -x calamares >/dev/null 2>&1; then
+    wmctrl -a "Calamares" 2>/dev/null || wmctrl -a "NOS 1.0 Installer" 2>/dev/null || true
+    exit 0
+fi
+
+# Resolve active X11 Display & Authority file reliably before escalating to root
+DISP_VAL="${DISPLAY:-:0}"
+XAUTH_VAL="${XAUTHORITY:-$HOME/.Xauthority}"
+[ ! -f "$XAUTH_VAL" ] && XAUTH_VAL=""
+
+# Authorize local root access to X11 display so Qt/Calamares renders cleanly
 xhost +SI:localuser:root >/dev/null 2>&1 || xhost +local:root >/dev/null 2>&1 || true
 
+LOG_FILE="/tmp/nos-calamares.log"
+rm -f "$LOG_FILE"
+
 if [ "$(id -u)" -eq 0 ]; then
-    exec /usr/bin/calamares "$@"
+    env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS \
+        DISPLAY="$DISP_VAL" ${XAUTH_VAL:+XAUTHORITY="$XAUTH_VAL"} \
+        QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 \
+        /usr/bin/calamares "$@" >"$LOG_FILE" 2>&1
+    RC=$?
 elif sudo -n true 2>/dev/null; then
-    exec sudo -E env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" QT_QPA_PLATFORM=xcb /usr/bin/calamares "$@"
+    sudo env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS \
+        DISPLAY="$DISP_VAL" ${XAUTH_VAL:+XAUTHORITY="$XAUTH_VAL"} \
+        QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 \
+        /usr/bin/calamares "$@" >"$LOG_FILE" 2>&1
+    RC=$?
 else
-    exec pkexec env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" QT_QPA_PLATFORM=xcb /usr/bin/calamares "$@"
+    pkexec env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS \
+        DISPLAY="$DISP_VAL" ${XAUTH_VAL:+XAUTHORITY="$XAUTH_VAL"} \
+        QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 \
+        /usr/bin/calamares "$@" >"$LOG_FILE" 2>&1
+    RC=$?
 fi
+
+if [ "$RC" -ne 0 ] && [ -s "$LOG_FILE" ]; then
+    yad --text-info --title="NOS 1.0 Installer Diagnostic Log (Exit $RC)" \
+        --width=640 --height=420 --center --filename="$LOG_FILE" \
+        --button="Close:0" 2>/dev/null || true
+fi
+exit "$RC"
