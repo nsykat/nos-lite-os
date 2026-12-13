@@ -1,17 +1,21 @@
 #!/bin/sh
 # NOS 1.0 - macOS Tahoe/Sequoia Desktop Session Autostart
 
-# Initialize standard user folders (Desktop, Documents, Downloads, Pictures, Videos)
+# Ensure D-Bus session environment, GVFS Trash backend & user folders exist before Desktop starts
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY 2>/dev/null || true
 xdg-user-dirs-update &
+mkdir -p "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info"
+chmod 700 "$HOME/.local/share/Trash" 2>/dev/null || true
+[ -x /usr/libexec/gvfsd ] && /usr/libexec/gvfsd >/dev/null 2>&1 &
 
-# Set early wallpaper & launch PCManFM desktop manager for real clickable Desktop icons/files
+# Set early wallpaper & launch PCManFM desktop manager for clickable Desktop icons & keyboard Delete-to-Trash
 feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
 
-# Start lightweight XRender RGBA compositor FIRST so Plank, Tint2 & Desktop Widgets render with true glass transparency
+# Start lightweight XRender/GLX compositor FIRST so Plank, Tint2 & Desktop Widgets render with true glass transparency
 /usr/local/bin/nos-hw-tune
 
-# Render clickable Desktop folders, screenshots & screen recordings over custom NOS wallpaper
-pcmanfm --desktop &
+# Render clickable Desktop folders, screenshots & screen recordings over custom NOS wallpaper (wait briefly for D-Bus/GVFS)
+(sleep 0.5 && pcmanfm --desktop) &
 
 # Authentication agent & notification daemon
 lxpolkit &

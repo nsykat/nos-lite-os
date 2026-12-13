@@ -49,6 +49,7 @@ gen_csv() {
             cat << 'EOF'
 About Finder,/usr/local/bin/nos-about,system-file-manager
 ^sep()
+Desktop and Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
 Settings...,pcmanfm --show-pref,preferences-system
 Desktop Preferences...,pcmanfm --desktop-pref,user-desktop
 ^sep()
@@ -78,6 +79,7 @@ EOF
         view)
             cat << 'EOF'
 Toggle Desktop Widgets,/usr/local/bin/nos-widgets --toggle,office-calendar
+Desktop and Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
 Open Launchpad Grid,/usr/local/bin/nos-launchpad,/usr/share/pixmaps/nos-launchpad.svg
 ^sep()
 System Monitor...,/usr/local/bin/nos-monitor,utilities-system-monitor

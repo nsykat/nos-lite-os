@@ -20,13 +20,23 @@ if command -v glxinfo >/dev/null 2>&1; then
     esac
 fi
 
-if [ -x /usr/local/bin/picom-v12 ] && [ -f "$HOME/.config/picom/picom-v12.conf" ]; then
-    /usr/local/bin/picom-v12 --config "$HOME/.config/picom/picom-v12.conf" --backend "$BACKEND" -b 2>/dev/null || \
-    /usr/local/bin/picom-v12 --config "$HOME/.config/picom/picom-v12.conf" --backend xrender -b 2>/dev/null || true
+CFG_V12="$HOME/.config/picom/picom-v12.conf"
+CFG_STOCK="$HOME/.config/picom/picom.conf"
+ANIM_MODE="macos"
+[ -f "$HOME/.config/nos-anim-mode" ] && ANIM_MODE=$(cat "$HOME/.config/nos-anim-mode" 2>/dev/null || echo "macos")
+
+if [ "$ANIM_MODE" = "off" ]; then
+    picom --config "$CFG_STOCK" -b 2>/dev/null || true
+    exit 0
+fi
+
+if [ -x /usr/local/bin/picom-v12 ] && [ -f "$CFG_V12" ]; then
+    /usr/local/bin/picom-v12 --config "$CFG_V12" --backend "$BACKEND" -b 2>/dev/null || \
+    /usr/local/bin/picom-v12 --config "$CFG_V12" --backend xrender -b 2>/dev/null || true
     sleep 0.25
 fi
 
 # Fallback to stock Debian picom 9.1 if picom-v12 is not active
 if ! pgrep -x picom-v12 >/dev/null 2>&1 && ! pgrep -f "/usr/local/bin/picom-v12" >/dev/null 2>&1; then
-    picom --config "$HOME/.config/picom/picom.conf" -b 2>/dev/null || true
+    picom --config "$CFG_STOCK" -b 2>/dev/null || true
 fi

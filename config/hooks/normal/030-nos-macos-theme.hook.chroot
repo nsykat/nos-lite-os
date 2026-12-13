@@ -93,12 +93,12 @@ cat << EOF > /etc/dconf/db/local.d/01-nos-plank
 alignment='center'
 dock-items=[$DOCK_ITEMS_LIST]
 hide-mode='intellihide'
-icon-size=48
+icon-size=44
 pinned-only=false
 position='bottom'
 theme='NOS-Sonoma'
 zoom-enabled=true
-zoom-percent=138
+zoom-percent=142
 EOF
 
 dconf update || true

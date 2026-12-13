@@ -1,9 +1,11 @@
 # NOS 1.0 Lite - Application Suite (VLC + Core Utilities + Electron Shared Libs)
 
-# Finder-style File Manager & Volume Mounting
+# Finder-style File Manager & Volume Mounting (Full Trash + FUSE + Disks support for Delete key)
 pcmanfm
 gvfs
 gvfs-backends
+gvfs-fuse
+udisks2
 
 # Media Player (Requested: VLC)
 vlc

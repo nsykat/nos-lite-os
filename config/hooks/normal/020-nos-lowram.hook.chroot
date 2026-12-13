@@ -26,6 +26,7 @@ systemctl mask systemd-networkd-wait-online.service || true
 
 # Ensure custom NOS scripts are executable & verify Picom v12.5 animation compositor linkage
 chmod +x /usr/local/bin/nos-* /usr/local/bin/picom-v12 2>/dev/null || true
+python3 -m py_compile /usr/local/bin/nos-widgets /usr/local/bin/nos-control-center /usr/local/bin/nos-dock-settings /usr/local/bin/nos-capture /usr/local/bin/nos-monitor
 if [ -x /usr/local/bin/picom-v12 ]; then
     echo "[NOS] Picom animation engine version: $(/usr/local/bin/picom-v12 --version)"
     if ldd /usr/local/bin/picom-v12 | grep -q "not found"; then

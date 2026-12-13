@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+# NOS 1.0 - macOS Desktop & Dock Settings (Live Dock Resizing, Magnification, Position & Animations)
+
+import os
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+PLANK_SCHEMA = "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/"
+ANIM_STATE = os.path.expanduser("~/.config/nos-anim-mode")
+
+CSS = b"""
+window {
+    background-color: #0f1320;
+    color: #e5e9f0;
+    font-family: Inter, sans-serif;
+}
+.card {
+    background-color: #181e30;
+    border: 1px solid #2b3550;
+    border-radius: 14px;
+    padding: 14px 16px;
+}
+.title {
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 13pt;
+}
+.sec-title {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 10.5pt;
+}
+.hint {
+    color: #94a3b8;
+    font-size: 9pt;
+}
+scale trough {
+    min-height: 10px;
+    border-radius: 5px;
+    background-color: #0c101b;
+}
+scale highlight {
+    min-height: 10px;
+    border-radius: 5px;
+    background-color: #38bdf8;
+}
+button {
+    background-image: none;
+    background-color: #232c44;
+    color: #f8fafc;
+    border: 1px solid #384566;
+    border-radius: 9px;
+    padding: 7px 14px;
+    font-weight: 600;
+}
+button:hover {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+}
+"""
+
+
+def gget(key, default=""):
+    try:
+        out = subprocess.check_output(["gsettings", "get", PLANK_SCHEMA, key], text=True, timeout=1).strip()
+        return out.strip("'")
+    except Exception:
+        return default
+
+
+def gset(key, val):
+    subprocess.Popen(["gsettings", "set", PLANK_SCHEMA, key, str(val)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class NOSDockSettings(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Desktop and Dock Settings")
+        self.set_default_size(480, 500)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        if os.path.exists("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                self.set_icon_from_file("/usr/share/pixmaps/nos-logo.png")
+            except Exception:
+                pass
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        root.set_margin_top(16)
+        root.set_margin_bottom(16)
+        root.set_margin_start(16)
+        root.set_margin_end(16)
+        self.add(root)
+
+        hdr = Gtk.Label(label="Desktop and Dock", xalign=0)
+        hdr.get_style_context().add_class("title")
+        root.pack_start(hdr, False, False, 0)
+
+        # Card 1: Dock Size & Magnification
+        c1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        c1.get_style_context().add_class("card")
+        root.pack_start(c1, False, False, 0)
+
+        c1_t = Gtk.Label(label="Dock Size and Magnification", xalign=0)
+        c1_t.get_style_context().add_class("sec-title")
+        c1.pack_start(c1_t, False, False, 0)
+
+        try:
+            cur_size = int(gget("icon-size", "44"))
+        except Exception:
+            cur_size = 44
+
+        self.size_lbl = Gtk.Label(label=f"Icon Size: {cur_size} px", xalign=0)
+        c1.pack_start(self.size_lbl, False, False, 0)
+        self.size_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 24, 76, 2)
+        self.size_scale.set_draw_value(False)
+        self.size_scale.set_value(cur_size)
+        self.size_scale.connect("value-changed", self.on_size_changed)
+        c1.pack_start(self.size_scale, False, False, 0)
+
+        zoom_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        zoom_lbl = Gtk.Label(label="Hover Magnification", xalign=0)
+        self.zoom_switch = Gtk.Switch()
+        self.zoom_switch.set_active(gget("zoom-enabled", "true") == "true")
+        self.zoom_switch.connect("notify::active", self.on_zoom_toggle)
+        zoom_row.pack_start(zoom_lbl, True, True, 0)
+        zoom_row.pack_end(self.zoom_switch, False, False, 0)
+        c1.pack_start(zoom_row, False, False, 4)
+
+        try:
+            cur_zoom = int(gget("zoom-percent", "138"))
+        except Exception:
+            cur_zoom = 138
+        self.zoom_lbl = Gtk.Label(label=f"Magnification Level: {cur_zoom}%", xalign=0)
+        c1.pack_start(self.zoom_lbl, False, False, 0)
+        self.zoom_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 105, 185, 5)
+        self.zoom_scale.set_draw_value(False)
+        self.zoom_scale.set_value(cur_zoom)
+        self.zoom_scale.connect("value-changed", self.on_zoom_pct)
+        c1.pack_start(self.zoom_scale, False, False, 0)
+
+        # Card 2: Dock Position & Auto-Hide
+        c2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        c2.get_style_context().add_class("card")
+        root.pack_start(c2, False, False, 0)
+
+        c2_t = Gtk.Label(label="Position and Auto-Hide", xalign=0)
+        c2_t.get_style_context().add_class("sec-title")
+        c2.pack_start(c2_t, False, False, 0)
+
+        pos_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        pos_row.pack_start(Gtk.Label(label="Position on Screen", xalign=0), True, True, 0)
+        self.pos_combo = Gtk.ComboBoxText()
+        for pid, plbl in [("bottom", "Bottom"), ("left", "Left"), ("right", "Right")]:
+            self.pos_combo.append(pid, plbl)
+        self.pos_combo.set_active_id(gget("position", "bottom") or "bottom")
+        self.pos_combo.connect("changed", lambda w: gset("position", f"'{w.get_active_id()}'"))
+        pos_row.pack_end(self.pos_combo, False, False, 0)
+        c2.pack_start(pos_row, False, False, 0)
+
+        hide_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        hide_row.pack_start(Gtk.Label(label="Dock Visibility", xalign=0), True, True, 0)
+        self.hide_combo = Gtk.ComboBoxText()
+        for hid, hlbl in [
+            ("intellihide", "Smart Auto-Hide (macOS)"),
+            ("auto", "Always Auto-Hide"),
+            ("none", "Always Visible"),
+        ]:
+            self.hide_combo.append(hid, hlbl)
+        self.hide_combo.set_active_id(gget("hide-mode", "intellihide") or "intellihide")
+        self.hide_combo.connect("changed", lambda w: gset("hide-mode", f"'{w.get_active_id()}'"))
+        hide_row.pack_end(self.hide_combo, False, False, 0)
+        c2.pack_start(hide_row, False, False, 0)
+
+        # Card 3: Minimize Animations & Desktop Widgets
+        c3 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        c3.get_style_context().add_class("card")
+        root.pack_start(c3, False, False, 0)
+
+        c3_t = Gtk.Label(label="Window Animations and Widgets", xalign=0)
+        c3_t.get_style_context().add_class("sec-title")
+        c3.pack_start(c3_t, False, False, 0)
+
+        anim_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        anim_row.pack_start(Gtk.Label(label="Minimize Effect", xalign=0), True, True, 0)
+        self.anim_combo = Gtk.ComboBoxText()
+        self.anim_combo.append("macos", "macOS Dock Dive (Picom v12.5)")
+        self.anim_combo.append("off", "Instant (Max 1 GB Speed)")
+        cur_anim = "macos"
+        if os.path.exists(ANIM_STATE):
+            try:
+                cur_anim = open(ANIM_STATE, "r", encoding="utf-8").read().strip() or "macos"
+            except Exception:
+                pass
+        self.anim_combo.set_active_id(cur_anim if cur_anim in ("macos", "off") else "macos")
+        self.anim_combo.connect("changed", self.on_anim_changed)
+        anim_row.pack_end(self.anim_combo, False, False, 0)
+        c3.pack_start(anim_row, False, False, 0)
+
+        wid_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_wid_toggle = Gtk.Button(label="Show / Hide Calendar Widget")
+        btn_wid_toggle.connect("clicked", lambda *_: subprocess.Popen(["/usr/local/bin/nos-widgets", "--toggle"]))
+        btn_wid_reset = Gtk.Button(label="Reset Widget Position")
+        btn_wid_reset.connect("clicked", self.on_reset_widget)
+        wid_row.pack_start(btn_wid_toggle, True, True, 0)
+        wid_row.pack_start(btn_wid_reset, True, True, 0)
+        c3.pack_start(wid_row, False, False, 2)
+
+        tip = Gtk.Label(
+            label="Tip: Press Ctrl + Right-Click on the Dock for advanced Plank items, or drag the Calendar+Weather widget anywhere on the Desktop.",
+            xalign=0,
+        )
+        tip.set_line_wrap(True)
+        tip.get_style_context().add_class("hint")
+        root.pack_start(tip, False, False, 0)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_plank = Gtk.Button(label="Advanced Plank Prefs")
+        btn_plank.connect("clicked", lambda *_: subprocess.Popen(["plank", "--preferences"]))
+        btn_close = Gtk.Button(label="Done")
+        btn_close.connect("clicked", lambda *_: Gtk.main_quit())
+        footer.pack_start(btn_plank, False, False, 0)
+        footer.pack_end(btn_close, False, False, 0)
+        root.pack_end(footer, False, False, 0)
+
+    def on_size_changed(self, scale):
+        val = int(scale.get_value())
+        self.size_lbl.set_text(f"Icon Size: {val} px")
+        gset("icon-size", val)
+
+    def on_zoom_toggle(self, sw, _pspec):
+        gset("zoom-enabled", "true" if sw.get_active() else "false")
+
+    def on_zoom_pct(self, scale):
+        val = int(scale.get_value())
+        self.zoom_lbl.set_text(f"Magnification Level: {val}%")
+        gset("zoom-percent", val)
+
+    def on_anim_changed(self, combo):
+        mode = combo.get_active_id() or "macos"
+        os.makedirs(os.path.dirname(ANIM_STATE), exist_ok=True)
+        with open(ANIM_STATE, "w", encoding="utf-8") as f:
+            f.write(mode)
+        subprocess.Popen(["/usr/local/bin/nos-hw-tune"])
+
+    def on_reset_widget(self, _btn):
+        pos_file = os.path.expanduser("~/.config/nos-widgets.pos")
+        if os.path.exists(pos_file):
+            os.remove(pos_file)
+        subprocess.Popen(["sh", "-c", "pkill -f 'python3 /usr/local/bin/nos-widgets' 2>/dev/null || true; sleep 0.2; /usr/local/bin/nos-widgets &"])
+
+
+if __name__ == "__main__":
+    win = NOSDockSettings()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
