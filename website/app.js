@@ -255,4 +255,14 @@
       copyShaBtn.textContent = 'Ctrl+C';
     }
   });
+
+  // Auto-sync latest ISO SHA-256 & size when hosted via HTTP/HTTPS (GitHub Pages / nsykat.com)
+  if (location.protocol.startsWith('http')) {
+    fetch(`release.json?t=${Date.now()}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.sha256 && shaText) shaText.textContent = data.sha256;
+      })
+      .catch(() => {});
+  }
 })();

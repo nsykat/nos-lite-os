@@ -54,3 +54,28 @@ jobs:
               --title "NOS 1.0 (64-bit Debian macOS Edition)" \
               --notes "Bootable 64-bit Debian Bookworm macOS-Edition Live & Installable ISO optimized for 1 GB RAM minimum (includes Google Chrome, VS Code, Google Antigravity CLI/launcher, VLC, and offline BIOS/UEFI Calamares installer)."
           fi
+
+      - name: Auto-Sync Website Checksum & Release Metadata
+        run: |
+          HASH=$(awk '{print $1}' output/nos-1.0-amd64.iso.sha256)
+          BYTES=$(stat -c%s output/nos-1.0-amd64.iso)
+          SIZE_GB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f GB", b / 1073741824 }')
+          TODAY=$(date -u +%Y-%m-%d)
+          cat << EOF > website/release.json
+          {
+            "version": "1.0",
+            "file": "nos-1.0-amd64.iso",
+            "sha256": "${HASH}",
+            "size_gb": "${SIZE_GB}",
+            "release_url": "https://github.com/nsykat/nos-lite-os/releases/tag/v1.0",
+            "updated_at": "${TODAY}"
+          }
+          EOF
+          sed -i -E "s|<code id=\"shaText\">[a-f0-9]+</code>|<code id=\"shaText\">${HASH}</code>|" website/index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add website/release.json website/index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "[skip ci] Auto-update website ISO checksum (${HASH:0:12})"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
