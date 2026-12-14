@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NOS 1.0 by SOFTOPARKBD — macOS Elegance. Debian Speed. 1 GB RAM Ready.</title>
+  <meta name="description" content="NOS 1.0 by SOFTOPARKBD is a 64-bit Debian 12 operating system styled after macOS Sonoma/Tahoe, engineered to run smoothly on just 1 GB RAM with Chrome, VS Code, Antigravity, WPS Office, VLC, and Compiz Genie animations." />
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpeg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/logo.jpeg" alt="NOS 1.0 Logo" class="brand-logo" />
+        <span class="brand-name">NOS</span>
+        <span class="brand-tag">1.0</span>
+        <span class="brand-org">by SOFTOPARKBD</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#preview" data-i18n="nav_preview">Desktop UI</a>
+        <a href="#apps" data-i18n="nav_apps">Apps</a>
+        <a href="#architecture" data-i18n="nav_arch">1 GB Engine</a>
+        <a href="#specs" data-i18n="nav_specs">Specs &amp; Keys</a>
+        <a href="#download" data-i18n="nav_download">Download</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="langToggle" class="btn btn-glass btn-sm lang-btn" type="button" title="Switch Language (English / বাংলা)">
+          <span class="lang-dot"></span>
+          <span id="langLabel">বাং / EN</span>
+        </button>
+        <a href="https://github.com/nsykat/nos-lite-os/releases/tag/v1.0" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" data-i18n="nav_cta">Download ISO</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-backdrop">
+        <img src="assets/background.jpeg" alt="" class="hero-bg-img" />
+        <div class="hero-scrim"></div>
+      </div>
+
+      <div class="container hero-content">
+        <div class="hero-pill">
+          <span class="pulse-dot"></span>
+          <span data-i18n="hero_pill">SOFTOPARKBD &bull; Debian 12 Bookworm &bull; 64-Bit amd64 &bull; 1 GB RAM Ready</span>
+        </div>
+
+        <h1 class="hero-title" data-i18n="hero_title">
+          macOS Elegance.<br />
+          <span class="gradient-text">Debian Hyper-Efficiency.</span>
+        </h1>
+
+        <p class="hero-subtitle" data-i18n="hero_subtitle">
+          Meet <strong>NOS 1.0</strong> by <strong>SOFTOPARKBD</strong> — a precision-engineered 64-bit desktop OS crafted with glass-frosted macOS Sonoma visuals, true Genie animations, and a complete developer &amp; office suite that runs smoothly on <strong>1 GB RAM</strong>.
+        </p>
+
+        <div class="hero-cta">
+          <a href="https://github.com/nsykat/nos-lite-os/releases/tag/v1.0" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">
+            <span data-i18n="hero_btn_dl">Get NOS 1.0 on GitHub Releases</span>
+            <span class="btn-meta">64-bit &bull; ~1.94 GB</span>
+          </a>
+          <a href="#preview" class="btn btn-glass btn-lg">
+            <span data-i18n="hero_btn_preview">Try Interactive Desktop</span>
+          </a>
+        </div>
+
+        <div class="telemetry-strip">
+          <div class="telemetry-item">
+            <span class="tele-value">~230 MB</span>
+            <span class="tele-label" data-i18n="tele_idle">Desktop Idle RAM</span>
+          </div>
+          <div class="telemetry-divider"></div>
+          <div class="telemetry-item">
+            <span class="tele-value">1 GB</span>
+            <span class="tele-label" data-i18n="tele_min">Minimum RAM Req.</span>
+          </div>
+          <div class="telemetry-divider"></div>
+          <div class="telemetry-item">
+            <span class="tele-value">5+ Modes</span>
+            <span class="tele-label" data-i18n="tele_anim">Genie &amp; 3D Animations</span>
+          </div>
+          <div class="telemetry-divider"></div>
+          <div class="telemetry-item">
+            <span class="tele-value">BIOS + UEFI</span>
+            <span class="tele-label" data-i18n="tele_boot">Offline Disk Installer</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Desktop Preview -->
+    <section id="preview" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="prev_eyebrow">LIVE EXPERIENCE PREVIEW</span>
+          <h2 data-i18n="prev_title">Authentic macOS Workflow, Built for Real Work</h2>
+          <p data-i18n="prev_sub">Test the interactive <strong>NOS 1.0</strong> simulation below — minimize the window with live Genie/Scale presets, resize the floating Dock in real time, and switch tabs.</p>
+        </div>
+
+        <div class="preview-controls glass-card">
+          <div class="ctrl-group">
+            <label for="animSelect" data-i18n="ctrl_anim_lbl">Minimize Animation:</label>
+            <select id="animSelect" class="ctrl-select">
+              <option value="genie" selected>Magic Lamp (macOS Genie — Default)</option>
+              <option value="scale">macOS Scale / Zoom into Dock</option>
+              <option value="fold">Curved Fold (3D Fold)</option>
+              <option value="sidekick">Sidekick (Spin &amp; Dive)</option>
+            </select>
+            <button id="toggleWinBtn" class="btn btn-glass btn-sm" data-i18n="ctrl_toggle_btn">Minimize / Restore Window</button>
+          </div>
+          <div class="ctrl-group">
+            <label for="dockSizeRange"><span data-i18n="ctrl_dock_lbl">Dock Size:</span> <strong id="dockSizeVal">44 px</strong></label>
+            <input type="range" id="dockSizeRange" min="30" max="62" value="44" class="ctrl-slider" />
+          </div>
+        </div>
+
+        <!-- Simulated NOS Desktop Shell -->
+        <div class="os-frame">
+          <div class="os-screen" style="background-image: url('assets/background.jpeg');">
+            <div class="os-topbar">
+              <div class="os-topbar-left">
+                <img src="assets/logo.jpeg" alt="NOS" class="os-top-logo" />
+                <span class="tb-bold">Finder</span>
+                <span>File</span>
+                <span>Edit</span>
+                <span>View</span>
+                <span>Go</span>
+                <span>Window</span>
+                <span>Help</span>
+              </div>
+              <div class="os-topbar-right">
+                <span class="tb-pill">Capture</span>
+                <span class="tb-pill cyan" id="liveNetPill">&darr; 1.8 MB/s &uarr; 240 KB/s</span>
+                <span class="tb-pill">EN / বাং</span>
+                <span class="tb-clock" id="simClock">Mon 10:15 AM</span>
+                <span class="tb-pill">nos</span>
+              </div>
+            </div>
+
+            <div class="os-widget">
+              <div class="wid-cal">
+                <div class="wid-month">DECEMBER 2026</div>
+                <div class="wid-grid">
+                  <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                  <span>13</span><span class="today">14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span>
+                </div>
+              </div>
+              <div class="wid-weather">
+                <div class="wid-city">Dhaka &#8599;</div>
+                <div class="wid-temp">24&deg;C</div>
+                <div class="wid-cond">Clear Sky</div>
+              </div>
+            </div>
+
+            <div id="simWindow" class="sim-window" data-anim="genie">
+              <div class="sim-titlebar">
+                <div class="traffic-lights">
+                  <button class="tl tl-red" id="tlClose" title="Close"></button>
+                  <button class="tl tl-yellow" id="tlMin" title="Minimize to Dock"></button>
+                  <button class="tl tl-green" id="tlMax" title="Maximize"></button>
+                </div>
+                <div class="sim-title">NOS 1.0 System Monitor &amp; Control</div>
+                <div class="sim-tabs">
+                  <button class="tab-btn active" data-tab="monitor">Monitor</button>
+                  <button class="tab-btn" data-tab="capture">Capture</button>
+                  <button class="tab-btn" data-tab="apps">Suite</button>
+                </div>
+              </div>
+
+              <div class="sim-body">
+                <div class="tab-panel active" id="tab-monitor">
+                  <div class="mon-grid">
+                    <div class="mon-card">
+                      <span class="mon-lbl">CPU Load</span>
+                      <strong class="mon-val">7.4%</strong>
+                      <div class="bar"><div class="bar-fill" style="width: 18%"></div></div>
+                      <small>64-bit x86_64 Kernel 6.1</small>
+                    </div>
+                    <div class="mon-card">
+                      <span class="mon-lbl">Memory + zram</span>
+                      <strong class="mon-val">486 MB / 1024 MB</strong>
+                      <div class="bar"><div class="bar-fill cyan" style="width: 47%"></div></div>
+                      <small>zstd zram 100% + earlyoom active</small>
+                    </div>
+                    <div class="mon-card">
+                      <span class="mon-lbl">Graphics (GPU)</span>
+                      <strong class="mon-val">DRI + VA-API</strong>
+                      <div class="bar"><div class="bar-fill indigo" style="width: 24%"></div></div>
+                      <small>Hardware / Mesa OpenGL Ready</small>
+                    </div>
+                    <div class="mon-card">
+                      <span class="mon-lbl">Live Network</span>
+                      <strong class="mon-val">&darr; 1.8 MB/s &bull; &uarr; 240 KB/s</strong>
+                      <div class="bar"><div class="bar-fill" style="width: 58%"></div></div>
+                      <small>Real-time Disk Read/Write &amp; Processes</small>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tab-panel" id="tab-capture">
+                  <div class="cap-preview">
+                    <h4>Built-in Cmd+Shift+5 Screenshot &amp; Screen Recorder Studio</h4>
+                    <p>Capture full screen, active window, selected drag region, 5-second timer, or 30fps H.264 MP4 video with System Sound or Microphone audio. Screenshots copy directly to clipboard and save to Desktop.</p>
+                    <div class="cap-pills">
+                      <span>Full Screen (Print)</span>
+                      <span>Active Window</span>
+                      <span>Select Area</span>
+                      <span class="rec">&#9679; Record 30fps MP4 + Audio</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tab-panel" id="tab-apps">
+                  <div class="cap-preview">
+                    <h4>Zero-Setup Daily Driver Suite</h4>
+                    <p>Boot directly into Google Chrome, Visual Studio Code, Google Antigravity CLI &amp; Launcher, WPS Office (with Math/Wingdings symbol fonts pre-installed), VLC Media Player, NOS Software Center, and the Offline Calamares OS Installer.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="os-dock" id="simDock">
+              <!-- NOS Finder / Hub -->
+              <button class="dock-icon" title="NOS Finder &amp; Hub">
+                <img src="assets/logo.jpeg" alt="NOS" />
+              </button>
+              <!-- Launchpad -->
+              <button class="dock-icon" title="Launchpad">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <rect width="48" height="48" rx="11" fill="#1e293b"/>
+                  <rect x="9" y="9" width="8" height="8" rx="2.5" fill="#38bdf8"/>
+                  <rect x="20" y="9" width="8" height="8" rx="2.5" fill="#818cf8"/>
+                  <rect x="31" y="9" width="8" height="8" rx="2.5" fill="#f472b6"/>
+                  <rect x="9" y="20" width="8" height="8" rx="2.5" fill="#34d399"/>
+                  <rect x="20" y="20" width="8" height="8" rx="2.5" fill="#fbbf24"/>
+                  <rect x="31" y="20" width="8" height="8" rx="2.5" fill="#fb7185"/>
+                  <rect x="9" y="31" width="8" height="8" rx="2.5" fill="#60a5fa"/>
+                  <rect x="20" y="31" width="8" height="8" rx="2.5" fill="#a78bfa"/>
+                  <rect x="31" y="31" width="8" height="8" rx="2.5" fill="#2dd4bf"/>
+                </svg>
+              </button>
+              <!-- Google Chrome -->
+              <button class="dock-icon" title="Google Chrome">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <rect width="48" height="48" rx="11" fill="#f8fafc"/>
+                  <circle cx="24" cy="24" r="16" fill="#facc15"/>
+                  <path d="M24 8a16 16 0 0 1 13.86 8H24z" fill="#ef4444"/>
+                  <path d="M10.14 16A16 16 0 0 0 24 40l6.93-12H24z" fill="#22c55e"/>
+                  <path d="M24 8A16 16 0 0 0 10.14 16L17.07 28 24 16h13.86A16 16 0 0 0 24 8z" fill="#ef4444"/>
+                  <circle cx="24" cy="24" r="7.5" fill="#ffffff"/>
+                  <circle cx="24" cy="24" r="5.5" fill="#2563eb"/>
+                </svg>
+              </button>
+              <!-- Google Antigravity -->
+              <button class="dock-icon" title="Google Antigravity">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <defs><linearGradient id="gAgy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
+                  <rect width="48" height="48" rx="11" fill="url(#gAgy)"/>
+                  <path d="M24 10L13 36h5.5l2.3-5.8h6.4L29.5 36H35L24 10zm-1.6 15.6L24 21l1.6 4.6h-3.2z" fill="#ffffff"/>
+                  <circle cx="36" cy="12" r="2.8" fill="#67e8f9"/>
+                </svg>
+              </button>
+              <!-- VS Code -->
+              <button class="dock-icon" title="Visual Studio Code">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <rect width="48" height="48" rx="11" fill="#0f172a"/>
+                  <path d="M33 9l6 3v24l-6 3-17-13.5L10 30l-2.5-1.5 7-5.5-7-5.5L10 16l6 4.5L33 9zm0 7.2L22.5 24 33 31.8V16.2z" fill="#38bdf8"/>
+                </svg>
+              </button>
+              <!-- WPS Office -->
+              <button class="dock-icon" title="WPS Office">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <defs><linearGradient id="gWps" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>
+                  <rect width="48" height="48" rx="11" fill="url(#gWps)"/>
+                  <path d="M10 15h5l4.8 14L24 17h3.8l4.2 12L36.8 15H41l-6.4 19h-4.5l-4.2-11.2L21.7 34h-4.5L10 15z" fill="#ffffff"/>
+                </svg>
+              </button>
+              <!-- VLC Media Player -->
+              <button class="dock-icon" title="VLC Media Player">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <rect width="48" height="48" rx="11" fill="#1e293b"/>
+                  <path d="M21 9h6l7 25H14l7-25z" fill="#f97316"/>
+                  <path d="M18.7 17h10.6l1.3 4.5H17.4zM16.2 25.5h15.6l1.3 4.5H14.9z" fill="#ffffff"/>
+                  <rect x="10" y="34" width="28" height="4.5" rx="2" fill="#ea580c"/>
+                </svg>
+              </button>
+              <!-- Capture Studio -->
+              <button class="dock-icon" title="Capture Studio (Screenshot & Recorder)">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <defs><linearGradient id="gCap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ec4899"/><stop offset="1" stop-color="#be185d"/></linearGradient></defs>
+                  <rect width="48" height="48" rx="11" fill="url(#gCap)"/>
+                  <rect x="10" y="15" width="28" height="20" rx="5" fill="#ffffff" fill-opacity="0.92"/>
+                  <rect x="18" y="11" width="12" height="5" rx="2" fill="#ffffff" fill-opacity="0.92"/>
+                  <circle cx="24" cy="25" r="6" fill="#be185d"/>
+                  <circle cx="24" cy="25" r="2.6" fill="#fbcfe8"/>
+                </svg>
+              </button>
+              <!-- System Monitor -->
+              <button class="dock-icon" title="NOS System Monitor (Click to Minimize / Restore)" id="dockRestoreBtn">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <rect width="48" height="48" rx="11" fill="#0f172a"/>
+                  <rect x="4" y="4" width="40" height="40" rx="9" fill="none" stroke="#10b981" stroke-opacity="0.35" stroke-width="1.5"/>
+                  <polyline points="8,26 15,26 19,14 25,35 30,20 34,26 40,26" fill="none" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="dock-dot"></span>
+              </button>
+              <!-- Trash -->
+              <button class="dock-icon" title="Trash">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <rect width="48" height="48" rx="11" fill="#1e293b"/>
+                  <path d="M14 14h20l-2 23a3 3 0 0 1-3 3H19a3 3 0 0 1-3-3l-2-23z" fill="#64748b"/>
+                  <rect x="12" y="11" width="24" height="3.5" rx="1.7" fill="#94a3b8"/>
+                  <path d="M20 8h8v3h-8z" fill="#94a3b8"/>
+                  <path d="M20 19v15m4-15v15m4-15v15" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features & Pre-Installed Apps Bento Grid -->
+    <section id="apps" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="apps_eyebrow">COMPLETE WORKSTATION OUT OF THE BOX</span>
+          <h2 data-i18n="apps_title">Everything Pre-Configured. Nothing Bloated.</h2>
+          <p data-i18n="apps_sub">Every essential app is installed, tuned for low-memory responsiveness, and styled with WhiteSur macOS squircle icons.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="glass-card bento-card wide">
+            <div class="card-badge" data-i18n="b1_badge">WORKSPACE &amp; CODE</div>
+            <h3 data-i18n="b1_title">Google Chrome, VS Code &amp; Google Antigravity</h3>
+            <p data-i18n="b1_desc">Pre-tuned with Chrome Memory Saver managed policies, low-footprint VS Code defaults, and native <strong>Google Antigravity</strong> (<code>agy</code> CLI + 1-click Dock launcher) so developers can code and ship immediately even on modest laptops.</p>
+          </article>
+
+          <article class="glass-card bento-card">
+            <div class="card-badge" data-i18n="b2_badge">ANIMATIONS &amp; DOCK</div>
+            <h3 data-i18n="b2_title">True Genie Warp + 5 Modes</h3>
+            <p data-i18n="b2_desc">Powered by <strong>Compiz Magic Lamp</strong> with left traffic-light buttons, plus selectable Scale, Curved Fold, Sidekick, Glide 2, and a <strong>1 GB Ultra-Lite Picom</strong> mode — plus live Dock resizing from Control Center.</p>
+          </article>
+
+          <article class="glass-card bento-card">
+            <div class="card-badge" data-i18n="b3_badge">OFFICE &amp; MEDIA</div>
+            <h3 data-i18n="b3_title">WPS Office + VLC + PipeWire</h3>
+            <p data-i18n="b3_desc">Full <strong>WPS Office Suite</strong> (Writer, Spreadsheets, Presentation, PDF) bundled with math/formula symbol fonts, paired with <strong>VLC Media Player</strong>, PipeWire audio, and VA-API GPU video playback.</p>
+          </article>
+
+          <article class="glass-card bento-card">
+            <div class="card-badge" data-i18n="b4_badge">SYSTEM CONTROL</div>
+            <h3 data-i18n="b4_title">All-in-One Monitor &amp; Capture</h3>
+            <p data-i18n="b4_desc">Unified live CPU, GPU, RAM/zram, Disk Read/Write, and Network &uarr;/&darr; graphs with top-bar speed meter, frosted Control Center sliders, and a Cmd+Shift+5 Screenshot &amp; 30fps MP4 Screen Recorder.</p>
+          </article>
+
+          <article class="glass-card bento-card">
+            <div class="card-badge" data-i18n="b5_badge">GLOBAL INPUT &amp; APPS</div>
+            <h3 data-i18n="b5_title">EN / বাংলা + Software Center</h3>
+            <p data-i18n="b5_desc">Instant top-bar switcher for English US, Bangla InScript, Bangla Probhat, and Avro Phonetic, plus graphical Software Center, <code>.deb</code> installer, Bluetooth, and Synaptic.</p>
+          </article>
+
+          <article class="glass-card bento-card wide">
+            <div class="card-badge" data-i18n="b6_badge">ZERO-FRICTION DEPLOYMENT</div>
+            <h3 data-i18n="b6_title">Offline &amp; Online Hard-Drive Installer</h3>
+            <p data-i18n="b6_desc">Test <strong>NOS 1.0</strong> directly from USB or ISO, then click <strong>Install NOS 1.0 to Hard Drive</strong> powered by Calamares with cached BIOS &amp; UEFI GRUB bootloaders for reliable offline installation.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1 GB RAM Survival Architecture -->
+    <section id="architecture" class="section section-dark">
+      <div class="container">
+        <div class="arch-layout">
+          <div class="arch-copy">
+            <span class="eyebrow" data-i18n="arch_eyebrow">1 GB RAM SURVIVAL ENGINE</span>
+            <h2 data-i18n="arch_title">Why NOS 1.0 Never Chokes on 1 GB Memory</h2>
+            <p data-i18n="arch_sub">Traditional desktop Linux distributions burn 900 MB to 1.4 GB before you even open a browser tab. NOS 1.0 strips away background daemon bloat while stacking four kernel-level memory multipliers:</p>
+            <ul class="arch-list">
+              <li data-i18n="arch_l1"><strong>Minimal Debian Bookworm Base:</strong> Zero Snapd, zero telemetry bloat, ~230 MB desktop shell idle memory.</li>
+              <li data-i18n="arch_l2"><strong>100% <code>zstd</code> zram Compression:</strong> Doubles usable effective memory inside fast RAM before touching disk.</li>
+              <li data-i18n="arch_l3"><strong><code>earlyoom</code> Freeze Guard:</strong> Proactively protects Chrome, VS Code, and the desktop shell during extreme memory spikes.</li>
+              <li data-i18n="arch_l4"><strong>Auto 2 GB Disk Swapfile:</strong> Automatically provisions swap on installed low-RAM systems (&le; 2 GB RAM).</li>
+            </ul>
+          </div>
+
+          <div class="glass-card arch-visual">
+            <h4 data-i18n="arch_chart_title">Memory Budget Breakdown (1,024 MB Physical + zram)</h4>
+            <div class="mem-stack">
+              <div class="mem-seg seg-os" style="width: 23%"><span>NOS (~230 MB)</span></div>
+              <div class="mem-seg seg-apps" style="width: 47%"><span>Apps (~480 MB)</span></div>
+              <div class="mem-seg seg-free" style="width: 30%"><span>+zram</span></div>
+            </div>
+            <div class="sysctl-grid">
+              <div class="sysctl-chip"><span>vm.swappiness</span><strong>133</strong></div>
+              <div class="sysctl-chip"><span>vm.page-cluster</span><strong>0</strong></div>
+              <div class="sysctl-chip"><span>zram algorithm</span><strong>zstd</strong></div>
+              <div class="sysctl-chip"><span>vfs_cache_pressure</span><strong>50</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Specs & Keyboard Shortcuts -->
+    <section id="specs" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="specs_eyebrow">TECHNICAL SPECIFICATIONS</span>
+          <h2 data-i18n="specs_title">System Requirements &amp; Essential Shortcuts</h2>
+        </div>
+
+        <div class="two-col">
+          <div class="glass-card">
+            <h3 data-i18n="specs_hw_title">Hardware Requirements</h3>
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th data-i18n="th_comp">Component</th>
+                  <th data-i18n="th_min">Minimum</th>
+                  <th data-i18n="th_rec">Recommended</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-i18n="td_arch">Architecture</td>
+                  <td>64-bit (x86_64 / amd64)</td>
+                  <td>64-bit Dual Core+</td>
+                </tr>
+                <tr>
+                  <td data-i18n="td_ram">Memory (RAM)</td>
+                  <td><strong>1 GB RAM</strong> (Ultra-Lite / zram)</td>
+                  <td>2 GB+ RAM (Full Genie 3D)</td>
+                </tr>
+                <tr>
+                  <td data-i18n="td_disk">Storage</td>
+                  <td>10 GB Free Disk</td>
+                  <td>20 GB SSD</td>
+                </tr>
+                <tr>
+                  <td data-i18n="td_gpu">Graphics</td>
+                  <td>Standard VESA / Framebuffer</td>
+                  <td>Intel / AMD / NVIDIA / VMware 3D</td>
+                </tr>
+                <tr>
+                  <td data-i18n="td_fw">Firmware</td>
+                  <td>Legacy BIOS or UEFI</td>
+                  <td>UEFI / BIOS Hybrid</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="glass-card">
+            <h3 data-i18n="specs_key_title">Productivity Shortcuts</h3>
+            <div class="shortcut-list">
+              <div class="sc-row"><span data-i18n="sc_spot">Spotlight App Search</span><kbd>Alt + Space</kbd></div>
+              <div class="sc-row"><span data-i18n="sc_cap">Capture &amp; Screen Recorder</span><kbd>Super + Shift + 5</kbd></div>
+              <div class="sc-row"><span data-i18n="sc_shot">Instant Full Screenshot</span><kbd>Print Screen</kbd></div>
+              <div class="sc-row"><span data-i18n="sc_finder">Open Finder (Files)</span><kbd>Super + E</kbd></div>
+              <div class="sc-row"><span data-i18n="sc_mon">All-in-One System Monitor</span><kbd>Ctrl + Shift + Esc</kbd></div>
+              <div class="sc-row"><span data-i18n="sc_term">Open Terminal</span><kbd>Super + Enter</kbd></div>
+              <div class="sc-row"><span data-i18n="sc_del">Move File to Trash</span><kbd>Delete</kbd></div>
+              <div class="sc-row"><span data-i18n="sc_pwr">Power / Shut Down Menu</span><kbd>Ctrl + Alt + Del</kbd></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="download-box glass-card">
+          <div class="dl-left">
+            <img src="assets/logo.jpeg" alt="NOS 1.0" class="dl-logo" />
+            <div>
+              <span class="eyebrow" data-i18n="dl_eyebrow">OFFICIAL GITHUB RELEASE &bull; SOFTOPARKBD</span>
+              <h2 data-i18n="dl_title">Download NOS 1.0 (64-bit ISO)</h2>
+              <p data-i18n="dl_sub">Hybrid bootable image hosted on GitHub Releases — ready for VMware, VirtualBox, Rufus, Ventoy, or BalenaEtcher.</p>
+              <div class="dl-meta">
+                <span>File: <code>nos-1.0-amd64.iso</code></span>
+                <span>Tag: <code>v1.0</code></span>
+                <span>Base: Debian 12 Bookworm</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dl-right">
+            <a href="https://github.com/nsykat/nos-lite-os/releases/tag/v1.0" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg dl-btn" data-i18n="dl_btn">
+              Download from GitHub Releases
+            </a>
+            <div class="sha-box">
+              <span class="sha-label" data-i18n="sha_lbl">SHA-256 Checksum</span>
+              <code id="shaText">c6160bd41c6da01c45c5e4d4e87ad04738998e288a26f3cce6b35e4aba2284c6</code>
+              <button id="copyShaBtn" class="btn btn-glass btn-sm" data-i18n="copy_sha">Copy Hash</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.jpeg" alt="NOS" class="footer-logo" />
+        <span data-i18n="footer_copy"><strong>NOS 1.0</strong> by <a href="https://nsykat.com" target="_blank" rel="noopener noreferrer" class="footer-org-link">SOFTOPARKBD</a> &mdash; Built on Debian 12 Bookworm (64-bit)</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://nsykat.com" target="_blank" rel="noopener noreferrer">nsykat.com</a>
+        <a href="https://github.com/nsykat/nos-lite-os/releases/tag/v1.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a href="#preview" data-i18n="nav_preview">Desktop UI</a>
+        <a href="#apps" data-i18n="nav_apps">Apps</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js" charset="UTF-8"></script>
+</body>
+</html>

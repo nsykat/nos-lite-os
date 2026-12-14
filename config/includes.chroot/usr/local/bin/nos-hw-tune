@@ -19,7 +19,7 @@ CFG_STOCK="$HOME/.config/picom/picom.conf"
 
 start_openbox_picom() {
     pkill -x gtk-window-decorator 2>/dev/null || true
-    if pgrep -x compiz >/dev/null 2>&1; then
+    if pgrep -x compiz >/dev/null 2>&1 || ! pgrep -x openbox >/dev/null 2>&1; then
         openbox --replace >/dev/null 2>&1 &
         sleep 0.6
     fi

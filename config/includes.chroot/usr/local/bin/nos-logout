@@ -1,0 +1,5 @@
+#!/bin/sh
+# NOS 1.0 - Clean Session Logout Helper (works across Compiz and Openbox)
+touch "/tmp/nos-logout-$(id -u)"
+openbox --exit 2>/dev/null || true
+pkill -u "$(id -u)" -x compiz 2>/dev/null || true

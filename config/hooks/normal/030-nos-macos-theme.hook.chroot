@@ -3,8 +3,10 @@ set -e
 
 echo "[NOS] Configuring macOS Sonoma Plank glass dock, WhiteSur icons, dconf defaults, and LightDM..."
 
-# Set Openbox as the default X session
-update-alternatives --set x-session-manager /usr/bin/openbox-session || true
+# Set unified NOS session as default X session (prevents LightDM bounce during Compiz/Openbox switch)
+chmod +x /usr/local/bin/nos-session /usr/local/bin/nos-logout || true
+update-alternatives --install /usr/bin/x-session-manager x-session-manager /usr/local/bin/nos-session 95 || true
+update-alternatives --set x-session-manager /usr/local/bin/nos-session || true
 
 # Refresh GTK SVG/PNG icon caches for WhiteSur macOS squircle icons
 for ICON_DIR in /usr/share/icons/WhiteSur-dark /usr/share/icons/WhiteSur /usr/share/icons/hicolor; do

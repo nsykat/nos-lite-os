@@ -1,0 +1,258 @@
+(() => {
+  const simWindow = document.getElementById('simWindow');
+  const animSelect = document.getElementById('animSelect');
+  const toggleWinBtn = document.getElementById('toggleWinBtn');
+  const tlMin = document.getElementById('tlMin');
+  const tlMax = document.getElementById('tlMax');
+  const tlClose = document.getElementById('tlClose');
+  const dockRestoreBtn = document.getElementById('dockRestoreBtn');
+  const dockSizeRange = document.getElementById('dockSizeRange');
+  const dockSizeVal = document.getElementById('dockSizeVal');
+  const simDock = document.getElementById('simDock');
+  const copyShaBtn = document.getElementById('copyShaBtn');
+  const shaText = document.getElementById('shaText');
+  const liveNetPill = document.getElementById('liveNetPill');
+  const langToggle = document.getElementById('langToggle');
+  const langLabel = document.getElementById('langLabel');
+
+  const I18N = {
+    en: {
+      nav_preview: 'Desktop UI',
+      nav_apps: 'Apps',
+      nav_arch: '1 GB Engine',
+      nav_specs: 'Specs & Keys',
+      nav_download: 'Download',
+      nav_cta: 'Download ISO',
+      hero_pill: 'SOFTOPARKBD \u2022 Debian 12 Bookworm \u2022 64-Bit amd64 \u2022 1 GB RAM Ready',
+      hero_title: 'macOS Elegance.<br /><span class="gradient-text">Debian Hyper-Efficiency.</span>',
+      hero_subtitle: 'Meet <strong>NOS 1.0</strong> by <strong>SOFTOPARKBD</strong> \u2014 a precision-engineered 64-bit desktop OS crafted with glass-frosted macOS Sonoma visuals, true Genie animations, and a complete developer &amp; office suite that runs smoothly on <strong>1 GB RAM</strong>.',
+      hero_btn_dl: 'Get NOS 1.0 on GitHub Releases',
+      hero_btn_preview: 'Try Interactive Desktop',
+      tele_idle: 'Desktop Idle RAM',
+      tele_min: 'Minimum RAM Req.',
+      tele_anim: 'Genie & 3D Animations',
+      tele_boot: 'Offline Disk Installer',
+      prev_eyebrow: 'LIVE EXPERIENCE PREVIEW',
+      prev_title: 'Authentic macOS Workflow, Built for Real Work',
+      prev_sub: 'Test the interactive <strong>NOS 1.0</strong> simulation below \u2014 minimize the window with live Genie/Scale presets, resize the floating Dock in real time, and switch tabs.',
+      ctrl_anim_lbl: 'Minimize Animation:',
+      ctrl_toggle_btn: 'Minimize / Restore Window',
+      ctrl_dock_lbl: 'Dock Size:',
+      apps_eyebrow: 'COMPLETE WORKSTATION OUT OF THE BOX',
+      apps_title: 'Everything Pre-Configured. Nothing Bloated.',
+      apps_sub: 'Every essential app is installed, tuned for low-memory responsiveness, and styled with WhiteSur macOS squircle icons.',
+      b1_badge: 'WORKSPACE & CODE',
+      b1_title: 'Google Chrome, VS Code & Google Antigravity',
+      b1_desc: 'Pre-tuned with Chrome Memory Saver managed policies, low-footprint VS Code defaults, and native <strong>Google Antigravity</strong> (<code>agy</code> CLI + 1-click Dock launcher) so developers can code and ship immediately even on modest laptops.',
+      b2_badge: 'ANIMATIONS & DOCK',
+      b2_title: 'True Genie Warp + 5 Modes',
+      b2_desc: 'Powered by <strong>Compiz Magic Lamp</strong> with left traffic-light buttons, plus selectable Scale, Curved Fold, Sidekick, Glide 2, and a <strong>1 GB Ultra-Lite Picom</strong> mode \u2014 plus live Dock resizing from Control Center.',
+      b3_badge: 'OFFICE & MEDIA',
+      b3_title: 'WPS Office + VLC + PipeWire',
+      b3_desc: 'Full <strong>WPS Office Suite</strong> (Writer, Spreadsheets, Presentation, PDF) bundled with math/formula symbol fonts, paired with <strong>VLC Media Player</strong>, PipeWire audio, and VA-API GPU video playback.',
+      b4_badge: 'SYSTEM CONTROL',
+      b4_title: 'All-in-One Monitor & Capture',
+      b4_desc: 'Unified live CPU, GPU, RAM/zram, Disk Read/Write, and Network \u2191/\u2193 graphs with top-bar speed meter, frosted Control Center sliders, and a Cmd+Shift+5 Screenshot & 30fps MP4 Screen Recorder.',
+      b5_badge: 'GLOBAL INPUT & APPS',
+      b5_title: 'EN / \u09ac\u09be\u0982\u09b2\u09be + Software Center',
+      b5_desc: 'Instant top-bar switcher for English US, Bangla InScript, Bangla Probhat, and Avro Phonetic, plus graphical Software Center, <code>.deb</code> installer, Bluetooth, and Synaptic.',
+      b6_badge: 'ZERO-FRICTION DEPLOYMENT',
+      b6_title: 'Offline & Online Hard-Drive Installer',
+      b6_desc: 'Test <strong>NOS 1.0</strong> directly from USB or ISO, then click <strong>Install NOS 1.0 to Hard Drive</strong> powered by Calamares with cached BIOS & UEFI GRUB bootloaders for reliable offline installation.',
+      arch_eyebrow: '1 GB RAM SURVIVAL ENGINE',
+      arch_title: 'Why NOS 1.0 Never Chokes on 1 GB Memory',
+      arch_sub: 'Traditional desktop Linux distributions burn 900 MB to 1.4 GB before you even open a browser tab. NOS 1.0 strips away background daemon bloat while stacking four kernel-level memory multipliers:',
+      arch_l1: '<strong>Minimal Debian Bookworm Base:</strong> Zero Snapd, zero telemetry bloat, ~230 MB desktop shell idle memory.',
+      arch_l2: '<strong>100% <code>zstd</code> zram Compression:</strong> Doubles usable effective memory inside fast RAM before touching disk.',
+      arch_l3: '<strong><code>earlyoom</code> Freeze Guard:</strong> Proactively protects Chrome, VS Code, and the desktop shell during extreme memory spikes.',
+      arch_l4: '<strong>Auto 2 GB Disk Swapfile:</strong> Automatically provisions swap on installed low-RAM systems (\u2264 2 GB RAM).',
+      arch_chart_title: 'Memory Budget Breakdown (1,024 MB Physical + zram)',
+      specs_eyebrow: 'TECHNICAL SPECIFICATIONS',
+      specs_title: 'System Requirements & Essential Shortcuts',
+      specs_hw_title: 'Hardware Requirements',
+      th_comp: 'Component',
+      th_min: 'Minimum',
+      th_rec: 'Recommended',
+      td_arch: 'Architecture',
+      td_ram: 'Memory (RAM)',
+      td_disk: 'Storage',
+      td_gpu: 'Graphics',
+      td_fw: 'Firmware',
+      specs_key_title: 'Productivity Shortcuts',
+      sc_spot: 'Spotlight App Search',
+      sc_cap: 'Capture & Screen Recorder',
+      sc_shot: 'Instant Full Screenshot',
+      sc_finder: 'Open Finder (Files)',
+      sc_mon: 'All-in-One System Monitor',
+      sc_term: 'Open Terminal',
+      sc_del: 'Move File to Trash',
+      sc_pwr: 'Power / Shut Down Menu',
+      dl_eyebrow: 'OFFICIAL GITHUB RELEASE \u2022 SOFTOPARKBD',
+      dl_title: 'Download NOS 1.0 (64-bit ISO)',
+      dl_sub: 'Hybrid bootable image hosted on GitHub Releases \u2014 ready for VMware, VirtualBox, Rufus, Ventoy, or BalenaEtcher.',
+      dl_btn: 'Download from GitHub Releases',
+      sha_lbl: 'SHA-256 Checksum',
+      copy_sha: 'Copy Hash',
+      footer_copy: '<strong>NOS 1.0</strong> by <a href="https://nsykat.com" target="_blank" rel="noopener noreferrer" class="footer-org-link">SOFTOPARKBD</a> &mdash; Built on Debian 12 Bookworm (64-bit)',
+    },
+    bn: {
+      nav_preview: '\u09a1\u09c7\u09b8\u09cd\u0995\u099f\u09aa \u09aa\u09cd\u09b0\u09bf\u09ad\u09bf\u0989',
+      nav_apps: '\u0985\u09cd\u09af\u09be\u09aa\u09b8\u09ae\u09c2\u09b9',
+      nav_arch: '\u09e7 \u099c\u09bf\u09ac\u09bf \u0987\u099e\u09cd\u099c\u09bf\u09a8',
+      nav_specs: '\u09a4\u09a5\u09cd\u09af \u0993 \u09b6\u09b0\u09cd\u099f\u0995\u09be\u099f',
+      nav_download: '\u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1',
+      nav_cta: 'ISO \u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1',
+      hero_pill: 'SOFTOPARKBD \u2022 Debian 12 Bookworm \u2022 64-Bit amd64 \u2022 \u09ae\u09be\u09a4\u09cd\u09b0 \u09e7 \u099c\u09bf\u09ac\u09bf \u09b0\u200d\u09cd\u09af\u09be\u09ae \u0989\u09aa\u09af\u09cb\u0997\u09c0',
+      hero_title: 'macOS-\u098f\u09b0 \u09b8\u09cc\u09a8\u09cd\u09a6\u09b0\u09cd\u09af\u0964<br /><span class="gradient-text">Debian-\u098f\u09b0 \u09a6\u09cd\u09b0\u09c1\u09a4\u0997\u09a4\u09bf\u0964</span>',
+      hero_subtitle: '<strong>SOFTOPARKBD</strong> \u09a8\u09bf\u09b0\u09cd\u09ae\u09bf\u09a4 <strong>NOS 1.0</strong> \u2014 \u09ab\u09cd\u09b0\u09b8\u09cd\u099f\u09c7\u09a1 \u0997\u09cd\u09b2\u09be\u09b8 macOS Sonoma \u09a1\u09bf\u099c\u09be\u0987\u09a8, \u0986\u09b8\u09b2 \u099c\u09bf\u09a8\u09bf (Genie) \u0985\u09cd\u09af\u09be\u09a8\u09bf\u09ae\u09c7\u09b6\u09a8 \u098f\u09ac\u0982 \u09a1\u09c7\u09ad\u09c7\u09b2\u09aa\u09be\u09b0 \u0993 \u0985\u09ab\u09bf\u09b8 \u0985\u09cd\u09af\u09be\u09aa\u09b8\u09b9 \u098f\u09ae\u09a8\u09ad\u09be\u09ac\u09c7 \u09a4\u09c8\u09b0\u09bf \u09af\u09be\u09a4\u09c7 \u09ae\u09be\u09a4\u09cd\u09b0 <strong>\u09e7 \u099c\u09bf\u09ac\u09bf \u09b0\u200d\u09cd\u09af\u09be\u09ae\u09c7\u0993</strong> \u09ae\u09b8\u09c3\u09a3\u09ad\u09be\u09ac\u09c7 \u099a\u09b2\u09c7\u0964',
+      hero_btn_dl: 'GitHub Releases \u09a5\u09c7\u0995\u09c7 NOS 1.0 \u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1 \u0995\u09b0\u09c1\u09a8',
+      hero_btn_preview: '\u0987\u09a8\u09cd\u099f\u09be\u09b0\u0985\u09cd\u09af\u09be\u0995\u09cd\u099f\u09bf\u09ad \u09a1\u09c7\u09b8\u09cd\u0995\u099f\u09aa \u09a6\u09c7\u0996\u09c1\u09a8',
+      tele_idle: '\u09a1\u09c7\u09b8\u09cd\u0995\u099f\u09aa \u0986\u0987\u09a1\u09b2 \u09b0\u200d\u09cd\u09af\u09be\u09ae',
+      tele_min: '\u09b8\u09b0\u09cd\u09ac\u09a8\u09bf\u09ae\u09cd\u09a8 \u09b0\u200d\u09cd\u09af\u09be\u09ae',
+      tele_anim: '\u099c\u09bf\u09a8\u09bf \u0993 3D \u0985\u09cd\u09af\u09be\u09a8\u09bf\u09ae\u09c7\u09b6\u09a8',
+      tele_boot: '\u0985\u09ab\u09b2\u09be\u0987\u09a8 \u09a1\u09bf\u09b8\u09cd\u0995 \u0987\u09a8\u09b8\u09cd\u099f\u09b2\u09be\u09b0',
+      prev_eyebrow: '\u09b2\u09be\u0987\u09ad \u09a1\u09c7\u09b8\u09cd\u0995\u099f\u09aa \u09aa\u09cd\u09b0\u09bf\u09ad\u09bf\u0989',
+      prev_title: '\u0986\u09b8\u09b2 macOS \u0985\u09ad\u09bf\u099c\u09cd\u099e\u09a4\u09be, \u0995\u09be\u099c\u09c7\u09b0 \u099c\u09a8\u09cd\u09af \u09a4\u09c8\u09b0\u09bf',
+      prev_sub: '\u09a8\u09bf\u099a\u09c7\u09b0 \u09b2\u09be\u0987\u09ad <strong>NOS 1.0</strong> \u09a1\u09c7\u09ae\u09cb\u09a4\u09c7 \u0989\u0987\u09a8\u09cd\u09a1\u09cb \u09ae\u09bf\u09a8\u09bf\u09ae\u09be\u0987\u099c \u0985\u09cd\u09af\u09be\u09a8\u09bf\u09ae\u09c7\u09b6\u09a8 \u09aa\u09b0\u09bf\u09ac\u09b0\u09cd\u09a4\u09a8 \u0995\u09b0\u09c1\u09a8, \u09a1\u0995 \u09b8\u09be\u0987\u099c \u09b8\u09cd\u09b2\u09be\u0987\u09a1\u09be\u09b0 \u09a6\u09bf\u09df\u09c7 \u099b\u09cb\u099f-\u09ac\u09dc \u0995\u09b0\u09c1\u09a8 \u098f\u09ac\u0982 \u099f\u09cd\u09af\u09be\u09ac \u09ac\u09a6\u09b2\u09c7 \u09a6\u09c7\u0996\u09c1\u09a8\u0964',
+      ctrl_anim_lbl: '\u09ae\u09bf\u09a8\u09bf\u09ae\u09be\u0987\u099c \u0985\u09cd\u09af\u09be\u09a8\u09bf\u09ae\u09c7\u09b6\u09a8:',
+      ctrl_toggle_btn: '\u0989\u0987\u09a8\u09cd\u09a1\u09cb \u09ae\u09bf\u09a8\u09bf\u09ae\u09be\u0987\u099c / \u09b0\u09bf\u09b8\u09cd\u099f\u09cb\u09b0',
+      ctrl_dock_lbl: '\u09a1\u0995 \u09b8\u09be\u0987\u099c:',
+      apps_eyebrow: '\u09aa\u09cd\u09b0\u09bf-\u0987\u09a8\u09b8\u09cd\u099f\u09b2\u09cd\u09a1 \u09b8\u09ae\u09cd\u09aa\u09c2\u09b0\u09cd\u09a3 \u0993\u09df\u09be\u09b0\u09cd\u0995\u09b8\u09cd\u099f\u09c7\u09b6\u09a8',
+      apps_title: '\u09b8\u09ac \u09aa\u09cd\u09b0\u09df\u09cb\u099c\u09a8\u09c0\u09df \u09b8\u09ab\u099f\u0993\u09df\u09cd\u09af\u09be\u09b0 \u0986\u0997\u09c7 \u09a5\u09c7\u0995\u09c7\u0987 \u09b8\u09c7\u099f\u0986\u09aa \u0995\u09b0\u09be',
+      apps_sub: '\u09aa\u09cd\u09b0\u09a4\u09bf\u099f\u09bf \u09aa\u09cd\u09b0\u09df\u09cb\u099c\u09a8\u09c0\u09df \u0985\u09cd\u09af\u09be\u09aa \u09b2\u09cb-\u09b0\u200d\u09cd\u09af\u09be\u09ae\u09c7 \u09a6\u09cd\u09b0\u09c1\u09a4 \u099a\u09b2\u09be\u09b0 \u099c\u09a8\u09cd\u09af \u099f\u09bf\u0989\u09a8 \u0995\u09b0\u09be \u098f\u09ac\u0982 WhiteSur macOS \u0986\u0987\u0995\u09a8 \u09a5\u09bf\u09ae\u09c7 \u09b8\u09be\u099c\u09be\u09a8\u09cb\u0964',
+      b1_badge: '\u0995\u09cb\u09a1\u09bf\u0982 \u0993 \u0993\u09df\u09be\u09b0\u09cd\u0995\u09b8\u09cd\u09aa\u09c7\u09b8',
+      b1_title: 'Google Chrome, VS Code \u0993 Google Antigravity',
+      b1_desc: 'Chrome Memory Saver, \u09b9\u09be\u09b2\u0995\u09be VS Code \u09b8\u09c7\u099f\u09bf\u0982\u09b8 \u098f\u09ac\u0982 <strong>Google Antigravity</strong> (<code>agy</code> CLI + \u09e7-\u0995\u09cd\u09b2\u09bf\u0995 \u09b2\u099e\u09cd\u099a\u09be\u09b0) \u0986\u0997\u09c7 \u09a5\u09c7\u0995\u09c7\u0987 \u09af\u09c1\u0995\u09cd\u09a4, \u09af\u09be\u09a4\u09c7 \u0995\u09ae \u09b0\u200d\u09cd\u09af\u09be\u09ae\u09c7\u09b0 \u09b2\u09cd\u09af\u09be\u09aa\u099f\u09aa\u09c7\u0993 \u09a6\u09cd\u09b0\u09c1\u09a4 \u0995\u09be\u099c \u0995\u09b0\u09be \u09af\u09be\u09df\u0964',
+      b2_badge: '\u0985\u09cd\u09af\u09be\u09a8\u09bf\u09ae\u09c7\u09b6\u09a8 \u0993 \u09a1\u0995',
+      b2_title: '\u0986\u09b8\u09b2 Genie \u0985\u09cd\u09af\u09be\u09a8\u09bf\u09ae\u09c7\u09b6\u09a8 + \u09eb\u099f\u09bf \u09ae\u09cb\u09a1',
+      b2_desc: '<strong>Compiz Magic Lamp</strong> \u099c\u09bf\u09a8\u09bf \u0987\u09ab\u09c7\u0995\u09cd\u099f \u0993 macOS \u099f\u09cd\u09b0\u09be\u09ab\u09bf\u0995-\u09b2\u09be\u0987\u099f \u09ac\u09be\u099f\u09a8 \u099b\u09be\u09dc\u09be\u0993 \u09b0\u09df\u09c7\u099b\u09c7 Scale, Curved Fold, Sidekick, Glide 2 \u098f\u09ac\u0982 <strong>1 GB Ultra-Lite</strong> \u09ae\u09cb\u09a1 \u2014 \u09b8\u09be\u09a5\u09c7 \u09b2\u09be\u0987\u09ad \u09a1\u0995 \u09b0\u09bf\u09b8\u09be\u0987\u099c\u09bf\u0982\u0964',
+      b3_badge: '\u0985\u09ab\u09bf\u09b8 \u0993 \u09ae\u09bf\u09a1\u09bf\u09df\u09be',
+      b3_title: 'WPS Office + VLC + PipeWire',
+      b3_desc: '\u09b8\u09ae\u09cd\u09aa\u09c2\u09b0\u09cd\u09a3 <strong>WPS Office Suite</strong> (Writer, Spreadsheets, Presentation, PDF) \u09ab\u09b0\u09cd\u09ae\u09c1\u09b2\u09be/\u09b8\u09bf\u09ae\u09cd\u09ac\u09b2 \u09ab\u09a8\u09cd\u099f\u09b8\u09b9 \u09aa\u09cd\u09b0\u09bf-\u0987\u09a8\u09b8\u09cd\u099f\u09b2\u09cd\u09a1, \u09b8\u09be\u09a5\u09c7 <strong>VLC Media Player</strong> \u098f\u09ac\u0982 \u09b8\u09cd\u09ae\u09c1\u09a5 \u09ad\u09bf\u09a1\u09bf\u0993 \u09aa\u09cd\u09b2\u09c7\u09ac\u09cd\u09af\u09be\u0995\u0964',
+      b4_badge: '\u09b8\u09bf\u09b8\u09cd\u099f\u09c7\u09ae \u0995\u09a8\u09cd\u099f\u09cd\u09b0\u09cb\u09b2',
+      b4_title: '\u0985\u09b2-\u0987\u09a8-\u0993\u09df\u09be\u09a8 \u09ae\u09a8\u09bf\u099f\u09b0 \u0993 \u09b8\u09cd\u0995\u09cd\u09b0\u09bf\u09a8 \u09b0\u09c7\u0995\u09b0\u09cd\u09a1\u09be\u09b0',
+      b4_desc: '\u098f\u0995\u0987 \u0989\u0987\u09a8\u09cd\u09a1\u09cb\u09a4\u09c7 CPU, GPU, RAM/zram, Disk \u098f\u09ac\u0982 \u09b2\u09be\u0987\u09ad \u09a8\u09c7\u099f\u0993\u09df\u09be\u09b0\u09cd\u0995 &uarr;/&darr; \u09b8\u09cd\u09aa\u09bf\u09a1 \u0997\u09cd\u09b0\u09be\u09ab, \u0995\u09a8\u09cd\u099f\u09cd\u09b0\u09cb\u09b2 \u09b8\u09c7\u09a8\u09cd\u099f\u09be\u09b0 \u098f\u09ac\u0982 \u0985\u09a1\u09bf\u0993\u09b8\u09b9 Cmd+Shift+5 \u09b8\u09cd\u0995\u09cd\u09b0\u09bf\u09a8\u09b6\u099f \u0993 30fps MP4 \u09b0\u09c7\u0995\u09b0\u09cd\u09a1\u09be\u09b0\u0964',
+      b5_badge: '\u09ac\u09be\u0982\u09b2\u09be \u0987\u09a8\u09aa\u09c1\u099f \u0993 \u0985\u09cd\u09af\u09be\u09aa \u09b8\u09cd\u099f\u09cb\u09b0',
+      b5_title: 'EN / \u09ac\u09be\u0982\u09b2\u09be \u0995\u09bf\u09ac\u09cb\u09b0\u09cd\u09a1 \u0993 \u09b8\u09ab\u099f\u0993\u09df\u09cd\u09af\u09be\u09b0 \u09b8\u09c7\u09a8\u09cd\u099f\u09be\u09b0',
+      b5_desc: '\u099f\u09aa \u09ac\u09be\u09b0 \u09a5\u09c7\u0995\u09c7\u0987 English US, \u09ac\u09be\u0982\u09b2\u09be InScript, \u09aa\u09cd\u09b0\u09ad\u09be\u09a4 \u098f\u09ac\u0982 \u0985\u09ad\u09cd\u09b0 (Avro Phonetic) \u09ac\u09a6\u09b2\u09be\u09a8; \u09b8\u09be\u09a5\u09c7 \u09b0\u09df\u09c7\u099b\u09c7 \u0997\u09cd\u09b0\u09be\u09ab\u09bf\u0995\u09cd\u09af\u09be\u09b2 \u09b8\u09ab\u099f\u0993\u09df\u09cd\u09af\u09be\u09b0 \u09b8\u09c7\u09a8\u09cd\u099f\u09be\u09b0, <code>.deb</code> \u0987\u09a8\u09b8\u09cd\u099f\u09b2\u09be\u09b0 \u0993 \u09ac\u09cd\u09b2\u09c1\u099f\u09c1\u09a5\u0964',
+      b6_badge: '\u09b8\u09b9\u099c \u0987\u09a8\u09b8\u09cd\u099f\u09b2\u09c7\u09b6\u09a8',
+      b6_title: '\u0985\u09ab\u09b2\u09be\u0987\u09a8 \u0993 \u0985\u09a8\u09b2\u09be\u0987\u09a8 \u09b9\u09be\u09b0\u09cd\u09a1-\u09a1\u09cd\u09b0\u09be\u0987\u09ad \u0987\u09a8\u09b8\u09cd\u099f\u09b2\u09be\u09b0',
+      b6_desc: 'USB \u09ac\u09be ISO \u09a5\u09c7\u0995\u09c7 \u09b2\u09be\u0987\u09ad \u099a\u09be\u09b2\u09bf\u09df\u09c7 \u09a6\u09c7\u0996\u09c1\u09a8, \u09a4\u09be\u09b0\u09aa\u09b0 \u0987\u09a8\u09cd\u099f\u09be\u09b0\u09a8\u09c7\u099f \u099b\u09be\u09dc\u09be\u0987 <strong>Install NOS 1.0 to Hard Drive</strong> \u09a6\u09bf\u09df\u09c7 BIOS \u09ac\u09be UEFI \u09aa\u09bf\u09b8\u09bf\u09a4\u09c7 \u09b8\u09b9\u099c\u09c7\u0987 \u09b8\u09cd\u09a5\u09be\u09df\u09c0\u09ad\u09be\u09ac\u09c7 \u0987\u09a8\u09b8\u09cd\u099f\u09b2 \u0995\u09b0\u09c1\u09a8\u0964',
+      arch_eyebrow: '\u09e7 \u099c\u09bf\u09ac\u09bf \u09b0\u200d\u09cd\u09af\u09be\u09ae \u09b8\u09be\u09b0\u09cd\u09ad\u09be\u0987\u09ad\u09be\u09b2 \u0987\u099e\u09cd\u099c\u09bf\u09a8',
+      arch_title: '\u09ae\u09be\u09a4\u09cd\u09b0 \u09e7 \u099c\u09bf\u09ac\u09bf \u09b0\u200d\u09cd\u09af\u09be\u09ae\u09c7\u0993 NOS 1.0 \u0995\u09c7\u09a8 \u09b9\u09cd\u09af\u09be\u0982 \u0995\u09b0\u09c7 \u09a8\u09be',
+      arch_sub: '\u09b8\u09be\u09a7\u09be\u09b0\u09a3 \u09a1\u09c7\u09b8\u09cd\u0995\u099f\u09aa \u0993\u098f\u09b8 \u09b6\u09c1\u09b0\u09c1\u09a4\u09c7\u0987 \u09e7 \u099c\u09bf\u09ac\u09bf \u09b0\u200d\u09cd\u09af\u09be\u09ae \u0996\u09b0\u099a \u0995\u09b0\u09c7 \u09ab\u09c7\u09b2\u09c7\u0964 NOS 1.0 \u0985\u09aa\u09cd\u09b0\u09df\u09cb\u099c\u09a8\u09c0\u09df \u09b8\u09be\u09b0\u09cd\u09ad\u09bf\u09b8 \u09ac\u09be\u09a6 \u09a6\u09bf\u09df\u09c7 \u09ea\u099f\u09bf \u0995\u09be\u09b0\u09cd\u09a8\u09c7\u09b2-\u09b2\u09c7\u09ad\u09c7\u09b2 \u09ae\u09c7\u09ae\u09cb\u09b0\u09bf \u099f\u09c7\u0995\u09a8\u09cb\u09b2\u099c\u09bf \u098f\u0995\u09b8\u09be\u09a5\u09c7 \u09ac\u09cd\u09af\u09ac\u09b9\u09be\u09b0 \u0995\u09b0\u09c7:',
+      arch_l1: '<strong>\u09b9\u09be\u09b2\u0995\u09be Debian Bookworm \u09ac\u09c7\u09b8:</strong> \u0995\u09cb\u09a8\u09cb Snapd \u09ac\u09be \u09ad\u09be\u09b0\u09c0 \u09ac\u09cd\u09af\u09be\u0995\u0997\u09cd\u09b0\u09be\u0989\u09a8\u09cd\u09a1 \u09ac\u09cd\u09b2\u09cb\u099f \u09a8\u09c7\u0987 (~\u09e8\u09e9\u09e6 \u098f\u09ae\u09ac\u09bf \u0986\u0987\u09a1\u09b2 \u09b0\u200d\u09cd\u09af\u09be\u09ae)\u0964',
+      arch_l2: '<strong>\u09e7\u09e6\u09e6% <code>zstd</code> zram \u0995\u09ae\u09cd\u09aa\u09cd\u09b0\u09c7\u09b6\u09a8:</strong> \u09b0\u200d\u09cd\u09af\u09be\u09ae\u09c7\u09b0 \u09ad\u09c7\u09a4\u09b0\u09c7\u0987 \u09a1\u09c7\u099f\u09be \u0995\u09ae\u09aa\u09cd\u09b0\u09c7\u09b8 \u0995\u09b0\u09c7 \u0995\u09be\u09b0\u09cd\u09af\u0995\u09cd\u09b7\u09ae \u09ae\u09c7\u09ae\u09cb\u09b0\u09bf \u09a6\u09cd\u09ac\u09bf\u0997\u09c1\u09a3 \u0995\u09b0\u09c7\u0964',
+      arch_l3: '<strong><code>earlyoom</code> \u09ab\u09cd\u09b0\u09bf\u099c \u09aa\u09cd\u09b0\u09cb\u099f\u09c7\u0995\u09b6\u09a8:</strong> \u09ae\u09c7\u09ae\u09cb\u09b0\u09bf \u09aa\u09c2\u09b0\u09cd\u09a3 \u09b9\u09b2\u09c7 \u09b8\u09bf\u09b8\u09cd\u099f\u09c7\u09ae \u09ab\u09cd\u09b0\u09bf\u099c \u09b9\u0993\u09df\u09be \u09a5\u09c7\u0995\u09c7 \u09ac\u09cd\u09b0\u09be\u0989\u099c\u09be\u09b0 \u0993 \u09a1\u09c7\u09b8\u09cd\u0995\u099f\u09aa\u0995\u09c7 \u09b0\u0995\u09cd\u09b7\u09be \u0995\u09b0\u09c7\u0964',
+      arch_l4: '<strong>\u0985\u099f\u09cb \u09e8 \u099c\u09bf\u09ac\u09bf \u09b8\u09cb\u09df\u09be\u09aa\u09ab\u09be\u0987\u09b2:</strong> \u09b9\u09be\u09b0\u09cd\u09a1-\u09a1\u09bf\u09b8\u09cd\u0995\u09c7 \u0987\u09a8\u09b8\u09cd\u099f\u09b2 \u0995\u09b0\u09be\u09b0 \u09aa\u09b0 \u0995\u09ae \u09b0\u200d\u09cd\u09af\u09be\u09ae \u09aa\u09bf\u09b8\u09bf\u09a4\u09c7 \u09b8\u09cd\u09ac\u09df\u0982\u0995\u09cd\u09b0\u09bf\u09df\u09ad\u09be\u09ac\u09c7 \u09b8\u09cb\u09df\u09be\u09aa \u09a4\u09c8\u09b0\u09bf \u0995\u09b0\u09c7\u0964',
+      arch_chart_title: '\u09ae\u09c7\u09ae\u09cb\u09b0\u09bf \u09ac\u09a3\u09cd\u099f\u09a8 (\u09e7,\u09e6\u09e8\u09ea \u098f\u09ae\u09ac\u09bf \u09b0\u200d\u09cd\u09af\u09be\u09ae + zram)',
+      specs_eyebrow: '\u09b8\u09bf\u09b8\u09cd\u099f\u09c7\u09ae \u09a4\u09a5\u09cd\u09af',
+      specs_title: '\u09b9\u09be\u09b0\u09cd\u09a1\u0993\u09df\u09cd\u09af\u09be\u09b0 \u09b0\u09bf\u0995\u09cb\u09df\u09be\u09b0\u09ae\u09c7\u09a8\u09cd\u099f \u0993 \u099c\u09b0\u09c1\u09b0\u09bf \u09b6\u09b0\u09cd\u099f\u0995\u09be\u099f',
+      specs_hw_title: '\u09b9\u09be\u09b0\u09cd\u09a1\u0993\u09df\u09cd\u09af\u09be\u09b0 \u09b0\u09bf\u0995\u09cb\u09df\u09be\u09b0\u09ae\u09c7\u09a8\u09cd\u099f',
+      th_comp: '\u0985\u0982\u09b6',
+      th_min: '\u09b8\u09b0\u09cd\u09ac\u09a8\u09bf\u09ae\u09cd\u09a8',
+      th_rec: '\u09b8\u09c1\u09aa\u09be\u09b0\u09bf\u09b6\u0995\u09c3\u09a4',
+      td_arch: '\u0986\u09b0\u09cd\u0995\u09bf\u099f\u09c7\u0995\u099a\u09be\u09b0',
+      td_ram: '\u09ae\u09c7\u09ae\u09cb\u09b0\u09bf (RAM)',
+      td_disk: '\u09b8\u09cd\u099f\u09cb\u09b0\u09c7\u099c',
+      td_gpu: '\u0997\u09cd\u09b0\u09be\u09ab\u09bf\u0995\u09cd\u09b8',
+      td_fw: '\u09ab\u09be\u09b0\u09cd\u09ae\u0993\u09df\u09cd\u09af\u09be\u09b0',
+      specs_key_title: '\u0995\u09bf\u09ac\u09cb\u09b0\u09cd\u09a1 \u09b6\u09b0\u09cd\u099f\u0995\u09be\u099f\u09b8\u09ae\u09c2\u09b9',
+      sc_spot: '\u09b8\u09cd\u09aa\u099f\u09b2\u09be\u0987\u099f \u0985\u09cd\u09af\u09be\u09aa \u09b8\u09be\u09b0\u09cd\u099a',
+      sc_cap: '\u09b8\u09cd\u0995\u09cd\u09b0\u09bf\u09a8\u09b6\u099f \u0993 \u09b8\u09cd\u0995\u09cd\u09b0\u09bf\u09a8 \u09b0\u09c7\u0995\u09b0\u09cd\u09a1\u09be\u09b0',
+      sc_shot: '\u09a4\u09be\u09ce\u0995\u09cd\u09b7\u09a3\u09bf\u0995 \u09ab\u09c1\u09b2 \u09b8\u09cd\u0995\u09cd\u09b0\u09bf\u09a8\u09b6\u099f',
+      sc_finder: '\u09ab\u09be\u0987\u09a8\u09cd\u09a1\u09be\u09b0 (\u09ab\u09be\u0987\u09b2 \u09ae\u09cd\u09af\u09be\u09a8\u09c7\u099c\u09be\u09b0)',
+      sc_mon: '\u0985\u09b2-\u0987\u09a8-\u0993\u09df\u09be\u09a8 \u09b8\u09bf\u09b8\u09cd\u099f\u09c7\u09ae \u09ae\u09a8\u09bf\u099f\u09b0',
+      sc_term: '\u099f\u09be\u09b0\u09cd\u09ae\u09bf\u09a8\u09be\u09b2 \u0993\u09aa\u09c7\u09a8',
+      sc_del: '\u09ab\u09be\u0987\u09b2 \u099f\u09cd\u09b0\u09cd\u09af\u09be\u09b6\u09c7 \u09aa\u09be\u09a0\u09be\u09a8',
+      sc_pwr: '\u09aa\u09be\u0993\u09df\u09be\u09b0 / \u09b6\u09be\u099f \u09a1\u09be\u0989\u09a8 \u09ae\u09c7\u09a8\u09c1',
+      dl_eyebrow: '\u0985\u09ab\u09bf\u09b8\u09bf\u09df\u09be\u09b2 \u0997\u09bf\u099f\u09b9\u09be\u09ac \u09b0\u09bf\u09b2\u09bf\u099c \u2022 SOFTOPARKBD',
+      dl_title: 'NOS 1.0 \u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1 \u0995\u09b0\u09c1\u09a8 (64-bit ISO)',
+      dl_sub: 'GitHub Releases-\u098f \u09b9\u09cb\u09b8\u09cd\u099f \u0995\u09b0\u09be \u09b9\u09be\u0987\u09ac\u09cd\u09b0\u09bf\u09a1 \u09ac\u09c1\u099f\u09c7\u09ac\u09b2 \u0987\u09ae\u09c7\u099c \u2014 VMware, VirtualBox, Rufus \u09ac\u09be Ventoy-\u098f\u09b0 \u099c\u09a8\u09cd\u09af \u09aa\u09cd\u09b0\u09b8\u09cd\u09a4\u09c1\u09a4\u0964',
+      dl_btn: 'GitHub Releases \u09a5\u09c7\u0995\u09c7 \u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1 \u0995\u09b0\u09c1\u09a8',
+      sha_lbl: 'SHA-256 \u099a\u09c7\u0995\u09b8\u09be\u09ae',
+      copy_sha: '\u09b9\u09cd\u09af\u09be\u09b6 \u0995\u09aa\u09bf \u0995\u09b0\u09c1\u09a8',
+      footer_copy: '<strong>NOS 1.0</strong> \u09a8\u09bf\u09b0\u09cd\u09ae\u09be\u09a4\u09be <a href="https://nsykat.com" target="_blank" rel="noopener noreferrer" class="footer-org-link">SOFTOPARKBD</a> &mdash; Debian 12 Bookworm (64-bit)-\u098f\u09b0 \u0993\u09aa\u09b0 \u09a8\u09bf\u09b0\u09cd\u09ae\u09bf\u09a4',
+    }
+  };
+
+  let currentLang = localStorage.getItem('nos_lang') || 'en';
+
+  const applyLang = (lang) => {
+    currentLang = lang === 'bn' ? 'bn' : 'en';
+    localStorage.setItem('nos_lang', currentLang);
+    document.documentElement.lang = currentLang;
+    const dict = I18N[currentLang];
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key]) {
+        el.innerHTML = dict[key];
+      }
+    });
+    if (langLabel) {
+      langLabel.textContent = currentLang === 'en' ? '\u09ac\u09be\u0982\u09b2\u09be / EN' : 'EN / \u09ac\u09be\u0982\u09b2\u09be';
+    }
+  };
+
+  langToggle?.addEventListener('click', () => {
+    applyLang(currentLang === 'en' ? 'bn' : 'en');
+  });
+
+  applyLang(currentLang);
+
+  let isMinimized = false;
+  const getMinClass = () => `minimized-${animSelect.value}`;
+
+  const setMinimized = (state) => {
+    simWindow.classList.remove('minimized-genie', 'minimized-scale', 'minimized-fold', 'minimized-sidekick');
+    isMinimized = state;
+    if (state) {
+      simWindow.classList.add(getMinClass());
+    }
+  };
+
+  toggleWinBtn?.addEventListener('click', () => setMinimized(!isMinimized));
+  tlMin?.addEventListener('click', () => setMinimized(true));
+  tlClose?.addEventListener('click', () => setMinimized(true));
+  dockRestoreBtn?.addEventListener('click', () => setMinimized(!isMinimized));
+  tlMax?.addEventListener('click', () => simWindow.classList.toggle('maximized'));
+
+  animSelect?.addEventListener('change', () => {
+    if (isMinimized) setMinimized(false);
+  });
+
+  dockSizeRange?.addEventListener('input', (e) => {
+    const px = e.target.value;
+    dockSizeVal.textContent = `${px} px`;
+    simDock.style.setProperty('--icon-size', `${px}px`);
+  });
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
+    });
+  });
+
+  setInterval(() => {
+    if (!liveNetPill) return;
+    const down = (1.1 + Math.random() * 1.4).toFixed(1);
+    const up = Math.floor(140 + Math.random() * 180);
+    liveNetPill.innerHTML = `&darr; ${down} MB/s &uarr; ${up} KB/s`;
+  }, 1800);
+
+  copyShaBtn?.addEventListener('click', async () => {
+    const hash = shaText?.textContent?.trim() || '';
+    try {
+      await navigator.clipboard.writeText(hash);
+      copyShaBtn.textContent = currentLang === 'bn' ? '\u0995\u09aa\u09bf \u09b9\u09df\u09c7\u099b\u09c7!' : 'Copied!';
+      setTimeout(() => {
+        copyShaBtn.textContent = I18N[currentLang].copy_sha;
+      }, 2000);
+    } catch {
+      copyShaBtn.textContent = 'Ctrl+C';
+    }
+  });
+})();

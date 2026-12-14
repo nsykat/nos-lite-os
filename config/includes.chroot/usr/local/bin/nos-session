@@ -1,0 +1,62 @@
+#!/bin/sh
+# NOS 1.0 - Unified X11 Session Manager
+# Keeps the X11 session alive cleanly across live Compiz (Magic Lamp) <-> Openbox (Picom) switches
+# so replacing the window manager never causes LightDM to exit back to the greeter.
+
+UID_NUM=$(id -u)
+LOGOUT_FLAG="/tmp/nos-logout-$UID_NUM"
+rm -f "$LOGOUT_FLAG"
+
+# Propagate active X11 DISPLAY & XAUTHORITY into D-Bus/systemd user session immediately
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY 2>/dev/null || true
+
+# Initialize user folders, Trash directories & GVFS daemon before Desktop manager starts
+xdg-user-dirs-update &
+mkdir -p "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info"
+chmod 700 "$HOME/.local/share/Trash" 2>/dev/null || true
+[ -x /usr/libexec/gvfsd ] && /usr/libexec/gvfsd >/dev/null 2>&1 &
+
+# Set early cursor & custom NOS wallpaper
+xsetroot -cursor_name left_ptr 2>/dev/null || true
+feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
+
+# Start active Window Manager + Compositor (Compiz Magic Lamp default, or Openbox + Picom fallback)
+/usr/local/bin/nos-hw-tune
+
+# Wait briefly for WM registration before launching Desktop icons, Top Menu Bar & Plank Dock
+sleep 0.5
+pcmanfm --desktop &
+lxpolkit &
+dunst &
+tint2 &
+plank &
+(sleep 1.2 && /usr/local/bin/nos-widgets) &
+
+# Audio, Wi-Fi, Bluetooth & Battery Applets
+/usr/local/bin/nos-audio-init &
+nm-applet &
+command -v blueman-applet >/dev/null 2>&1 && blueman-applet &
+cbatticon -n &
+
+# Auto-launch Graphical Hard Drive Installer or First-Boot Welcome Dialog
+if grep -q "nos_install=1" /proc/cmdline; then
+    (sleep 2 && /usr/local/bin/nos-installer) &
+elif [ ! -f "$HOME/.config/nos-welcome-dismissed" ]; then
+    (sleep 3 && /usr/local/bin/nos-welcome) &
+fi
+
+# Supervise active WM cleanly until user explicitly logs out
+while [ ! -f "$LOGOUT_FLAG" ]; do
+    if ! pgrep -u "$UID_NUM" -x compiz >/dev/null 2>&1 && ! pgrep -u "$UID_NUM" -x openbox >/dev/null 2>&1; then
+        sleep 1
+        if [ ! -f "$LOGOUT_FLAG" ] && ! pgrep -u "$UID_NUM" -x compiz >/dev/null 2>&1 && ! pgrep -u "$UID_NUM" -x openbox >/dev/null 2>&1; then
+            openbox >/dev/null 2>&1 &
+            sleep 0.8
+        fi
+    fi
+    sleep 2
+done
+
+rm -f "$LOGOUT_FLAG"
+pkill -u "$UID_NUM" -x compiz 2>/dev/null || true
+pkill -u "$UID_NUM" -x openbox 2>/dev/null || true

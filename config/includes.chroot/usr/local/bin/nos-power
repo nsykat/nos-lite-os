@@ -19,6 +19,6 @@ case "$CHOICE" in
         dm-tool switch-to-greeter || xset dpms force off
         ;;
     "Log Out")
-        openbox --exit
+        /usr/local/bin/nos-logout
         ;;
 esac
