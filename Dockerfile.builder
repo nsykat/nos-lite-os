@@ -52,6 +52,8 @@ RUN apt-get update && apt-get install -y \
     libxcb-xfixes0-dev \
     libxcb-xinerama0-dev \
     uthash-dev \
+    libmarco-private2 \
+    python3 \
     xvfb \
     xauth \
     && mkdir -p /tmp/picom-src \
@@ -65,9 +67,11 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /tmp/picom-src /var/lib/apt/lists/*
 
 COPY config/includes.chroot/etc/skel/.config/picom/picom-v12.conf /tmp/picom-v12.conf
-RUN sed -i 's/\r$//' /tmp/picom-v12.conf \
+COPY config/includes.chroot/usr/share/themes/NOS-Dark /usr/share/themes/NOS-Dark
+RUN sed -i 's/\r$//' /tmp/picom-v12.conf /usr/share/themes/NOS-Dark/metacity-1/metacity-theme-1.xml \
     && xvfb-run -a /opt/picom-v12/picom --config /tmp/picom-v12.conf --backend xrender --diagnostics \
-    && rm -f /tmp/picom-v12.conf
+    && xvfb-run -a python3 -c 'import ctypes; gtk=ctypes.CDLL("libgtk-3.so.0"); gtk.gtk_init(None, None); m=ctypes.CDLL("libmarco-private.so.2"); m.meta_theme_set_current.argtypes=[ctypes.c_char_p, ctypes.c_int]; m.meta_theme_get_current.restype=ctypes.c_void_p; m.meta_theme_set_current(b"NOS-Dark", 1); cur=m.meta_theme_get_current(); print("[NOS] libmarco-private.so.2 verified NOS-Dark:", hex(cur or 0)); assert cur, "libmarco rejected NOS-Dark!"' \
+    && rm -rf /tmp/picom-v12.conf /usr/share/themes/NOS-Dark
 
 WORKDIR /workspace
 ENTRYPOINT ["bash", "/workspace/build.sh"]

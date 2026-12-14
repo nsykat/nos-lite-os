@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # NOS 1.0 - Compiz 0.8.18 Profile Generator & Live Animation Preset Switcher
-# Reads installed /usr/share/compiz/*.xml schemas so option prefixes (as_ / s0_) and plugin
-# names are guaranteed 100% valid for the installed Compiz Reloaded version on Debian Bookworm.
+# Recursively reads installed /usr/share/compiz/*.xml schemas (including <group>/<subgroup>)
+# so as_ vs s0_ prefixes and option names match Debian Bookworm Compiz 0.8.18 100%.
 
 import os
 import sys
 import xml.etree.ElementTree as ET
 
 EFFECTS = {
-    "magic-lamp": ("animation:Magic Lamp", 360),
-    "zoom": ("animation:Zoom", 260),
-    "curved-fold": ("animation:Curved Fold", 320),
-    "sidekick": ("animation:Sidekick", 340),
-    "glide": ("animation:Glide 2", 300),
+    "magic-lamp": ("animation:Magic Lamp", 340),
+    "zoom": ("animation:Zoom", 240),
+    "curved-fold": ("animation:Curved Fold", 300),
+    "sidekick": ("animation:Sidekick", 320),
+    "glide": ("animation:Glide 2", 280),
 }
 
 PRESET = sys.argv[1] if len(sys.argv) > 1 else "magic-lamp"
@@ -22,7 +22,7 @@ if PRESET not in EFFECTS:
 
 effect_name, effect_dur = EFFECTS[PRESET]
 
-# Inspect installed Compiz XML metadata to resolve exact option names & prefixes (as_ vs s0_)
+
 def inspect_plugin_xml(plugin):
     info = {"screen": set(), "display": set(), "exists": False}
     path = f"/usr/share/compiz/{plugin}.xml"
@@ -40,13 +40,13 @@ def inspect_plugin_xml(plugin):
                 info["display"].add(name)
         disp = pnode.find("display")
         if disp is not None:
-            for opt in disp.findall("option"):
+            for opt in disp.findall(".//option"):
                 name = opt.attrib.get("name")
                 if name:
                     info["display"].add(name)
         scr = pnode.find("screen")
         if scr is not None:
-            for opt in scr.findall("option"):
+            for opt in scr.findall(".//option"):
                 name = opt.attrib.get("name")
                 if name:
                     info["screen"].add(name)
@@ -68,8 +68,6 @@ anim_meta = inspect_plugin_xml("animation")
 decor_meta = inspect_plugin_xml("decoration")
 cmd_meta = inspect_plugin_xml("commands")
 place_meta = inspect_plugin_xml("place")
-move_meta = inspect_plugin_xml("move")
-resize_meta = inspect_plugin_xml("resize")
 work_meta = inspect_plugin_xml("workarounds")
 
 candidate_plugins = [
@@ -86,8 +84,9 @@ os.makedirs(TARGET_DIR, exist_ok=True)
 with open(os.path.join(TARGET_DIR, "config"), "w", encoding="utf-8") as f:
     f.write("[general]\nbackend = ini\nintegration = true\nprofile = Default\n")
 
-win_match = "(type=Normal | type=Dialog | type=ModalDialog | type=Unknown) & !(class=Plank | class=Tint2 | class=Jgmenu | class=Rofi | title=NOS Desktop Widgets | title=NOS Control Center | title=NOS Capture Studio)"
-shadow_match = "any & !(type=Dock | type=Desktop | class=Plank | class=Tint2 | title=NOS Desktop Widgets)"
+shell_excl = "!(type=Dock | type=Desktop | class=Plank | class=Tint2 | class=Jgmenu | class=Rofi | name=nos-topbar | title=NOS Desktop Widgets | title=NOS Control Center | title=NOS Capture Studio)"
+win_match = f"(type=Normal | type=Dialog | type=ModalDialog | type=Unknown) & {shell_excl}"
+decor_match = f"any & {shell_excl}"
 
 lines = []
 lines.append("[core]")
@@ -96,7 +95,7 @@ lines.append(f"{opt_key(core_meta, 'sync_to_vblank', 's0_')} = false")
 lines.append(f"{opt_key(core_meta, 'detect_refresh_rate', 's0_')} = false")
 lines.append(f"{opt_key(core_meta, 'refresh_rate', 's0_')} = 60")
 lines.append(f"{opt_key(core_meta, 'lighting', 's0_')} = false")
-lines.append(f"{opt_key(core_meta, 'texture_filter', 's0_')} = 0")
+lines.append(f"{opt_key(core_meta, 'texture_filter', 'as_')} = 0")
 lines.append(f"{opt_key(core_meta, 'unredirect_fullscreen_windows', 's0_')} = false")
 lines.append(f"{opt_key(core_meta, 'ping_delay', 'as_')} = 1500")
 lines.append(f"{opt_key(core_meta, 'minimize_window_key', 'as_')} = <Super>m")
@@ -106,12 +105,19 @@ lines.append(f"{opt_key(core_meta, 'show_desktop_key', 'as_')} = <Super>d")
 lines.append("")
 
 lines.append("[decoration]")
-lines.append(f"{opt_key(decor_meta, 'command', 'as_')} = gtk-window-decorator --replace --marco-theme NOS-Dark --button-layout close,minimize,maximize:")
-lines.append(f"{opt_key(decor_meta, 'decoration_match', 's0_')} = any & !(class=Plank | class=Tint2 | class=Jgmenu | class=Rofi | title=NOS Desktop Widgets)")
-lines.append(f"{opt_key(decor_meta, 'shadow_match', 's0_')} = {shadow_match}")
-lines.append(f"{opt_key(decor_meta, 'shadow_radius', 'as_')} = 12.0")
-lines.append(f"{opt_key(decor_meta, 'shadow_opacity', 'as_')} = 0.45")
-lines.append(f"{opt_key(decor_meta, 'shadow_offset_y', 'as_')} = 4")
+lines.append(f"{opt_key(decor_meta, 'command', 'as_')} = gtk-window-decorator --replace --blur none --marco-theme NOS-Dark --button-layout close,minimize,maximize:")
+lines.append(f"{opt_key(decor_meta, 'decoration_match', 'as_')} = {decor_match}")
+lines.append(f"{opt_key(decor_meta, 'shadow_match', 'as_')} = {decor_match}")
+lines.append(f"{opt_key(decor_meta, 'shadow_radius', 'as_')} = 10.0")
+lines.append(f"{opt_key(decor_meta, 'shadow_opacity', 'as_')} = 0.40")
+lines.append(f"{opt_key(decor_meta, 'shadow_x_offset', 'as_')} = 0")
+lines.append(f"{opt_key(decor_meta, 'shadow_y_offset', 'as_')} = 4")
+lines.append("")
+
+lines.append("[workarounds]")
+lines.append(f"{opt_key(work_meta, 'qt_fix', 'as_')} = true")
+lines.append(f"{opt_key(work_meta, 'notification_daemon_fix', 'as_')} = true")
+lines.append(f"{opt_key(work_meta, 'firefox_menu_fix', 'as_')} = true")
 lines.append("")
 
 lines.append("[animation]")
@@ -119,21 +125,26 @@ lines.append(f"{opt_key(anim_meta, 'minimize_effects', 's0_')} = {effect_name};"
 lines.append(f"{opt_key(anim_meta, 'minimize_durations', 's0_')} = {effect_dur};")
 lines.append(f"{opt_key(anim_meta, 'minimize_matches', 's0_')} = {win_match};")
 lines.append(f"{opt_key(anim_meta, 'minimize_options', 's0_')} = ;")
-lines.append(f"{opt_key(anim_meta, 'unminimize_effects', 's0_')} = {effect_name};")
-lines.append(f"{opt_key(anim_meta, 'unminimize_durations', 's0_')} = {effect_dur};")
-lines.append(f"{opt_key(anim_meta, 'unminimize_matches', 's0_')} = {win_match};")
-lines.append(f"{opt_key(anim_meta, 'unminimize_options', 's0_')} = ;")
-lines.append(f"{opt_key(anim_meta, 'open_effects', 's0_')} = animation:Zoom;")
-lines.append(f"{opt_key(anim_meta, 'open_durations', 's0_')} = 190;")
-lines.append(f"{opt_key(anim_meta, 'open_matches', 's0_')} = {win_match};")
+lines.append(f"{opt_key(anim_meta, 'open_effects', 's0_')} = animation:None;")
+lines.append(f"{opt_key(anim_meta, 'open_durations', 's0_')} = 50;")
+lines.append(f"{opt_key(anim_meta, 'open_matches', 's0_')} = any;")
 lines.append(f"{opt_key(anim_meta, 'open_options', 's0_')} = ;")
 lines.append(f"{opt_key(anim_meta, 'close_effects', 's0_')} = animation:None;")
-lines.append(f"{opt_key(anim_meta, 'close_durations', 's0_')} = 0;")
-lines.append(f"{opt_key(anim_meta, 'close_matches', 's0_')} = ;")
+lines.append(f"{opt_key(anim_meta, 'close_durations', 's0_')} = 50;")
+lines.append(f"{opt_key(anim_meta, 'close_matches', 's0_')} = any;")
 lines.append(f"{opt_key(anim_meta, 'close_options', 's0_')} = ;")
-lines.append(f"{opt_key(anim_meta, 'magic_lamp_max_waves', 's0_')} = 3")
-lines.append(f"{opt_key(anim_meta, 'magic_lamp_wave_amp_min', 's0_')} = 200")
-lines.append(f"{opt_key(anim_meta, 'magic_lamp_wave_amp_max', 's0_')} = 200")
+lines.append(f"{opt_key(anim_meta, 'shade_effects', 's0_')} = animation:None;")
+lines.append(f"{opt_key(anim_meta, 'shade_durations', 's0_')} = 50;")
+lines.append(f"{opt_key(anim_meta, 'shade_matches', 's0_')} = any;")
+lines.append(f"{opt_key(anim_meta, 'shade_options', 's0_')} = ;")
+lines.append(f"{opt_key(anim_meta, 'focus_effects', 's0_')} = animation:None;")
+lines.append(f"{opt_key(anim_meta, 'focus_durations', 's0_')} = 50;")
+lines.append(f"{opt_key(anim_meta, 'focus_matches', 's0_')} = any;")
+lines.append(f"{opt_key(anim_meta, 'focus_options', 's0_')} = ;")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_grid_res', 's0_')} = 20")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_max_waves', 's0_')} = 2")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_amp_min', 's0_')} = 200")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_amp_max', 's0_')} = 240")
 lines.append(f"{opt_key(anim_meta, 'magic_lamp_open_start_width', 's0_')} = 30")
 lines.append("")
 

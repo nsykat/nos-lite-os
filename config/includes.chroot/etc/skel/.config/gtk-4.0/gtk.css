@@ -1,0 +1,40 @@
+/* NOS 1.0 - Unified macOS Traffic-Light Window Controls for GTK4 CSD HeaderBars */
+windowcontrols > button {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0 3px;
+  border: none;
+  box-shadow: none;
+  color: transparent;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 16px 16px;
+}
+
+windowcontrols > button > image {
+  opacity: 0;
+}
+
+windowcontrols > button.close {
+  background-image: url("file:///usr/share/themes/NOS-Dark/metacity-1/close_normal.png");
+}
+windowcontrols > button.close:hover {
+  background-image: url("file:///usr/share/themes/NOS-Dark/metacity-1/close_hover.png");
+}
+windowcontrols > button.minimize {
+  background-image: url("file:///usr/share/themes/NOS-Dark/metacity-1/min_normal.png");
+}
+windowcontrols > button.minimize:hover {
+  background-image: url("file:///usr/share/themes/NOS-Dark/metacity-1/min_hover.png");
+}
+windowcontrols > button.maximize {
+  background-image: url("file:///usr/share/themes/NOS-Dark/metacity-1/max_normal.png");
+}
+windowcontrols > button.maximize:hover {
+  background-image: url("file:///usr/share/themes/NOS-Dark/metacity-1/max_hover.png");
+}
+windowcontrols > button:backdrop {
+  background-image: url("file:///usr/share/themes/NOS-Dark/metacity-1/dot_unfocused.png");
+}

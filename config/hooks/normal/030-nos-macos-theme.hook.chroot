@@ -105,13 +105,20 @@ EOF
 
 dconf update || true
 
-# Ensure WhiteSur-Dark also carries NOS-Dark metacity-1 traffic-light assets if missing
-if [ -d /usr/share/themes/WhiteSur-Dark ] && [ ! -f /usr/share/themes/WhiteSur-Dark/metacity-1/metacity-theme-1.xml ]; then
+# Install NOS-Dark metacity-1 traffic-light theme into WhiteSur-Dark too so any GTK-name fallback matches 100%
+if [ -d /usr/share/themes/WhiteSur-Dark ]; then
+    rm -rf /usr/share/themes/WhiteSur-Dark/metacity-1
     cp -a /usr/share/themes/NOS-Dark/metacity-1 /usr/share/themes/WhiteSur-Dark/
 fi
 
-# Configure dark macOS Marco/Metacity theme & left Traffic-Light dots for gtk-window-decorator (Compiz)
+# Configure dark macOS Marco/Metacity theme & left Traffic-Light icons for gtk-window-decorator (Compiz 0.8.18)
 cat << 'EOF' > /etc/dconf/db/local.d/02-nos-wm
+[org/compiz-0/gwd]
+use-marco-theme=true
+blur-type='none'
+marco-theme-opacity=1.0
+marco-theme-active-opacity=1.0
+
 [org/mate/marco/general]
 theme='NOS-Dark'
 button-layout='close,minimize,maximize:'
@@ -125,11 +132,6 @@ titlebar-font='Inter Bold 10'
 [org/gnome/metacity/theme]
 name='NOS-Dark'
 type='metacity'
-
-[org/compiz/gwd]
-use-metacity-theme=true
-metacity-theme-active-opacity=1.0
-metacity-theme-inactive-opacity=0.96
 EOF
 
 dconf update || true

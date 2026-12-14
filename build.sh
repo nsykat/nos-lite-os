@@ -72,7 +72,7 @@ fi
 # Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz/picom-v12 files!)
 find "${WORK_DIR}/config" -type f \
     ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" ! -name "picom-v12" \
-    \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xml" -o -name "*.xbm" -o -name "*.theme" -o -name "*.plymouth" -o -name "*.script" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
+    \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xml" -o -name "*.xbm" -o -name "*.theme" -o -name "*.plymouth" -o -name "*.script" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.css" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
     -exec sed -i 's/\r$//' {} +
 for SCRIPT_FILE in "${WORK_DIR}/config/includes.chroot/usr/local/bin/"nos-*; do
     [ -f "$SCRIPT_FILE" ] && sed -i 's/\r$//' "$SCRIPT_FILE" || true

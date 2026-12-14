@@ -2,171 +2,222 @@
 <metacity_theme>
   <info>
     <name>NOS-Dark</name>
-    <author>NOS Project</author>
-    <copyright>GPL</copyright>
-    <date>2026-12-13</date>
-    <description>macOS Sonoma Dark Metacity theme with left circular traffic-light dots</description>
+    <author>SOFTOPARKBD</author>
+    <copyright>MIT</copyright>
+    <date>2026-12-14</date>
+    <description>macOS Sonoma Dark Marco/Metacity v1 theme with left traffic-light icons</description>
   </info>
 
-  <constant name="C_title_active_top" value="#242938" />
-  <constant name="C_title_active_bot" value="#1c202b" />
-  <constant name="C_title_inactive" value="#161922" />
-  <constant name="C_border_active" value="#32394c" />
-  <constant name="C_border_inactive" value="#252a38" />
-  <constant name="C_text_active" value="#eceff4" />
-  <constant name="C_text_inactive" value="#7a8499" />
-
-  <constant name="C_close" value="#ff5f56" />
-  <constant name="C_close_hover" value="#ff736b" />
-  <constant name="C_close_press" value="#e0483e" />
-  <constant name="C_min" value="#ffbd2e" />
-  <constant name="C_min_hover" value="#ffc94d" />
-  <constant name="C_min_press" value="#dea123" />
-  <constant name="C_max" value="#28c840" />
-  <constant name="C_max_hover" value="#3cd653" />
-  <constant name="C_max_press" value="#1aab29" />
-  <constant name="C_dot_inactive" value="#3e4556" />
-
-  <frame_geometry name="normal" title_scale="medium"
+  <frame_geometry name="frame_geometry_normal" title_scale="medium"
                   rounded_top_left="true" rounded_top_right="true"
                   rounded_bottom_left="false" rounded_bottom_right="false">
-    <distance name="left_width" value="1" />
-    <distance name="right_width" value="1" />
-    <distance name="bottom_height" value="1" />
-    <distance name="left_titlebar_edge" value="8" />
-    <distance name="right_titlebar_edge" value="8" />
-    <distance name="button_width" value="16" />
-    <distance name="button_height" value="16" />
-    <distance name="title_vertical_pad" value="7" />
-    <border name="title_border" left="4" right="4" top="3" bottom="3" />
-    <border name="button_border" left="3" right="3" top="5" bottom="5" />
-    <aspect_ratio name="button" value="1.0" />
+    <distance name="left_width" value="1"/>
+    <distance name="right_width" value="1"/>
+    <distance name="bottom_height" value="1"/>
+    <distance name="left_titlebar_edge" value="9"/>
+    <distance name="right_titlebar_edge" value="9"/>
+    <distance name="button_width" value="17"/>
+    <distance name="button_height" value="17"/>
+    <distance name="title_vertical_pad" value="7"/>
+    <border name="title_border" left="4" right="4" top="3" bottom="3"/>
+    <border name="button_border" left="3" right="3" top="5" bottom="5"/>
   </frame_geometry>
 
-  <frame_geometry name="maximized" parent="normal"
-                  rounded_top_left="false" rounded_top_right="false">
-    <distance name="left_width" value="0" />
-    <distance name="right_width" value="0" />
-    <distance name="bottom_height" value="0" />
+  <frame_geometry name="geometry_maximized" title_scale="medium"
+                  rounded_top_left="false" rounded_top_right="false"
+                  rounded_bottom_left="false" rounded_bottom_right="false">
+    <distance name="left_width" value="0"/>
+    <distance name="right_width" value="0"/>
+    <distance name="bottom_height" value="0"/>
+    <distance name="left_titlebar_edge" value="9"/>
+    <distance name="right_titlebar_edge" value="9"/>
+    <distance name="button_width" value="17"/>
+    <distance name="button_height" value="17"/>
+    <distance name="title_vertical_pad" value="6"/>
+    <border name="title_border" left="4" right="4" top="3" bottom="3"/>
+    <border name="button_border" left="3" right="3" top="4" bottom="4"/>
   </frame_geometry>
 
-  <!-- Traffic-Light Circle Buttons (Crisp Anti-Aliased PNG Assets) -->
-  <draw_ops name="close_normal">
-    <image filename="close_normal.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-  <draw_ops name="close_hover">
-    <image filename="close_hover.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-  <draw_ops name="close_press">
-    <image filename="close_press.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
+  <frame_geometry name="border" has_title="false">
+    <distance name="left_width" value="1"/>
+    <distance name="right_width" value="1"/>
+    <distance name="bottom_height" value="1"/>
+    <distance name="left_titlebar_edge" value="0"/>
+    <distance name="right_titlebar_edge" value="0"/>
+    <distance name="button_width" value="0"/>
+    <distance name="button_height" value="0"/>
+    <distance name="title_vertical_pad" value="1"/>
+    <border name="title_border" left="0" right="0" top="0" bottom="0"/>
+    <border name="button_border" left="0" right="0" top="0" bottom="0"/>
+  </frame_geometry>
 
-  <draw_ops name="min_normal">
-    <image filename="min_normal.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-  <draw_ops name="min_hover">
-    <image filename="min_hover.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-  <draw_ops name="min_press">
-    <image filename="min_press.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-
-  <draw_ops name="max_normal">
-    <image filename="max_normal.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-  <draw_ops name="max_hover">
-    <image filename="max_hover.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-  <draw_ops name="max_press">
-    <image filename="max_press.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-
-  <draw_ops name="dot_unfocused">
-    <image filename="dot_unfocused.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-
-  <draw_ops name="menu_dot">
-    <image filename="menu_dot.png" x="0" y="0" width="object_width" height="object_height" />
-  </draw_ops>
-
-  <!-- Titlebar & Borders -->
-  <draw_ops name="bg_focused">
-    <gradient type="vertical" x="0" y="0" width="width" height="top_height">
-      <color value="C_title_active_top" />
-      <color value="C_title_active_bot" />
+  <!-- Titlebar & Borders (Pure Marco v1 literal hex colors — NO v2 color constants) -->
+  <draw_ops name="draw_title_active">
+    <gradient type="vertical" x="0" y="0" width="width" height="height">
+      <color value="#242938"/>
+      <color value="#1c202b"/>
     </gradient>
-    <rectangle color="C_border_active" x="0" y="0" width="width - 1" height="height - 1" filled="false" />
-    <line color="#2b3142" x1="0" y1="top_height - 1" x2="width" y2="top_height - 1" />
+    <line color="#343c50" x1="0" y1="0" x2="width" y2="0"/>
+    <line color="#2b3142" x1="0" y1="height - 1" x2="width" y2="height - 1"/>
   </draw_ops>
 
-  <draw_ops name="bg_unfocused">
-    <rectangle color="C_title_inactive" x="0" y="0" width="width" height="top_height" filled="true" />
-    <rectangle color="C_border_inactive" x="0" y="0" width="width - 1" height="height - 1" filled="false" />
-    <line color="#232836" x1="0" y1="top_height - 1" x2="width" y2="top_height - 1" />
+  <draw_ops name="draw_title_inactive">
+    <rectangle color="#161922" x="0" y="0" width="width" height="height" filled="true"/>
+    <line color="#252a38" x1="0" y1="0" x2="width" y2="0"/>
+    <line color="#222735" x1="0" y1="height - 1" x2="width" y2="height - 1"/>
+  </draw_ops>
+
+  <draw_ops name="draw_edge_active">
+    <rectangle color="#32394c" x="0" y="0" width="width" height="height" filled="true"/>
+  </draw_ops>
+
+  <draw_ops name="draw_edge_inactive">
+    <rectangle color="#252a38" x="0" y="0" width="width" height="height" filled="true"/>
   </draw_ops>
 
   <draw_ops name="title_focused">
-    <title color="C_text_active" x="(width - title_width) / 2 `max` 0" y="(height - title_height) / 2" />
+    <title color="#eceff4"
+           x="((4 `max` (width - title_width)) / 2)"
+           y="(((height - title_height) / 2) `max` 0)"/>
   </draw_ops>
 
   <draw_ops name="title_unfocused">
-    <title color="C_text_inactive" x="(width - title_width) / 2 `max` 0" y="(height - title_height) / 2" />
+    <title color="#7a8499"
+           x="((4 `max` (width - title_width)) / 2)"
+           y="(((height - title_height) / 2) `max` 0)"/>
   </draw_ops>
 
-  <draw_ops name="blank" />
+  <!-- macOS Traffic-Light Button Icons -->
+  <draw_ops name="close_normal">
+    <image filename="close_normal.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+  <draw_ops name="close_hover">
+    <image filename="close_hover.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+  <draw_ops name="close_press">
+    <image filename="close_press.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
 
-  <frame_style name="normal_focused" geometry="normal">
-    <piece position="entire_background" draw_ops="bg_focused" />
-    <piece position="title" draw_ops="title_focused" />
-    <button function="close" state="normal" draw_ops="close_normal" />
-    <button function="close" state="prelight" draw_ops="close_hover" />
-    <button function="close" state="pressed" draw_ops="close_press" />
-    <button function="minimize" state="normal" draw_ops="min_normal" />
-    <button function="minimize" state="prelight" draw_ops="min_hover" />
-    <button function="minimize" state="pressed" draw_ops="min_press" />
-    <button function="maximize" state="normal" draw_ops="max_normal" />
-    <button function="maximize" state="prelight" draw_ops="max_hover" />
-    <button function="maximize" state="pressed" draw_ops="max_press" />
-    <button function="menu" state="normal" draw_ops="menu_dot" />
-    <button function="menu" state="prelight" draw_ops="menu_dot" />
-    <button function="menu" state="pressed" draw_ops="menu_dot" />
+  <draw_ops name="min_normal">
+    <image filename="min_normal.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+  <draw_ops name="min_hover">
+    <image filename="min_hover.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+  <draw_ops name="min_press">
+    <image filename="min_press.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+
+  <draw_ops name="max_normal">
+    <image filename="max_normal.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+  <draw_ops name="max_hover">
+    <image filename="max_hover.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+  <draw_ops name="max_press">
+    <image filename="max_press.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+
+  <draw_ops name="dot_unfocused">
+    <image filename="dot_unfocused.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+
+  <draw_ops name="menu_dot">
+    <image filename="menu_dot.png" x="0" y="0" width="object_width" height="object_height"/>
+  </draw_ops>
+
+  <draw_ops name="blank"/>
+
+  <!-- Frame Styles -->
+  <frame_style name="normal_focused" geometry="frame_geometry_normal">
+    <piece position="titlebar" draw_ops="draw_title_active"/>
+    <piece position="title" draw_ops="title_focused"/>
+    <piece position="left_edge" draw_ops="draw_edge_active"/>
+    <piece position="right_edge" draw_ops="draw_edge_active"/>
+    <piece position="bottom_edge" draw_ops="draw_edge_active"/>
+    <button function="close" state="normal" draw_ops="close_normal"/>
+    <button function="close" state="prelight" draw_ops="close_hover"/>
+    <button function="close" state="pressed" draw_ops="close_press"/>
+    <button function="minimize" state="normal" draw_ops="min_normal"/>
+    <button function="minimize" state="prelight" draw_ops="min_hover"/>
+    <button function="minimize" state="pressed" draw_ops="min_press"/>
+    <button function="maximize" state="normal" draw_ops="max_normal"/>
+    <button function="maximize" state="prelight" draw_ops="max_hover"/>
+    <button function="maximize" state="pressed" draw_ops="max_press"/>
+    <button function="menu" state="normal" draw_ops="menu_dot"/>
+    <button function="menu" state="prelight" draw_ops="menu_dot"/>
+    <button function="menu" state="pressed" draw_ops="menu_dot"/>
   </frame_style>
 
-  <frame_style name="normal_unfocused" geometry="normal">
-    <piece position="entire_background" draw_ops="bg_unfocused" />
-    <piece position="title" draw_ops="title_unfocused" />
-    <button function="close" state="normal" draw_ops="dot_unfocused" />
-    <button function="close" state="prelight" draw_ops="close_hover" />
-    <button function="close" state="pressed" draw_ops="close_press" />
-    <button function="minimize" state="normal" draw_ops="dot_unfocused" />
-    <button function="minimize" state="prelight" draw_ops="min_hover" />
-    <button function="minimize" state="pressed" draw_ops="min_press" />
-    <button function="maximize" state="normal" draw_ops="dot_unfocused" />
-    <button function="maximize" state="prelight" draw_ops="max_hover" />
-    <button function="maximize" state="pressed" draw_ops="max_press" />
-    <button function="menu" state="normal" draw_ops="menu_dot" />
-    <button function="menu" state="prelight" draw_ops="menu_dot" />
-    <button function="menu" state="pressed" draw_ops="menu_dot" />
+  <frame_style name="normal_unfocused" geometry="frame_geometry_normal">
+    <piece position="titlebar" draw_ops="draw_title_inactive"/>
+    <piece position="title" draw_ops="title_unfocused"/>
+    <piece position="left_edge" draw_ops="draw_edge_inactive"/>
+    <piece position="right_edge" draw_ops="draw_edge_inactive"/>
+    <piece position="bottom_edge" draw_ops="draw_edge_inactive"/>
+    <button function="close" state="normal" draw_ops="dot_unfocused"/>
+    <button function="close" state="prelight" draw_ops="close_hover"/>
+    <button function="close" state="pressed" draw_ops="close_press"/>
+    <button function="minimize" state="normal" draw_ops="dot_unfocused"/>
+    <button function="minimize" state="prelight" draw_ops="min_hover"/>
+    <button function="minimize" state="pressed" draw_ops="min_press"/>
+    <button function="maximize" state="normal" draw_ops="dot_unfocused"/>
+    <button function="maximize" state="prelight" draw_ops="max_hover"/>
+    <button function="maximize" state="pressed" draw_ops="max_press"/>
+    <button function="menu" state="normal" draw_ops="menu_dot"/>
+    <button function="menu" state="prelight" draw_ops="menu_dot"/>
+    <button function="menu" state="pressed" draw_ops="menu_dot"/>
   </frame_style>
 
-  <frame_style name="max_focused" geometry="maximized" parent="normal_focused" />
-  <frame_style name="max_unfocused" geometry="maximized" parent="normal_unfocused" />
+  <frame_style name="maximized_focused" geometry="geometry_maximized" parent="normal_focused"/>
+  <frame_style name="maximized_unfocused" geometry="geometry_maximized" parent="normal_unfocused"/>
 
+  <frame_style name="utility_focused" geometry="frame_geometry_normal" parent="normal_focused"/>
+  <frame_style name="utility_unfocused" geometry="frame_geometry_normal" parent="normal_unfocused"/>
+
+  <frame_style name="border_style" geometry="border" parent="normal_focused">
+    <piece position="titlebar" draw_ops="blank"/>
+    <piece position="title" draw_ops="blank"/>
+  </frame_style>
+
+  <!-- Style Sets -->
   <frame_style_set name="normal">
-    <frame focus="yes" state="normal" resize="both" style="normal_focused" />
-    <frame focus="no" state="normal" resize="both" style="normal_unfocused" />
-    <frame focus="yes" state="maximized" style="max_focused" />
-    <frame focus="no" state="maximized" style="max_unfocused" />
-    <frame focus="yes" state="shaded" style="normal_focused" />
-    <frame focus="no" state="shaded" style="normal_unfocused" />
-    <frame focus="yes" state="maximized_and_shaded" style="max_focused" />
-    <frame focus="no" state="maximized_and_shaded" style="max_unfocused" />
+    <frame focus="yes" state="normal" resize="both" style="normal_focused"/>
+    <frame focus="no" state="normal" resize="both" style="normal_unfocused"/>
+    <frame focus="yes" state="maximized" style="maximized_focused"/>
+    <frame focus="no" state="maximized" style="maximized_unfocused"/>
+    <frame focus="yes" state="shaded" style="normal_focused"/>
+    <frame focus="no" state="shaded" style="normal_unfocused"/>
+    <frame focus="yes" state="maximized_and_shaded" style="maximized_focused"/>
+    <frame focus="no" state="maximized_and_shaded" style="maximized_unfocused"/>
   </frame_style_set>
 
-  <window type="normal" style_set="normal" />
-  <window type="dialog" style_set="normal" />
-  <window type="modal_dialog" style_set="normal" />
-  <window type="utility" style_set="normal" />
-  <window type="menu" style_set="normal" />
-  <window type="border" style_set="normal" />
+  <frame_style_set name="utility">
+    <frame focus="yes" state="normal" resize="both" style="utility_focused"/>
+    <frame focus="no" state="normal" resize="both" style="utility_unfocused"/>
+    <frame focus="yes" state="maximized" style="maximized_focused"/>
+    <frame focus="no" state="maximized" style="maximized_unfocused"/>
+    <frame focus="yes" state="shaded" style="utility_focused"/>
+    <frame focus="no" state="shaded" style="utility_unfocused"/>
+    <frame focus="yes" state="maximized_and_shaded" style="maximized_focused"/>
+    <frame focus="no" state="maximized_and_shaded" style="maximized_unfocused"/>
+  </frame_style_set>
+
+  <frame_style_set name="border">
+    <frame focus="yes" state="normal" resize="both" style="border_style"/>
+    <frame focus="no" state="normal" resize="both" style="border_style"/>
+    <frame focus="yes" state="maximized" style="maximized_focused"/>
+    <frame focus="no" state="maximized" style="maximized_unfocused"/>
+    <frame focus="yes" state="shaded" style="border_style"/>
+    <frame focus="no" state="shaded" style="border_style"/>
+    <frame focus="yes" state="maximized_and_shaded" style="maximized_focused"/>
+    <frame focus="no" state="maximized_and_shaded" style="maximized_unfocused"/>
+  </frame_style_set>
+
+  <window type="normal" style_set="normal"/>
+  <window type="dialog" style_set="utility"/>
+  <window type="modal_dialog" style_set="utility"/>
+  <window type="menu" style_set="utility"/>
+  <window type="utility" style_set="utility"/>
+  <window type="border" style_set="border"/>
 </metacity_theme>

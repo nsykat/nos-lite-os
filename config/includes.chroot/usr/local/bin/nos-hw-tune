@@ -1,9 +1,9 @@
 #!/bin/sh
 # NOS 1.0 - Compositor & macOS Window Animation Engine (nos-hw-tune)
 # Supports:
-#   - magic-lamp (Default — true curved S-wave macOS Genie funnel via Compiz Magic Lamp)
+#   - magic-lamp (Default — curved S-wave macOS Genie funnel via Compiz Magic Lamp)
 #   - zoom, curved-fold, sidekick, glide (Selectable Compiz animations)
-#   - off (1 GB Ultra-Lite Openbox + Picom v12.5 mode)
+#   - off (1 GB Ultra-Lite Openbox + Picom v12.5 macOS Dock-Dive mode)
 # Automatically falls back to Openbox + Picom v12.5 if Compiz/OpenGL fails to initialize.
 
 ANIM_MODE="magic-lamp"
@@ -11,8 +11,8 @@ if [ -f "$HOME/.config/nos-anim-mode" ]; then
     ANIM_MODE=$(cat "$HOME/.config/nos-anim-mode" 2>/dev/null | tr -d '\r\n' || echo "magic-lamp")
 fi
 [ -z "$ANIM_MODE" ] && ANIM_MODE="magic-lamp"
-# Migrate legacy "macos" token to new default "magic-lamp"
 [ "$ANIM_MODE" = "macos" ] && ANIM_MODE="magic-lamp"
+[ "${NOS_FORCE_OPENBOX:-0}" = "1" ] && ANIM_MODE="off"
 
 CFG_V12="$HOME/.config/picom/picom-v12.conf"
 CFG_STOCK="$HOME/.config/picom/picom.conf"
@@ -51,12 +51,14 @@ if [ "$ANIM_MODE" = "off" ] || ! command -v compiz >/dev/null 2>&1; then
     exit 0
 fi
 
-# Apply selected Compiz animation preset (magic-lamp, zoom, curved-fold, sidekick, glide)
+# Generate clean Compiz profile with exact Bookworm XML option prefixes
 if [ -x /usr/local/bin/nos-compiz-apply ]; then
     python3 /usr/local/bin/nos-compiz-apply "$ANIM_MODE" "$HOME/.config/compiz/compizconfig" 2>/dev/null || true
 fi
 
-# Ensure dark macOS traffic-light theme & left button layout in dconf for gtk-window-decorator (Marco + GNOME schemas)
+# Set GSettings across GWD (org.compiz-0.gwd), Marco, and GNOME schemas for left NOS-Dark traffic lights
+gsettings set org.compiz-0.gwd use-marco-theme true 2>/dev/null || true
+gsettings set org.compiz-0.gwd blur-type 'none' 2>/dev/null || true
 gsettings set org.mate.Marco.general theme 'NOS-Dark' 2>/dev/null || true
 gsettings set org.mate.Marco.general button-layout 'close,minimize,maximize:' 2>/dev/null || true
 gsettings set org.gnome.desktop.wm.preferences theme 'NOS-Dark' 2>/dev/null || true
@@ -67,14 +69,17 @@ pkill -x picom-v12 2>/dev/null || true
 pkill -x picom 2>/dev/null || true
 sleep 0.2
 
-if command -v gtk-window-decorator >/dev/null 2>&1; then
-    gtk-window-decorator --replace --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
-fi
-
-compiz --replace --loose-binding ccp >/tmp/nos-compiz.log 2>&1 &
+# NOTE: Never pass --loose-binding on Mesa/llvmpipe — strict TFP binding is required so windows never paint blank grey!
+compiz --replace ccp >/tmp/nos-compiz.log 2>&1 &
 sleep 1.4
 
-# Safety net: if Compiz could not initialize OpenGL on this hardware, auto-recover to Openbox + Picom
+# Safety net: if Compiz could not initialize OpenGL on this hardware, auto-recover to Openbox + Picom v12.5
 if ! pgrep -x compiz >/dev/null 2>&1; then
     start_openbox_picom
+    exit 0
+fi
+
+# Ensure gtk-window-decorator is active with NOS-Dark Marco traffic-light theme on the left
+if command -v gtk-window-decorator >/dev/null 2>&1 && ! pgrep -x gtk-window-decorator >/dev/null 2>&1; then
+    gtk-window-decorator --replace --blur none --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
 fi
