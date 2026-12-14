@@ -24,11 +24,14 @@ html {
   font-family: 'Segoe UI', 'Nirmala UI', 'Noto Sans Bengali', system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   line-height: 1.6;
   background: radial-gradient(circle at 50% 0%, #0d1730 0%, var(--bg) 60%);
 }
@@ -1351,6 +1354,7 @@ kbd {
 
 @media (max-width: 920px) {
   .hero-shell { grid-template-columns: 1fr; text-align: center; }
+  .hero-shell > *, .hero-content, .bento-grid > *, .arch-layout > *, .two-col > * { min-width: 0; }
   .hero-content { text-align: center; }
   .hero-subtitle { margin: 0 auto 18px; }
   .hero-cta { justify-content: center; }
@@ -1365,8 +1369,109 @@ kbd {
 }
 
 @media (max-width: 640px) {
+  .container { width: calc(100% - 24px); }
+  .navbar {
+    top: 8px;
+    width: calc(100% - 20px);
+    margin: 8px auto 0;
+    border-radius: 14px;
+  }
+  .nav-inner { padding: 8px 12px; gap: 8px; }
+  .brand { font-size: 0.96rem; gap: 6px; min-width: 0; }
+  .brand-logo { width: 26px; height: 26px; border-radius: 7px; }
+  .brand-tag { font-size: 0.68rem; padding: 2px 6px; }
+  .brand-org { display: none; }
+  .nav-actions { gap: 6px; }
+  .nav-actions .btn-sm { padding: 6px 10px; font-size: 0.76rem; border-radius: 9px; }
+
+  .hero { padding: 34px 0 44px; }
+  .hero-pill {
+    max-width: 100%;
+    padding: 6px 12px;
+    font-size: 0.74rem;
+    justify-content: center;
+    text-align: center;
+    flex-wrap: wrap;
+  }
+  .hero-title { font-size: clamp(1.85rem, 8.2vw, 2.35rem); }
+  .hero-subtitle { font-size: 0.94rem; }
+  .boot-ticker {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    text-align: left;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 11px;
+    font-size: 0.74rem;
+  }
+  #bootTickerText { flex: 1 1 180px; min-width: 0; word-break: break-word; }
+
+  .hero-cta { flex-direction: column; align-items: stretch; gap: 10px; }
+  .hero-cta .btn {
+    width: 100%;
+    white-space: normal;
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    padding: 12px 14px;
+    font-size: 0.88rem;
+  }
+
+  .telemetry-strip { padding: 12px 14px; gap: 12px; }
+  .tele-value { font-size: 1rem; }
+  .tele-label { font-size: 0.72rem; }
+
+  .hero-hud { width: min(270px, 82vw); height: min(270px, 82vw); }
+  .hud-core { width: 96px; height: 96px; border-radius: 24px; }
+  .hud-logo { border-radius: 20px; }
+  .hud-chip { padding: 5px 9px; }
+  .hud-chip span { font-size: 0.56rem; }
+  .hud-chip strong { font-size: 0.72rem; }
+  .chip-tl { top: 4px; left: 0; }
+  .chip-tr { top: 4px; right: 0; }
+  .chip-bl { bottom: 4px; left: 0; }
+  .chip-br { bottom: 4px; right: 0; }
+
+  .section { padding: 52px 0; }
+  .glass-card { padding: 18px; border-radius: 16px; }
+
+  .preview-controls { padding: 12px 14px; gap: 12px; }
+  .ctrl-group { width: 100%; justify-content: space-between; gap: 8px; }
+  .ctrl-select { width: 100%; max-width: 100%; }
+  .ctrl-slider { flex: 1; max-width: 160px; }
+
+  .os-screen { min-height: 440px; }
+  .os-topbar { font-size: 0.7rem; padding: 0 8px; }
+  .os-topbar-left { gap: 6px; }
+  .os-topbar-left span:not(.tb-bold) { display: none; }
+  .os-topbar-right { gap: 6px; }
+  #topNetPill { display: none; }
   .os-widget { display: none; }
+
+  .sim-window { width: 94%; margin: 14px auto; }
+  .sim-titlebar { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
+  .sim-body { padding: 12px; }
   .mon-grid { grid-template-columns: 1fr; }
+
+  .os-dock {
+    max-width: calc(100% - 14px);
+    padding: 5px 7px 7px;
+    gap: 4px;
+    --icon-size: 26px !important;
+    overflow-x: auto;
+  }
+
+  .mem-stack { height: auto; flex-direction: column; }
+  .mem-seg { width: 100% !important; padding: 8px 10px; white-space: normal; }
+  .sysctl-grid { grid-template-columns: 1fr; }
+  .sc-row { gap: 10px; font-size: 0.84rem; }
+
   .dl-left { flex-direction: column; align-items: flex-start; }
   .dl-right { width: 100%; min-width: 0; }
+  .dl-right .btn { white-space: normal; flex-wrap: wrap; text-align: center; }
+
+  .footer-inner { justify-content: center; text-align: center; }
+  .footer-brand { flex-wrap: wrap; justify-content: center; }
+  .footer-links { flex-wrap: wrap; justify-content: center; gap: 12px; }
 }
