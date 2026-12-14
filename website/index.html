@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <canvas id="techCanvas" class="tech-canvas" aria-hidden="true"></canvas>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-orb orb-1" aria-hidden="true"></div>
   <div class="bg-orb orb-2" aria-hidden="true"></div>
@@ -46,54 +47,78 @@
     <section class="hero">
       <div class="hero-backdrop">
         <img src="assets/background.jpeg" alt="" class="hero-bg-img" />
+        <div class="hero-scanline"></div>
         <div class="hero-scrim"></div>
       </div>
 
-      <div class="container hero-content">
-        <div class="hero-pill">
-          <span class="pulse-dot"></span>
-          <span data-i18n="hero_pill">SOFTOPARKBD &bull; Debian 12 Bookworm &bull; 64-Bit amd64 &bull; 1 GB RAM Ready</span>
+      <div class="container hero-shell">
+        <div class="hero-content">
+          <div class="hero-pill">
+            <span class="pulse-dot"></span>
+            <span data-i18n="hero_pill">SOFTOPARKBD &bull; Debian 12 Bookworm &bull; 64-Bit amd64 &bull; 1 GB RAM Ready</span>
+          </div>
+
+          <h1 class="hero-title" data-i18n="hero_title">
+            macOS Elegance.<br />
+            <span class="gradient-text shimmer-text">Debian Hyper-Efficiency.</span>
+          </h1>
+
+          <p class="hero-subtitle" data-i18n="hero_subtitle">
+            Meet <strong>NOS 1.0</strong> by <strong>SOFTOPARKBD</strong> — a precision-engineered 64-bit desktop OS crafted with glass-frosted macOS Sonoma visuals, true Genie animations, and a complete developer &amp; office suite that runs smoothly on <strong>1 GB RAM</strong>.
+          </p>
+
+          <!-- Live Animated Kernel / Boot Status Ticker -->
+          <div class="boot-ticker" aria-live="polite">
+            <span class="ticker-tag">SYS//LIVE</span>
+            <code id="bootTickerText">[OK] zram zstd 100% active &bull; ~230 MB idle shell</code>
+          </div>
+
+          <div class="hero-cta">
+            <a href="https://github.com/nsykat/nos-lite-os/releases/tag/v1.0" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg glow-btn">
+              <span data-i18n="hero_btn_dl">Get NOS 1.0 on GitHub Releases</span>
+              <span class="btn-meta">64-bit &bull; ~1.94 GB</span>
+            </a>
+            <a href="#preview" class="btn btn-glass btn-lg">
+              <span data-i18n="hero_btn_preview">Try Interactive Desktop</span>
+            </a>
+          </div>
+
+          <div class="telemetry-strip">
+            <div class="telemetry-item">
+              <span class="tele-value count-up" data-prefix="~" data-target="230" data-suffix=" MB">~230 MB</span>
+              <span class="tele-label" data-i18n="tele_idle">Desktop Idle RAM</span>
+            </div>
+            <div class="telemetry-divider"></div>
+            <div class="telemetry-item">
+              <span class="tele-value count-up" data-target="1" data-suffix=" GB">1 GB</span>
+              <span class="tele-label" data-i18n="tele_min">Minimum RAM Req.</span>
+            </div>
+            <div class="telemetry-divider"></div>
+            <div class="telemetry-item">
+              <span class="tele-value count-up" data-target="5" data-suffix="+ Modes">5+ Modes</span>
+              <span class="tele-label" data-i18n="tele_anim">Genie &amp; 3D Animations</span>
+            </div>
+            <div class="telemetry-divider"></div>
+            <div class="telemetry-item">
+              <span class="tele-value">BIOS + UEFI</span>
+              <span class="tele-label" data-i18n="tele_boot">Offline Disk Installer</span>
+            </div>
+          </div>
         </div>
 
-        <h1 class="hero-title" data-i18n="hero_title">
-          macOS Elegance.<br />
-          <span class="gradient-text">Debian Hyper-Efficiency.</span>
-        </h1>
-
-        <p class="hero-subtitle" data-i18n="hero_subtitle">
-          Meet <strong>NOS 1.0</strong> by <strong>SOFTOPARKBD</strong> — a precision-engineered 64-bit desktop OS crafted with glass-frosted macOS Sonoma visuals, true Genie animations, and a complete developer &amp; office suite that runs smoothly on <strong>1 GB RAM</strong>.
-        </p>
-
-        <div class="hero-cta">
-          <a href="https://github.com/nsykat/nos-lite-os/releases/tag/v1.0" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">
-            <span data-i18n="hero_btn_dl">Get NOS 1.0 on GitHub Releases</span>
-            <span class="btn-meta">64-bit &bull; ~1.94 GB</span>
-          </a>
-          <a href="#preview" class="btn btn-glass btn-lg">
-            <span data-i18n="hero_btn_preview">Try Interactive Desktop</span>
-          </a>
-        </div>
-
-        <div class="telemetry-strip">
-          <div class="telemetry-item">
-            <span class="tele-value">~230 MB</span>
-            <span class="tele-label" data-i18n="tele_idle">Desktop Idle RAM</span>
+        <!-- Animated Hi-Tech Orbital Core Visual -->
+        <div class="hero-hud" aria-hidden="true">
+          <div class="hud-ring ring-outer"></div>
+          <div class="hud-ring ring-mid"></div>
+          <div class="hud-ring ring-inner"></div>
+          <div class="hud-sweep"></div>
+          <div class="hud-core">
+            <img src="assets/logo.jpeg" alt="NOS Core" class="hud-logo" />
           </div>
-          <div class="telemetry-divider"></div>
-          <div class="telemetry-item">
-            <span class="tele-value">1 GB</span>
-            <span class="tele-label" data-i18n="tele_min">Minimum RAM Req.</span>
-          </div>
-          <div class="telemetry-divider"></div>
-          <div class="telemetry-item">
-            <span class="tele-value">5+ Modes</span>
-            <span class="tele-label" data-i18n="tele_anim">Genie &amp; 3D Animations</span>
-          </div>
-          <div class="telemetry-divider"></div>
-          <div class="telemetry-item">
-            <span class="tele-value">BIOS + UEFI</span>
-            <span class="tele-label" data-i18n="tele_boot">Offline Disk Installer</span>
-          </div>
+          <div class="hud-chip chip-tl"><span>KERNEL</span><strong>6.1 amd64</strong></div>
+          <div class="hud-chip chip-tr"><span>GENIE FX</span><strong>Compiz 60fps</strong></div>
+          <div class="hud-chip chip-bl"><span>ZRAM</span><strong>zstd 100%</strong></div>
+          <div class="hud-chip chip-br"><span>IDLE RAM</span><strong>~230 MB</strong></div>
         </div>
       </div>
     </section>
@@ -182,7 +207,7 @@
                   <div class="mon-grid">
                     <div class="mon-card">
                       <span class="mon-lbl">CPU Load</span>
-                      <strong class="mon-val">7.4%</strong>
+                      <strong class="mon-val" id="simCpuVal">7.4%</strong>
                       <div class="bar"><div class="bar-fill" style="width: 18%"></div></div>
                       <small>64-bit x86_64 Kernel 6.1</small>
                     </div>
@@ -200,10 +225,13 @@
                     </div>
                     <div class="mon-card">
                       <span class="mon-lbl">Live Network</span>
-                      <strong class="mon-val">&darr; 1.8 MB/s &bull; &uarr; 240 KB/s</strong>
+                      <strong class="mon-val" id="simNetVal">&darr; 1.8 MB/s &bull; &uarr; 240 KB/s</strong>
                       <div class="bar"><div class="bar-fill" style="width: 58%"></div></div>
                       <small>Real-time Disk Read/Write &amp; Processes</small>
                     </div>
+                  </div>
+                  <div class="mon-wave-wrap">
+                    <canvas id="monSparkCanvas" width="560" height="58"></canvas>
                   </div>
                 </div>
 

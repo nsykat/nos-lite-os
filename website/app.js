@@ -265,4 +265,207 @@
       })
       .catch(() => {});
   }
+
+  // 1. Interactive Neural Circuit Particle Canvas
+  const techCanvas = document.getElementById('techCanvas');
+  if (techCanvas) {
+    const ctx = techCanvas.getContext('2d');
+    const mouse = { x: -999, y: -999 };
+    let w = 0;
+    let h = 0;
+    const nodes = [];
+    const NODE_COUNT = 54;
+
+    const resize = () => {
+      w = techCanvas.width = window.innerWidth;
+      h = techCanvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    for (let i = 0; i < NODE_COUNT; i++) {
+      nodes.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.48,
+        vy: (Math.random() - 0.5) * 0.48,
+        r: 1.4 + Math.random() * 1.8,
+      });
+    }
+
+    const drawTech = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        a.x += a.vx;
+        a.y += a.vy;
+        if (a.x < 0 || a.x > w) a.vx *= -1;
+        if (a.y < 0 || a.y > h) a.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.fill();
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 135) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - dist / 135) * 0.16})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+
+        const md = Math.hypot(a.x - mouse.x, a.y - mouse.y);
+        if (md < 160) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.strokeStyle = `rgba(129, 140, 248, ${(1 - md / 160) * 0.35})`;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+      }
+      requestAnimationFrame(drawTech);
+    };
+    requestAnimationFrame(drawTech);
+  }
+
+  // 2. Live Boot / Kernel Telemetry Ticker
+  const bootTickerText = document.getElementById('bootTickerText');
+  const TICKER_MSGS = {
+    en: [
+      '[OK] zram zstd 100% active \u2022 ~230 MB idle shell',
+      '[OK] Compiz Magic Lamp (macOS Genie) 60fps compositor online',
+      '[OK] PipeWire audio + VA-API GPU acceleration ready',
+      '[OK] Chrome, VS Code, Antigravity, WPS Office & VLC pre-staged',
+      '[OK] Calamares BIOS + UEFI offline disk installer armed',
+    ],
+    bn: [
+      '[OK] zram zstd \u09e7\u09e6\u09e6% \u09b8\u0995\u09cd\u09b0\u09bf\u09df \u2022 ~\u09e8\u09e9\u09e6 \u098f\u09ae\u09ac\u09bf \u0986\u0987\u09a1\u09b2 \u09b0\u200d\u09cd\u09af\u09be\u09ae',
+      '[OK] Compiz Magic Lamp (macOS \u099c\u09bf\u09a8\u09bf) \u09e6\u09ec\u09e6fps \u099a\u09be\u09b2\u09c1',
+      '[OK] PipeWire \u0985\u09a1\u09bf\u0993 \u0993 GPU \u0985\u09cd\u09af\u09be\u0995\u09cd\u09b8\u09c7\u09b2\u09be\u09b0\u09c7\u09b6\u09a8 \u09aa\u09cd\u09b0\u09b8\u09cd\u09a4\u09c1\u09a4',
+      '[OK] Chrome, VS Code, Antigravity, WPS Office \u0993 VLC \u09b8\u09c7\u099f\u0986\u09aa \u09b8\u09ae\u09cd\u09aa\u09a8\u09cd\u09a8',
+      '[OK] Calamares BIOS + UEFI \u0985\u09ab\u09b2\u09be\u0987\u09a8 \u0987\u09a8\u09b8\u09cd\u099f\u09b2\u09be\u09b0 \u09aa\u09cd\u09b0\u09b8\u09cd\u09a4\u09c1\u09a4',
+    ],
+  };
+  let tickerIdx = 0;
+  setInterval(() => {
+    if (!bootTickerText) return;
+    const msgs = TICKER_MSGS[currentLang] || TICKER_MSGS.en;
+    tickerIdx = (tickerIdx + 1) % msgs.length;
+    bootTickerText.style.opacity = '0';
+    setTimeout(() => {
+      bootTickerText.textContent = msgs[tickerIdx];
+      bootTickerText.style.opacity = '1';
+    }, 220);
+  }, 2800);
+
+  // 3. Live System Monitor Sparkline Waveforms inside Preview Window
+  const monCanvas = document.getElementById('monSparkCanvas');
+  const simCpuVal = document.getElementById('simCpuVal');
+  const simNetVal = document.getElementById('simNetVal');
+  if (monCanvas) {
+    const mctx = monCanvas.getContext('2d');
+    const pts1 = Array.from({ length: 42 }, () => 14 + Math.random() * 18);
+    const pts2 = Array.from({ length: 42 }, () => 26 + Math.random() * 28);
+    const renderSpark = () => {
+      const cw = monCanvas.width;
+      const ch = monCanvas.height;
+      mctx.clearRect(0, 0, cw, ch);
+      mctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      mctx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach((f) => {
+        mctx.beginPath();
+        mctx.moveTo(0, ch * f);
+        mctx.lineTo(cw, ch * f);
+        mctx.stroke();
+      });
+
+      const drawWave = (arr, color, fill) => {
+        const step = cw / (arr.length - 1);
+        mctx.beginPath();
+        arr.forEach((v, idx) => {
+          const x = idx * step;
+          const y = ch - 4 - (v / 100) * (ch - 10);
+          if (idx === 0) mctx.moveTo(x, y);
+          else mctx.lineTo(x, y);
+        });
+        mctx.strokeStyle = color;
+        mctx.lineWidth = 2;
+        mctx.stroke();
+        mctx.lineTo(cw, ch);
+        mctx.lineTo(0, ch);
+        mctx.closePath();
+        mctx.fillStyle = fill;
+        mctx.fill();
+      };
+
+      drawWave(pts2, '#38bdf8', 'rgba(56, 189, 248, 0.18)');
+      drawWave(pts1, '#a78bfa', 'rgba(167, 139, 250, 0.16)');
+    };
+
+    renderSpark();
+    setInterval(() => {
+      const cpu = +(5 + Math.random() * 10).toFixed(1);
+      const down = (1.1 + Math.random() * 1.6).toFixed(1);
+      const up = Math.floor(150 + Math.random() * 170);
+      pts1.push(cpu * 3.2);
+      pts1.shift();
+      pts2.push(parseFloat(down) * 28);
+      pts2.shift();
+      if (simCpuVal) simCpuVal.textContent = `${cpu}%`;
+      if (simNetVal) simNetVal.innerHTML = `&darr; ${down} MB/s &bull; &uarr; ${up} KB/s`;
+      renderSpark();
+    }, 950);
+  }
+
+  // 4. Cursor Spotlight on Glass Cards + Scroll Reveal + Count-Up
+  document.querySelectorAll('.glass-card').forEach((card) => {
+    card.addEventListener('mousemove', (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    });
+  });
+
+  document.querySelectorAll('.bento-card, .section-head, .os-frame, .download-box').forEach((el) => {
+    el.classList.add('reveal');
+  });
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12 }
+  );
+  document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+  document.querySelectorAll('.count-up').forEach((el) => {
+    const target = Number(el.dataset.target || 0);
+    const prefix = el.dataset.prefix || '';
+    const suffix = el.dataset.suffix || '';
+    let cur = 0;
+    const step = Math.max(1, Math.ceil(target / 24));
+    const timer = setInterval(() => {
+      cur = Math.min(target, cur + step);
+      el.textContent = `${prefix}${cur}${suffix}`;
+      if (cur >= target) clearInterval(timer);
+    }, 32);
+  });
 })();
