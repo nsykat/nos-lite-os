@@ -74,7 +74,7 @@ work_meta = inspect_plugin_xml("workarounds")
 
 candidate_plugins = [
     "core", "ccp", "move", "resize", "place", "decoration",
-    "workarounds", "png", "svg", "regex", "fade", "animation",
+    "workarounds", "png", "svg", "regex", "animation",
     "switcher", "commands",
 ]
 active_plugins = []
@@ -92,6 +92,13 @@ shadow_match = "any & !(type=Dock | type=Desktop | class=Plank | class=Tint2 | t
 lines = []
 lines.append("[core]")
 lines.append(f"{opt_key(core_meta, 'active_plugins', 'as_')} = {';'.join(active_plugins)};")
+lines.append(f"{opt_key(core_meta, 'sync_to_vblank', 's0_')} = false")
+lines.append(f"{opt_key(core_meta, 'detect_refresh_rate', 's0_')} = false")
+lines.append(f"{opt_key(core_meta, 'refresh_rate', 's0_')} = 60")
+lines.append(f"{opt_key(core_meta, 'lighting', 's0_')} = false")
+lines.append(f"{opt_key(core_meta, 'texture_filter', 's0_')} = 0")
+lines.append(f"{opt_key(core_meta, 'unredirect_fullscreen_windows', 's0_')} = false")
+lines.append(f"{opt_key(core_meta, 'ping_delay', 'as_')} = 1500")
 lines.append(f"{opt_key(core_meta, 'minimize_window_key', 'as_')} = <Super>m")
 lines.append(f"{opt_key(core_meta, 'maximize_window_key', 'as_')} = <Super>Up")
 lines.append(f"{opt_key(core_meta, 'close_window_key', 'as_')} = <Alt>F4")
@@ -120,9 +127,9 @@ lines.append(f"{opt_key(anim_meta, 'open_effects', 's0_')} = animation:Zoom;")
 lines.append(f"{opt_key(anim_meta, 'open_durations', 's0_')} = 190;")
 lines.append(f"{opt_key(anim_meta, 'open_matches', 's0_')} = {win_match};")
 lines.append(f"{opt_key(anim_meta, 'open_options', 's0_')} = ;")
-lines.append(f"{opt_key(anim_meta, 'close_effects', 's0_')} = animation:Fade;")
-lines.append(f"{opt_key(anim_meta, 'close_durations', 's0_')} = 140;")
-lines.append(f"{opt_key(anim_meta, 'close_matches', 's0_')} = {win_match};")
+lines.append(f"{opt_key(anim_meta, 'close_effects', 's0_')} = animation:None;")
+lines.append(f"{opt_key(anim_meta, 'close_durations', 's0_')} = 0;")
+lines.append(f"{opt_key(anim_meta, 'close_matches', 's0_')} = ;")
 lines.append(f"{opt_key(anim_meta, 'close_options', 's0_')} = ;")
 lines.append(f"{opt_key(anim_meta, 'magic_lamp_max_waves', 's0_')} = 3")
 lines.append(f"{opt_key(anim_meta, 'magic_lamp_wave_amp_min', 's0_')} = 200")

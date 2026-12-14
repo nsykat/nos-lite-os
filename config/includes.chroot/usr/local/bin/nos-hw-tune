@@ -71,7 +71,7 @@ if command -v gtk-window-decorator >/dev/null 2>&1; then
     gtk-window-decorator --replace --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
 fi
 
-compiz --replace ccp >/tmp/nos-compiz.log 2>&1 &
+compiz --replace --loose-binding ccp >/tmp/nos-compiz.log 2>&1 &
 sleep 1.4
 
 # Safety net: if Compiz could not initialize OpenGL on this hardware, auto-recover to Openbox + Picom
