@@ -7,8 +7,9 @@ UID_NUM=$(id -u)
 LOGOUT_FLAG="/tmp/nos-logout-$UID_NUM"
 rm -f "$LOGOUT_FLAG"
 
-# Propagate active X11 DISPLAY & XAUTHORITY into D-Bus/systemd user session immediately
-dbus-update-activation-environment --systemd DISPLAY XAUTHORITY 2>/dev/null || true
+# Force Qt5 apps (VLC, Calamares) onto clean X11/XCB event loop & propagate into D-Bus/systemd user session
+export QT_QPA_PLATFORM=xcb
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY QT_QPA_PLATFORM 2>/dev/null || true
 
 # Initialize user folders, Trash directories & GVFS daemon before Desktop manager starts
 xdg-user-dirs-update &

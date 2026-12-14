@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=NOS-Dark
+Comment=NOS macOS Sonoma Dark Theme with Left Traffic Lights
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=WhiteSur-Dark
+MetacityTheme=NOS-Dark
+IconTheme=WhiteSur-dark
+CursorTheme=Adwaita
+ButtonLayout=close,minimize,maximize:

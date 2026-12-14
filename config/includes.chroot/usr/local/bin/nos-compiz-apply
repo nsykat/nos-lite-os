@@ -99,7 +99,7 @@ lines.append(f"{opt_key(core_meta, 'show_desktop_key', 'as_')} = <Super>d")
 lines.append("")
 
 lines.append("[decoration]")
-lines.append(f"{opt_key(decor_meta, 'command', 'as_')} = gtk-window-decorator --replace")
+lines.append(f"{opt_key(decor_meta, 'command', 'as_')} = gtk-window-decorator --replace --marco-theme NOS-Dark --button-layout close,minimize,maximize:")
 lines.append(f"{opt_key(decor_meta, 'decoration_match', 's0_')} = any & !(class=Plank | class=Tint2 | class=Jgmenu | class=Rofi | title=NOS Desktop Widgets)")
 lines.append(f"{opt_key(decor_meta, 'shadow_match', 's0_')} = {shadow_match}")
 lines.append(f"{opt_key(decor_meta, 'shadow_radius', 'as_')} = 12.0")

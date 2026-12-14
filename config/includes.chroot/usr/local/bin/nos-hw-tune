@@ -56,7 +56,9 @@ if [ -x /usr/local/bin/nos-compiz-apply ]; then
     python3 /usr/local/bin/nos-compiz-apply "$ANIM_MODE" "$HOME/.config/compiz/compizconfig" 2>/dev/null || true
 fi
 
-# Ensure dark macOS traffic-light theme & left button layout in dconf for gtk-window-decorator
+# Ensure dark macOS traffic-light theme & left button layout in dconf for gtk-window-decorator (Marco + GNOME schemas)
+gsettings set org.mate.Marco.general theme 'NOS-Dark' 2>/dev/null || true
+gsettings set org.mate.Marco.general button-layout 'close,minimize,maximize:' 2>/dev/null || true
 gsettings set org.gnome.desktop.wm.preferences theme 'NOS-Dark' 2>/dev/null || true
 gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:' 2>/dev/null || true
 
@@ -66,7 +68,7 @@ pkill -x picom 2>/dev/null || true
 sleep 0.2
 
 if command -v gtk-window-decorator >/dev/null 2>&1; then
-    gtk-window-decorator --replace >/dev/null 2>&1 &
+    gtk-window-decorator --replace --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
 fi
 
 compiz --replace ccp >/tmp/nos-compiz.log 2>&1 &

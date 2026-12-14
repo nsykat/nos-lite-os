@@ -30,6 +30,7 @@ compiz-core
 compiz-plugins
 compiz-plugins-main
 compiz-gnome
+marco-common
 libcompizconfig0
 gsettings-desktop-schemas
 tint2

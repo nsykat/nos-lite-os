@@ -1,5 +1,6 @@
 {
     "workbench.colorTheme": "Default Dark Modern",
+    "window.titleBarStyle": "native",
     "workbench.startupEditor": "none",
     "editor.minimap.enabled": false,
     "editor.smoothScrolling": false,

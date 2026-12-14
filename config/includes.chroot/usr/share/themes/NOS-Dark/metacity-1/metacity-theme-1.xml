@@ -50,48 +50,43 @@
     <distance name="bottom_height" value="0" />
   </frame_geometry>
 
-  <!-- Traffic-Light Circle Buttons -->
+  <!-- Traffic-Light Circle Buttons (Crisp Anti-Aliased PNG Assets) -->
   <draw_ops name="close_normal">
-    <arc color="C_close" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="close_normal.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
   <draw_ops name="close_hover">
-    <arc color="C_close_hover" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
-    <line color="#4d0000" x1="5" y1="5" x2="10" y2="10" width="1" />
-    <line color="#4d0000" x1="10" y1="5" x2="5" y2="10" width="1" />
+    <image filename="close_hover.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
   <draw_ops name="close_press">
-    <arc color="C_close_press" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="close_press.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
 
   <draw_ops name="min_normal">
-    <arc color="C_min" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="min_normal.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
   <draw_ops name="min_hover">
-    <arc color="C_min_hover" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
-    <line color="#5c3c00" x1="5" y1="8" x2="11" y2="8" width="1" />
+    <image filename="min_hover.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
   <draw_ops name="min_press">
-    <arc color="C_min_press" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="min_press.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
 
   <draw_ops name="max_normal">
-    <arc color="C_max" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="max_normal.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
   <draw_ops name="max_hover">
-    <arc color="C_max_hover" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
-    <line color="#004d00" x1="8" y1="5" x2="8" y2="11" width="1" />
-    <line color="#004d00" x1="5" y1="8" x2="11" y2="8" width="1" />
+    <image filename="max_hover.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
   <draw_ops name="max_press">
-    <arc color="C_max_press" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="max_press.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
 
   <draw_ops name="dot_unfocused">
-    <arc color="C_dot_inactive" x="2" y="2" width="12" height="12" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="dot_unfocused.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
 
   <draw_ops name="menu_dot">
-    <arc color="C_dot_inactive" x="3" y="3" width="10" height="10" start_angle="0" extent_angle="360" filled="true" />
+    <image filename="menu_dot.png" x="0" y="0" width="object_width" height="object_height" />
   </draw_ops>
 
   <!-- Titlebar & Borders -->

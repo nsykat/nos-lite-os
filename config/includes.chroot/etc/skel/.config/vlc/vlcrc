@@ -1,0 +1,16 @@
+# NOS 1.0 - VLC 3.0 Fast-Exit & Smooth Playback Configuration
+
+[core]
+aout=pulse
+vout=xcb_x11
+disable-screensaver=0
+metadata-network-access=0
+one-instance=0
+
+[avcodec]
+avcodec-hw=none
+
+[qt]
+qt-privacy-ask=0
+qt-updates-notif=0
+qt-system-tray=0
