@@ -201,13 +201,20 @@
   applyLang(currentLang);
 
   let isMinimized = false;
-  const getMinClass = () => `minimized-${animSelect.value}`;
+  const ALL_ANIM_CLASSES = [
+    'minimized-genie', 'minimized-scale', 'minimized-fold', 'minimized-sidekick',
+    'restore-genie', 'restore-scale', 'restore-fold', 'restore-sidekick',
+  ];
 
   const setMinimized = (state) => {
-    simWindow.classList.remove('minimized-genie', 'minimized-scale', 'minimized-fold', 'minimized-sidekick');
+    const mode = animSelect.value;
+    simWindow.classList.remove(...ALL_ANIM_CLASSES);
+    void simWindow.offsetWidth;
     isMinimized = state;
     if (state) {
-      simWindow.classList.add(getMinClass());
+      simWindow.classList.add(`minimized-${mode}`);
+    } else {
+      simWindow.classList.add(`restore-${mode}`);
     }
   };
 
@@ -218,7 +225,8 @@
   tlMax?.addEventListener('click', () => simWindow.classList.toggle('maximized'));
 
   animSelect?.addEventListener('change', () => {
-    if (isMinimized) setMinimized(false);
+    setMinimized(true);
+    setTimeout(() => setMinimized(false), 620);
   });
 
   dockSizeRange?.addEventListener('input', (e) => {
