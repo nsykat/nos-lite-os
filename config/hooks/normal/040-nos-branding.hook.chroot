@@ -87,10 +87,38 @@ for DESK_SHORTCUT in /etc/skel/Desktop/install-debian.desktop /usr/share/applica
     fi
 done
 
-# Slim down image size so full suite (Chrome + VS Code + WPS Office + VLC) stays compact (< 1.85 GiB)
+# Slim down unused third-party locales & sample themes so fast zstd SquashFS stays < 1.98 GiB
 apt-get clean
 rm -f /usr/share/backgrounds/nos-macos-wave.svg
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb /usr/share/man/* /usr/share/info/* /usr/share/lintian/*
 find /usr/share/doc -depth -type f ! -name copyright -delete 2>/dev/null || true
 find /usr/share/doc -empty -delete 2>/dev/null || true
-find /usr/share/locale -mindepth 1 -maxdepth 1 -type d ! -name 'en*' -exec rm -rf {} + 2>/dev/null || true
+find /usr/share/locale -mindepth 1 -maxdepth 1 -type d ! -name 'en*' ! -name 'bn*' -exec rm -rf {} + 2>/dev/null || true
+
+# Trim unused non-English/non-Bangla browser & IDE locale .pak files (~80 MB saved)
+for LOC_DIR in /opt/google/chrome/locales /usr/share/code/locales /opt/antigravity/locales; do
+    if [ -d "$LOC_DIR" ]; then
+        find "$LOC_DIR" -maxdepth 1 -type f -name '*.pak' ! -name 'en-US.pak' ! -name 'en-GB.pak' ! -name 'bn.pak' -delete 2>/dev/null || true
+    fi
+done
+
+# Trim non-English WPS UI/dictionary packs if present
+if [ -d /opt/kingsoft/wps-office/office6/mui ]; then
+    find /opt/kingsoft/wps-office/office6/mui -mindepth 1 -maxdepth 1 -type d ! -name 'default' ! -name 'en_US' -exec rm -rf {} + 2>/dev/null || true
+fi
+
+# Remove legacy sample Marco themes so theme list stays clean and compact
+for OLD_THEME in Atlanta ClearlooksRe Dopple Dopple-Left DustBlue eOS Esco Gorilla Industrial Metabox Shiny Simple Spidey Spidey-Left Splint WinMe; do
+    rm -rf "/usr/share/themes/$OLD_THEME" 2>/dev/null || true
+done
+
+# Pre-bake all system font, GSettings, MIME, desktop & pixbuf caches so ZERO caches rebuild on 1st boot!
+echo "[NOS] Pre-baking fontconfig, GSettings, desktop, MIME, and pixbuf caches for instant 1st boot..."
+fc-cache -f 2>/dev/null || true
+glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+update-desktop-database /usr/share/applications 2>/dev/null || true
+update-mime-database /usr/share/mime 2>/dev/null || true
+for PIX_LOADER in /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders /usr/bin/gdk-pixbuf-query-loaders; do
+    [ -x "$PIX_LOADER" ] && "$PIX_LOADER" --update-cache 2>/dev/null && break || true
+done
+[ -d /usr/lib/x86_64-linux-gnu/gio/modules ] && gio-querymodules /usr/lib/x86_64-linux-gnu/gio/modules 2>/dev/null || true

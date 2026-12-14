@@ -1,50 +1,62 @@
 #!/bin/sh
-# NOS 1.0 - Unified X11 Session Manager
-# Keeps the X11 session alive cleanly across live Compiz (Magic Lamp) <-> Openbox (Picom) switches
-# so replacing the window manager never causes LightDM to exit back to the greeter.
+# NOS 1.0 - Unified X11 Session Manager (Staggered Fast-Boot Startup)
+# Renders Wallpaper, Top Bar, and Dock immediately on login, while staggering background applets
+# and skipping unused hardware daemons (Bluetooth / Battery) in VMs and desktops.
 
 UID_NUM=$(id -u)
 LOGOUT_FLAG="/tmp/nos-logout-$UID_NUM"
 rm -f "$LOGOUT_FLAG"
 
-# Force Qt5 apps (VLC, Calamares) onto clean X11/XCB event loop & propagate into D-Bus/systemd user session
 export NOS_SESSION_ACTIVE=1
 export QT_QPA_PLATFORM=xcb
-dbus-update-activation-environment --systemd DISPLAY XAUTHORITY QT_QPA_PLATFORM 2>/dev/null || true
 
-# Initialize user folders, Trash directories & GVFS daemon before Desktop manager starts
-xdg-user-dirs-update &
-mkdir -p "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info"
-chmod 700 "$HOME/.local/share/Trash" 2>/dev/null || true
-[ -x /usr/libexec/gvfsd ] && /usr/libexec/gvfsd >/dev/null 2>&1 &
-
-# Set early cursor & custom NOS wallpaper
+# Paint cursor & custom NOS wallpaper immediately (0ms visual feedback)
 xsetroot -cursor_name left_ptr 2>/dev/null || true
 feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
 
-# Start active Window Manager + Compositor (Compiz Magic Lamp default, or Openbox + Picom fallback)
+# Propagate active X11 env & initialize user dirs/Trash in background
+(
+    dbus-update-activation-environment --systemd DISPLAY XAUTHORITY QT_QPA_PLATFORM 2>/dev/null || true
+    xdg-user-dirs-update 2>/dev/null || true
+    mkdir -p "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info"
+    chmod 700 "$HOME/.local/share/Trash" 2>/dev/null || true
+    [ -x /usr/libexec/gvfsd ] && /usr/libexec/gvfsd >/dev/null 2>&1 &
+) &
+
+# Start active Window Manager + Compositor
 /usr/local/bin/nos-hw-tune
 
-# Wait briefly for WM registration before launching Desktop icons, Top Menu Bar & Plank Dock
-sleep 0.5
-pcmanfm --desktop &
-lxpolkit &
-dunst &
+# Paint macOS Top Menu Bar & Bottom Dock immediately
 tint2 &
 plank &
-(sleep 1.2 && /usr/local/bin/nos-widgets) &
+pcmanfm --desktop &
 
-# Audio, Wi-Fi, Bluetooth & Battery Applets
-/usr/local/bin/nos-audio-init &
-nm-applet &
-command -v blueman-applet >/dev/null 2>&1 && blueman-applet &
-cbatticon -n &
+# Stagger secondary background services so 1-CPU systems never bottleneck at login
+(
+    sleep 0.8
+    lxpolkit >/dev/null 2>&1 &
+    dunst >/dev/null 2>&1 &
+    /usr/local/bin/nos-audio-init >/dev/null 2>&1 &
+) &
+
+(
+    sleep 1.6
+    /usr/local/bin/nos-widgets >/dev/null 2>&1 &
+    nm-applet >/dev/null 2>&1 &
+    # Only spawn Bluetooth & Battery applets when physical hardware actually exists
+    if ls /sys/class/bluetooth/hci* >/dev/null 2>&1 && command -v blueman-applet >/dev/null 2>&1; then
+        blueman-applet >/dev/null 2>&1 &
+    fi
+    if ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && command -v cbatticon >/dev/null 2>&1; then
+        cbatticon -n >/dev/null 2>&1 &
+    fi
+) &
 
 # Auto-launch Graphical Hard Drive Installer or First-Boot Welcome Dialog
 if grep -q "nos_install=1" /proc/cmdline; then
-    (sleep 2 && /usr/local/bin/nos-installer) &
+    (sleep 2.0 && /usr/local/bin/nos-installer) &
 elif [ ! -f "$HOME/.config/nos-welcome-dismissed" ]; then
-    (sleep 3 && /usr/local/bin/nos-welcome) &
+    (sleep 3.0 && /usr/local/bin/nos-welcome) &
 fi
 
 # Supervise active WM cleanly until user explicitly logs out

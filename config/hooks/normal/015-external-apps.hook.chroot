@@ -26,6 +26,14 @@ apt-get install -y --no-install-recommends google-chrome-stable code
 # Remove duplicate auto-created repo files if Chrome/VSCode postinst added its own
 rm -f /etc/apt/sources.list.d/google-chrome.list.save
 
+# Eliminate 1st-launch D-Bus keyring/welcome stall in Chrome & VS Code on lightweight desktops
+if [ -f /usr/share/applications/google-chrome.desktop ]; then
+    sed -i 's|/usr/bin/google-chrome-stable|/usr/bin/google-chrome-stable --password-store=basic --no-first-run --no-default-browser-check|g' /usr/share/applications/google-chrome.desktop || true
+fi
+if [ -f /usr/share/applications/code.desktop ]; then
+    sed -i 's|/usr/share/code/code|/usr/share/code/code --password-store=basic|g' /usr/share/applications/code.desktop || true
+fi
+
 # 2b. Official WPS Office Suite (Writer, Spreadsheets, Presentation, PDF) + WPS Symbol Fonts
 echo "[NOS] Downloading and installing WPS Office (amd64) + formula symbol fonts..."
 WPS_URL="https://wdl1.pcfg.cache.wpscdn.com/wpsdl/wpsoffice/download/linux/11723/wps-office_11.1.0.11723.XA_amd64.deb"

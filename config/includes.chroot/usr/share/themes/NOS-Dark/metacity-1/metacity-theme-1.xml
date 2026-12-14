@@ -16,8 +16,8 @@
     <distance name="bottom_height" value="1"/>
     <distance name="left_titlebar_edge" value="9"/>
     <distance name="right_titlebar_edge" value="9"/>
-    <distance name="button_width" value="17"/>
-    <distance name="button_height" value="17"/>
+    <distance name="button_width" value="16"/>
+    <distance name="button_height" value="16"/>
     <distance name="title_vertical_pad" value="7"/>
     <border name="title_border" left="4" right="4" top="3" bottom="3"/>
     <border name="button_border" left="3" right="3" top="5" bottom="5"/>
@@ -31,8 +31,8 @@
     <distance name="bottom_height" value="0"/>
     <distance name="left_titlebar_edge" value="9"/>
     <distance name="right_titlebar_edge" value="9"/>
-    <distance name="button_width" value="17"/>
-    <distance name="button_height" value="17"/>
+    <distance name="button_width" value="16"/>
+    <distance name="button_height" value="16"/>
     <distance name="title_vertical_pad" value="6"/>
     <border name="title_border" left="4" right="4" top="3" bottom="3"/>
     <border name="button_border" left="3" right="3" top="4" bottom="4"/>
@@ -87,43 +87,43 @@
            y="(((height - title_height) / 2) `max` 0)"/>
   </draw_ops>
 
-  <!-- macOS Traffic-Light Button Icons -->
+  <!-- macOS Traffic-Light Button Icons (16x16 native scaled to button width x height) -->
   <draw_ops name="close_normal">
-    <image filename="close_normal.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="close_normal.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
   <draw_ops name="close_hover">
-    <image filename="close_hover.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="close_hover.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
   <draw_ops name="close_press">
-    <image filename="close_press.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="close_press.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
 
   <draw_ops name="min_normal">
-    <image filename="min_normal.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="min_normal.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
   <draw_ops name="min_hover">
-    <image filename="min_hover.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="min_hover.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
   <draw_ops name="min_press">
-    <image filename="min_press.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="min_press.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
 
   <draw_ops name="max_normal">
-    <image filename="max_normal.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="max_normal.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
   <draw_ops name="max_hover">
-    <image filename="max_hover.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="max_hover.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
   <draw_ops name="max_press">
-    <image filename="max_press.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="max_press.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
 
   <draw_ops name="dot_unfocused">
-    <image filename="dot_unfocused.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="dot_unfocused.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
 
   <draw_ops name="menu_dot">
-    <image filename="menu_dot.png" x="0" y="0" width="object_width" height="object_height"/>
+    <image filename="menu_dot.png" x="0" y="0" width="width" height="height"/>
   </draw_ops>
 
   <draw_ops name="blank"/>

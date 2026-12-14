@@ -171,3 +171,5 @@ lines.append("")
 
 with open(os.path.join(TARGET_DIR, "Default.ini"), "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
+with open(os.path.join(TARGET_DIR, ".preset"), "w", encoding="utf-8") as f:
+    f.write(PRESET)

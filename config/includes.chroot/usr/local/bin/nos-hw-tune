@@ -1,10 +1,6 @@
 #!/bin/sh
 # NOS 1.0 - Compositor & macOS Window Animation Engine (nos-hw-tune)
-# Supports:
-#   - magic-lamp (Default — curved S-wave macOS Genie funnel via Compiz Magic Lamp)
-#   - zoom, curved-fold, sidekick, glide (Selectable Compiz animations)
-#   - off (1 GB Ultra-Lite Openbox + Picom v12.5 macOS Dock-Dive mode)
-# Automatically falls back to Openbox + Picom v12.5 if Compiz/OpenGL fails to initialize.
+# Fast-pathed for instant 1st-boot startup using pre-baked /etc/skel Compiz & dconf profiles.
 
 ANIM_MODE="magic-lamp"
 if [ -f "$HOME/.config/nos-anim-mode" ]; then
@@ -21,11 +17,10 @@ start_openbox_picom() {
     pkill -x gtk-window-decorator 2>/dev/null || true
     if pgrep -x compiz >/dev/null 2>&1 || ! pgrep -x openbox >/dev/null 2>&1; then
         openbox --replace >/dev/null 2>&1 &
-        sleep 0.6
+        sleep 0.4
     fi
     pkill -x picom-v12 2>/dev/null || true
     pkill -x picom 2>/dev/null || true
-    sleep 0.2
 
     BACKEND="xrender"
     if command -v glxinfo >/dev/null 2>&1; then
@@ -39,7 +34,7 @@ start_openbox_picom() {
     if [ -x /usr/local/bin/picom-v12 ] && [ -f "$CFG_V12" ]; then
         /usr/local/bin/picom-v12 --config "$CFG_V12" --backend "$BACKEND" -b 2>/dev/null || \
         /usr/local/bin/picom-v12 --config "$CFG_V12" --backend xrender -b 2>/dev/null || true
-        sleep 0.25
+        sleep 0.2
     fi
     if ! pgrep -x picom-v12 >/dev/null 2>&1 && ! pgrep -f "/usr/local/bin/picom-v12" >/dev/null 2>&1; then
         picom --config "$CFG_STOCK" -b 2>/dev/null || true
@@ -51,35 +46,47 @@ if [ "$ANIM_MODE" = "off" ] || ! command -v compiz >/dev/null 2>&1; then
     exit 0
 fi
 
-# Generate clean Compiz profile with exact Bookworm XML option prefixes
-if [ -x /usr/local/bin/nos-compiz-apply ]; then
-    python3 /usr/local/bin/nos-compiz-apply "$ANIM_MODE" "$HOME/.config/compiz/compizconfig" 2>/dev/null || true
+# Fast path: skip cold-loading Python3 + XML parsing on 1st boot if pre-baked Default.ini already matches ANIM_MODE
+COMPIZ_DIR="$HOME/.config/compiz/compizconfig"
+CUR_PRESET=""
+[ -f "$COMPIZ_DIR/.preset" ] && CUR_PRESET=$(cat "$COMPIZ_DIR/.preset" 2>/dev/null | tr -d '\r\n')
+if [ ! -f "$COMPIZ_DIR/Default.ini" ] || [ "$CUR_PRESET" != "$ANIM_MODE" ]; then
+    if [ -x /usr/local/bin/nos-compiz-apply ]; then
+        python3 /usr/local/bin/nos-compiz-apply "$ANIM_MODE" "$COMPIZ_DIR" 2>/dev/null || true
+    fi
 fi
 
-# Set GSettings across GWD (org.compiz-0.gwd), Marco, and GNOME schemas for left NOS-Dark traffic lights
-gsettings set org.compiz-0.gwd use-marco-theme true 2>/dev/null || true
-gsettings set org.compiz-0.gwd blur-type 'none' 2>/dev/null || true
-gsettings set org.mate.Marco.general theme 'NOS-Dark' 2>/dev/null || true
-gsettings set org.mate.Marco.general button-layout 'close,minimize,maximize:' 2>/dev/null || true
-gsettings set org.gnome.desktop.wm.preferences theme 'NOS-Dark' 2>/dev/null || true
-gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:' 2>/dev/null || true
+# Sync user gsettings asynchronously in background (/etc/dconf/db/local already provides compiled defaults immediately)
+(
+    gsettings set org.compiz-0.gwd use-marco-theme true 2>/dev/null || true
+    gsettings set org.compiz-0.gwd blur-type 'none' 2>/dev/null || true
+    gsettings set org.mate.Marco.general theme 'NOS-Dark' 2>/dev/null || true
+    gsettings set org.mate.Marco.general button-layout 'close,minimize,maximize:' 2>/dev/null || true
+    gsettings set org.gnome.desktop.wm.preferences theme 'NOS-Dark' 2>/dev/null || true
+    gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:' 2>/dev/null || true
+) >/dev/null 2>&1 &
 
-# Stop Picom before starting Compiz (Compiz provides its own OpenGL compositor)
 pkill -x picom-v12 2>/dev/null || true
 pkill -x picom 2>/dev/null || true
-sleep 0.2
 
-# NOTE: Never pass --loose-binding on Mesa/llvmpipe — strict TFP binding is required so windows never paint blank grey!
 compiz --replace ccp >/tmp/nos-compiz.log 2>&1 &
-sleep 1.4
 
-# Safety net: if Compiz could not initialize OpenGL on this hardware, auto-recover to Openbox + Picom v12.5
+# Poll briefly for Compiz startup instead of fixed 1.4s sleep so fast systems paint desktop immediately
+WAIT_TICKS=0
+while [ "$WAIT_TICKS" -lt 8 ]; do
+    sleep 0.15
+    if pgrep -x compiz >/dev/null 2>&1; then
+        break
+    fi
+    WAIT_TICKS=$((WAIT_TICKS + 1))
+done
+sleep 0.25
+
 if ! pgrep -x compiz >/dev/null 2>&1; then
     start_openbox_picom
     exit 0
 fi
 
-# Ensure gtk-window-decorator is active with NOS-Dark Marco traffic-light theme on the left
 if command -v gtk-window-decorator >/dev/null 2>&1 && ! pgrep -x gtk-window-decorator >/dev/null 2>&1; then
     gtk-window-decorator --replace --blur none --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
 fi

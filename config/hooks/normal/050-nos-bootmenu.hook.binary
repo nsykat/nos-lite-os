@@ -45,12 +45,14 @@ label live-nos-failsafe
 EOF
         for CFG in "$BIN_ROOT"/isolinux/*.cfg; do
             [ -f "$CFG" ] && sed -i 's/Debian GNU\/Linux/NOS 1.0/g' "$CFG" || true
+            [ -f "$CFG" ] && sed -i -E 's/^timeout[[:space:]]+[0-9]+/timeout 25/' "$CFG" || true
         done
     fi
 
     # 2. Update UEFI / GRUB Boot Menu (boot/grub/grub.cfg)
     if [ -f "$BIN_ROOT/boot/grub/grub.cfg" ]; then
         sed -i 's/Debian GNU\/Linux/NOS 1.0/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i -E 's/set timeout=[0-9]+/set timeout=2/' "$BIN_ROOT/boot/grub/grub.cfg" || true
         sed -i 's/Live system (amd64)/Try NOS 1.0 (Live Desktop)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
         sed -i 's/Live system (amd64 fail-safe mode)/NOS 1.0 (Fail-Safe Mode)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
 
