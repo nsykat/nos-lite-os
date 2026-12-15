@@ -1,8 +1,8 @@
 {
   "version": "1.0",
   "file": "nos-1.0-amd64.iso",
-  "sha256": "4c8d1ac3ed8aa2bf84b88b398012cf842edf006ba73ef92ec379a70153b4eb9a",
-  "size_gb": "1.97 GB",
+  "sha256": "e92e69a0557e2a476a0166cb3b149f23605c680f091a390f6a3575d8d06c6551",
+  "size_gb": "1.98 GB",
   "release_url": "https://github.com/nsykat/nos-lite-os/releases/tag/v1.0",
   "updated_at": "2026-12-15"
 }
