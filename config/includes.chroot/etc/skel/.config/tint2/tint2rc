@@ -14,8 +14,8 @@ background_color = #ffffff 15
 border_color = #ffffff 24
 
 # Panel Layout:
-# Left: [NOS] Finder File Edit View Go Window Help | Middle: Active Window + Spacer | Right: Capture/Rec, NetSpeed, Kbd, Tray, Search, ControlCenter, Clock, Profile, Power
-panel_items = PPPPPPPPTFEEESPPCEP
+# Left: [NOS] File Edit View Go Window Help | Middle: Active Window + Spacer | Right: NetSpeed, Kbd, Tray, Search, ControlCenter, Clock, Profile, Power
+panel_items = PPPPPPPTFEESPPCEP
 panel_size = 100% 28
 panel_margin = 0 0
 panel_padding = 6 2 4
@@ -37,16 +37,7 @@ button_max_icon_size = 18
 button_lclick_command = jgmenu_run
 button_tooltip = NOS Menu (About, Settings, Apps & Power)
 
-# P2: Finder (Bold)
-button = new
-button_text = Finder
-button_font = Inter Bold 9.5
-button_font_color = #ffffff 100
-button_background_id = 0
-button_padding = 5 2
-button_lclick_command = /usr/local/bin/nos-menubar finder
-
-# P3: File
+# P2: File
 button = new
 button_text = File
 button_font = Inter Medium 9.5
@@ -121,22 +112,7 @@ task_active_background_id = 2
 mouse_left = toggle_iconify
 mouse_middle = close
 
-# E1: Screenshot / Live Screen Recording Timer Pill (Click to Capture or Stop Recording)
-execp = new
-execp_command = /usr/local/bin/nos-rec-status
-execp_interval = 0
-execp_continuous = 2
-execp_has_icon = 1
-execp_cache_icon = 0
-execp_max_icon_size = 15
-execp_font = Inter SemiBold 9
-execp_font_color = #f8fafc 100
-execp_padding = 7 2 4
-execp_background_id = 2
-execp_lclick_command = /usr/local/bin/nos-capture
-execp_tooltip = Screenshot & Screen Recorder (Click to open or stop active recording)
-
-# E2: Live Download / Upload Network Speed Pill (Click to open All-in-One System Monitor)
+# E1: Live Download / Upload Network Speed Pill (Click to open All-in-One System Monitor)
 execp = new
 execp_command = /usr/local/bin/nos-netspeed
 execp_interval = 0
