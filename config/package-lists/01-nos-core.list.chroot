@@ -17,6 +17,7 @@ plymouth-themes
 zram-tools
 earlyoom
 zstd
+xz-utils
 
 # Networking & Hardware Support
 network-manager

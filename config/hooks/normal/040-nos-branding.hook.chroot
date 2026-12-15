@@ -114,9 +114,10 @@ done
 
 # Trim harmless large redundant docs/translations/icons while keeping all app functionality intact
 find /usr/share/help -mindepth 1 -maxdepth 1 -type d ! -name 'C' ! -name 'en*' -exec rm -rf {} + 2>/dev/null || true
+rm -rf /usr/share/gtk-doc /usr/share/info/* /usr/share/lintian/* 2>/dev/null || true
 find /usr/share/qt5/translations -type f ! -name '*_en*' -delete 2>/dev/null || true
-rm -rf /usr/share/icons/Adwaita/256x256 /usr/share/icons/Adwaita/512x512 /usr/share/icons/Adwaita/cursors 2>/dev/null || true
-rm -rf /opt/kingsoft/wps-office/office6/dicts/zh* /opt/kingsoft/wps-office/office6/mui/zh* 2>/dev/null || true
+rm -rf /usr/share/icons/Adwaita/64x64 /usr/share/icons/Adwaita/96x96 /usr/share/icons/Adwaita/256x256 /usr/share/icons/Adwaita/512x512 /usr/share/icons/Adwaita/cursors 2>/dev/null || true
+find /opt/kingsoft/wps-office/office6/dicts -mindepth 1 -maxdepth 1 -type d ! -name 'en_US' ! -name 'default' -exec rm -rf {} + 2>/dev/null || true
 find /usr/share/backgrounds -maxdepth 1 -type f ! -name 'nos-*' -delete 2>/dev/null || true
 
 # Pre-bake all system font, GSettings, MIME, desktop & pixbuf caches so ZERO caches rebuild on 1st boot!
