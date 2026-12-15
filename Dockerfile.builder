@@ -53,6 +53,30 @@ RUN apt-get update && apt-get install -y \
     libxcb-xinerama0-dev \
     uthash-dev \
     libmarco-private2 \
+    make \
+    intltool \
+    xsltproc \
+    libxml2-dev \
+    libstartup-notification0-dev \
+    libxcomposite-dev \
+    libxdamage-dev \
+    libxfixes-dev \
+    libxrandr-dev \
+    libxi-dev \
+    libxinerama-dev \
+    libxcursor-dev \
+    libice-dev \
+    libsm-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libglu1-mesa-dev \
+    libmarco-dev \
+    libwnck-3-dev \
+    libgtk-3-dev \
+    libcairo2-dev \
+    libpango1.0-dev \
+    libxrender-dev \
+    libdbus-glib-1-dev \
     python3 \
     xvfb \
     xauth \
@@ -65,6 +89,20 @@ RUN apt-get update && apt-get install -y \
     && /opt/picom-v12/picom --version \
     && ldd /opt/picom-v12/picom \
     && rm -rf /tmp/picom-src /var/lib/apt/lists/*
+
+COPY scripts/patch-gwd-nos.py /tmp/patch-gwd-nos.py
+RUN sed -i 's/\r$//' /tmp/patch-gwd-nos.py \
+    && mkdir -p /tmp/compiz-src \
+    && curl -fsSL http://deb.debian.org/debian/pool/main/c/compiz/compiz_0.8.18.orig.tar.xz | tar -xJ -C /tmp/compiz-src --strip-components=1 \
+    && python3 /tmp/patch-gwd-nos.py /tmp/compiz-src/gtk-window-decorator/gtk-window-decorator.c \
+    && cd /tmp/compiz-src \
+    && ./configure --disable-static --with-gtk=3.0 --enable-gtk --enable-marco --libdir=/usr/lib/x86_64-linux-gnu \
+    && make -C libdecoration -j"$(nproc)" \
+    && make -C gtk-window-decorator -j"$(nproc)" \
+    && install -Dm755 gtk-window-decorator/gtk-window-decorator /opt/nos-gwd/gtk-window-decorator \
+    && ldd /opt/nos-gwd/gtk-window-decorator \
+    && xvfb-run -a /opt/nos-gwd/gtk-window-decorator --help \
+    && rm -rf /tmp/compiz-src /tmp/patch-gwd-nos.py
 
 COPY config/includes.chroot/etc/skel/.config/picom/picom-v12.conf /tmp/picom-v12.conf
 COPY config/includes.chroot/usr/share/themes/NOS-Dark /usr/share/themes/NOS-Dark

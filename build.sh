@@ -61,17 +61,23 @@ if [ -d "${PROJECT_DIR}/local-packages" ]; then
     rsync -a "${PROJECT_DIR}/local-packages/" "${WORK_DIR}/config/includes.chroot/opt/nos-local-packages/"
 fi
 
-# Overlay pre-compiled Picom v12.5 binary (for macOS Scale-Into-Dock animations) if built in container
+# Overlay pre-compiled Picom v12.5 & patched gtk-window-decorator if built in container
 if [ -x /opt/picom-v12/picom ]; then
     echo "[NOS] Bundling Picom v12.5 macOS animation compositor..."
     mkdir -p "${WORK_DIR}/config/includes.chroot/usr/local/bin"
     cp -f /opt/picom-v12/picom "${WORK_DIR}/config/includes.chroot/usr/local/bin/picom-v12"
     chmod 755 "${WORK_DIR}/config/includes.chroot/usr/local/bin/picom-v12"
 fi
+if [ -x /opt/nos-gwd/gtk-window-decorator ]; then
+    echo "[NOS] Bundling patched gtk-window-decorator (left traffic-light hitbox fix)..."
+    mkdir -p "${WORK_DIR}/config/includes.chroot/usr/local/bin"
+    cp -f /opt/nos-gwd/gtk-window-decorator "${WORK_DIR}/config/includes.chroot/usr/local/bin/gtk-window-decorator"
+    chmod 755 "${WORK_DIR}/config/includes.chroot/usr/local/bin/gtk-window-decorator"
+fi
 
-# Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz/picom-v12 files!)
+# Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz/picom-v12/gtk-window-decorator files!)
 find "${WORK_DIR}/config" -type f \
-    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" ! -name "picom-v12" \
+    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" ! -name "picom-v12" ! -name "gtk-window-decorator" \
     \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xml" -o -name "*.xbm" -o -name "*.theme" -o -name "*.plymouth" -o -name "*.script" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.css" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name ".gtkrc-2.0" \) \
     -exec sed -i 's/\r$//' {} +
 for SCRIPT_FILE in "${WORK_DIR}/config/includes.chroot/usr/local/bin/"nos-*; do

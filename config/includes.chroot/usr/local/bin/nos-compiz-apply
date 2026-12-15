@@ -105,7 +105,7 @@ lines.append(f"{opt_key(core_meta, 'show_desktop_key', 'as_')} = <Super>d")
 lines.append("")
 
 lines.append("[decoration]")
-lines.append(f"{opt_key(decor_meta, 'command', 'as_')} = gtk-window-decorator --replace --blur none --marco-theme NOS-Dark --button-layout close,minimize,maximize:")
+lines.append(f"{opt_key(decor_meta, 'command', 'as_')} = /usr/local/bin/gtk-window-decorator --replace --blur none --marco-theme NOS-Dark --button-layout close,minimize,maximize:")
 lines.append(f"{opt_key(decor_meta, 'decoration_match', 'as_')} = {decor_match}")
 lines.append(f"{opt_key(decor_meta, 'shadow_match', 'as_')} = {decor_match}")
 lines.append(f"{opt_key(decor_meta, 'shadow_radius', 'as_')} = 10.0")

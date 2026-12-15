@@ -87,6 +87,8 @@ if ! pgrep -x compiz >/dev/null 2>&1; then
     exit 0
 fi
 
-if command -v gtk-window-decorator >/dev/null 2>&1 && ! pgrep -x gtk-window-decorator >/dev/null 2>&1; then
-    gtk-window-decorator --replace --blur none --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
+GWD_BIN="/usr/local/bin/gtk-window-decorator"
+[ -x "$GWD_BIN" ] || GWD_BIN="$(command -v gtk-window-decorator 2>/dev/null || true)"
+if [ -n "$GWD_BIN" ] && ! pgrep -x gtk-window-decorator >/dev/null 2>&1; then
+    "$GWD_BIN" --replace --blur none --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
 fi
