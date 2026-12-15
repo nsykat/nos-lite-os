@@ -92,17 +92,19 @@ RUN apt-get update && apt-get install -y \
 
 COPY scripts/patch-gwd-nos.py /tmp/patch-gwd-nos.py
 RUN sed -i 's/\r$//' /tmp/patch-gwd-nos.py \
-    && mkdir -p /tmp/compiz-src \
+    && mkdir -p /tmp/compiz-src /tmp/gwd-stage \
     && curl -fsSL http://deb.debian.org/debian/pool/main/c/compiz/compiz_0.8.18.orig.tar.xz | tar -xJ -C /tmp/compiz-src --strip-components=1 \
     && python3 /tmp/patch-gwd-nos.py /tmp/compiz-src/gtk-window-decorator/gtk-window-decorator.c \
     && cd /tmp/compiz-src \
-    && ./configure --disable-static --with-gtk=3.0 --enable-gtk --enable-marco --libdir=/usr/lib/x86_64-linux-gnu \
+    && ./configure --prefix=/usr --disable-static --with-gtk=3.0 --enable-gtk --enable-marco --libdir=/usr/lib/x86_64-linux-gnu \
     && make -C libdecoration -j"$(nproc)" \
     && make -C gtk-window-decorator -j"$(nproc)" \
-    && install -Dm755 gtk-window-decorator/gtk-window-decorator /opt/nos-gwd/gtk-window-decorator \
-    && ldd /opt/nos-gwd/gtk-window-decorator \
-    && xvfb-run -a /opt/nos-gwd/gtk-window-decorator --help \
-    && rm -rf /tmp/compiz-src /tmp/patch-gwd-nos.py
+    && make -C libdecoration install DESTDIR=/tmp/gwd-stage \
+    && make -C gtk-window-decorator install-exec DESTDIR=/tmp/gwd-stage \
+    && install -Dm755 /tmp/gwd-stage/usr/bin/gtk-window-decorator /opt/nos-gwd/gtk-window-decorator \
+    && LD_LIBRARY_PATH=/tmp/gwd-stage/usr/lib/x86_64-linux-gnu ldd /opt/nos-gwd/gtk-window-decorator \
+    && LD_LIBRARY_PATH=/tmp/gwd-stage/usr/lib/x86_64-linux-gnu xvfb-run -a /opt/nos-gwd/gtk-window-decorator --help \
+    && rm -rf /tmp/compiz-src /tmp/gwd-stage /tmp/patch-gwd-nos.py
 
 COPY config/includes.chroot/etc/skel/.config/picom/picom-v12.conf /tmp/picom-v12.conf
 COPY config/includes.chroot/usr/share/themes/NOS-Dark /usr/share/themes/NOS-Dark
