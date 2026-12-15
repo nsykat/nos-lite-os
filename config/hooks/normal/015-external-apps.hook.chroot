@@ -28,7 +28,7 @@ rm -f /etc/apt/sources.list.d/google-chrome.list.save
 
 # Eliminate 1st-launch D-Bus keyring/welcome stall in Chrome & VS Code on lightweight desktops
 if [ -f /usr/share/applications/google-chrome.desktop ]; then
-    sed -i 's|/usr/bin/google-chrome-stable|/usr/bin/google-chrome-stable --password-store=basic --no-first-run --no-default-browser-check|g' /usr/share/applications/google-chrome.desktop || true
+    sed -i 's|/usr/bin/google-chrome-stable|/usr/bin/google-chrome-stable --password-store=basic --no-first-run --no-default-browser-check --disable-dev-shm-usage --disk-cache-size=67108864 --media-cache-size=33554432 --disable-quic|g' /usr/share/applications/google-chrome.desktop || true
 fi
 if [ -f /usr/share/applications/code.desktop ]; then
     sed -i 's|/usr/share/code/code|/usr/share/code/code --password-store=basic|g' /usr/share/applications/code.desktop || true

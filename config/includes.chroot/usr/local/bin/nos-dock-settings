@@ -169,12 +169,16 @@ class NOSDockSettings(Gtk.Window):
         hide_row.pack_start(Gtk.Label(label="Dock Visibility", xalign=0), True, True, 0)
         self.hide_combo = Gtk.ComboBoxText()
         for hid, hlbl in [
-            ("intellihide", "Smart Auto-Hide (macOS)"),
+            ("intelligent", "Smart Auto-Hide (macOS)"),
+            ("dodge-maximized", "Hide on Maximized Window"),
             ("auto", "Always Auto-Hide"),
             ("none", "Always Visible"),
         ]:
             self.hide_combo.append(hid, hlbl)
-        self.hide_combo.set_active_id(gget("hide-mode", "intellihide") or "intellihide")
+        cur_hide = gget("hide-mode", "intelligent")
+        if cur_hide not in ("intelligent", "dodge-maximized", "auto", "none"):
+            cur_hide = "intelligent"
+        self.hide_combo.set_active_id(cur_hide)
         self.hide_combo.connect("changed", lambda w: gset("hide-mode", f"'{w.get_active_id()}'"))
         hide_row.pack_end(self.hide_combo, False, False, 0)
         c2.pack_start(hide_row, False, False, 0)

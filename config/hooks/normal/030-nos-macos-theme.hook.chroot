@@ -94,7 +94,7 @@ cat << EOF > /etc/dconf/db/local.d/01-nos-plank
 [net/launchpad/plank/docks/dock1]
 alignment='center'
 dock-items=[$DOCK_ITEMS_LIST]
-hide-mode='intellihide'
+hide-mode='intelligent'
 icon-size=44
 pinned-only=false
 position='bottom'
