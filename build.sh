@@ -83,21 +83,23 @@ chmod +x "${WORK_DIR}/config/hooks/normal/"*.binary || true
 chmod +x "${WORK_DIR}/config/includes.chroot/usr/local/bin/"* || true
 chmod +x "${WORK_DIR}/config/includes.chroot/etc/skel/.config/openbox/autostart" || true
 
-# 5. Build the bootable hybrid ISO using ultra-fast zstd SquashFS decompression (5-8x faster 1st boot & 1st app load than xz!)
+# 5. Build the bootable hybrid ISO using fast zstd SquashFS first; auto-repack with xz -b 262144 if > 1.99 GiB
 echo "[5/5] Building bootable zstd SquashFS & ISO image..."
-export MKSQUASHFS_OPTIONS="-b 262144 -comp zstd -Xcompression-level 22"
+export MKSQUASHFS_OPTIONS="-b 524288 -comp zstd -Xcompression-level 22"
 lb build
 
-# Safety guard: if zstd ISO exceeds GitHub Releases 2.00 GiB asset limit, auto-repack SquashFS with xz BCJ
+# Safety guard: if zstd ISO exceeds GitHub Releases 2.00 GiB (2,147,483,648 byte) limit, auto-repack SquashFS with xz -b 262144
 if [ -f "live-image-amd64.hybrid.iso" ]; then
     ISO_BYTES=$(stat -c%s "live-image-amd64.hybrid.iso")
     echo "[NOS] Built zstd ISO size: ${ISO_BYTES} bytes"
     if [ "$ISO_BYTES" -gt 2138000000 ]; then
-        echo "[NOS] ISO > 1.99 GiB with zstd; auto-repacking SquashFS with xz (128K block for faster 1st-read than 256K)..."
-        mksquashfs chroot binary/live/filesystem.squashfs -noappend -b 131072 -comp xz -Xbcj x86
+        echo "[NOS] ISO > 1.99 GiB with zstd; auto-repacking SquashFS with xz (256K block + x86 BCJ)..."
+        mksquashfs chroot binary/live/filesystem.squashfs -noappend -b 262144 -comp xz -Xbcj x86
         rm -f live-image-amd64.hybrid.iso .build/binary_checksums .build/binary_iso
         lb binary_checksums
         lb binary_iso
+        REPACK_BYTES=$(stat -c%s "live-image-amd64.hybrid.iso")
+        echo "[NOS] Repacked xz ISO size: ${REPACK_BYTES} bytes"
     fi
 fi
 
