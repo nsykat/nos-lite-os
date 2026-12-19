@@ -107,6 +107,39 @@ scrollbar slider:hover {
 """
 
 
+# Internal/duplicate system utilities hidden from the default Launchpad screen
+# (they still appear immediately when searched by name).
+HIDDEN_BY_DEFAULT = {
+    "jgmenu",
+    "picom",
+    "compiz start",
+    "compiz",
+    "icon browser",
+    "gtk3 icon browser",
+    "gtk3 demo",
+    "gtk3 widget factory",
+    "openbox configuration manager",
+    "bluetooth adapters",
+    "desktop preferences",
+    "customize look and feel",
+    "ibus preferences",
+    "htop",
+    "advanced network configuration",
+    "software properties",
+    "plank",
+    "tint2",
+    "tint2 settings",
+    "rofi",
+    "rofi theme selector",
+    "qt5 settings",
+    "qt6 settings",
+    "file manager settings",
+    "preferred applications",
+    "window manager",
+    "window manager tweaks",
+}
+
+
 def load_apps():
     dirs = [
         os.path.expanduser("~/.local/share/applications"),
@@ -154,6 +187,7 @@ def load_apps():
                 "icon": sec.get("Icon", "application-x-executable").strip(),
                 "cmd": cleaned,
                 "term": sec.get("Terminal", "false").lower() == "true",
+                "hidden_default": key in HIDDEN_BY_DEFAULT or "theme selector" in key or "icon browser" in key,
             })
     apps.sort(key=lambda a: a["name"].lower())
     return apps
@@ -296,10 +330,13 @@ class NOSLaunchpad(Gtk.Window):
 
     def render_apps(self):
         q = self.search.get_text().strip().lower()
-        apps = [
-            a for a in self.all_apps
-            if not q or q in a["name"].lower() or q in a["comment"].lower()
-        ]
+        if q:
+            apps = [
+                a for a in self.all_apps
+                if q in a["name"].lower() or q in a["comment"].lower()
+            ]
+        else:
+            apps = [a for a in self.all_apps if not a["hidden_default"]]
         self.count_lbl.set_text(f"{len(apps)} Applications")
 
         old = self.scroll.get_child()
