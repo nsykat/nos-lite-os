@@ -102,10 +102,10 @@ window {
 
 
 class BaseWidgetWindow(Gtk.Window):
-    def __init__(self, title, pos_file, default_offset_x, default_y, on_reset_all):
+    def __init__(self, title, pos_file, right_margin, default_y, on_reset_all):
         super().__init__(title=title)
         self.pos_file = pos_file
-        self.default_offset_x = default_offset_x
+        self.right_margin = right_margin
         self.default_y = default_y
         self.on_reset_all = on_reset_all
         self.positioned = False
@@ -151,7 +151,7 @@ class BaseWidgetWindow(Gtk.Window):
                 return
             except Exception:
                 pass
-        self.move(geom.x + geom.width - self.default_offset_x, geom.y + self.default_y)
+        self.move(geom.x + geom.width - w - self.right_margin, geom.y + self.default_y)
         GLib.timeout_add(400, self._enable_pos_save)
 
     def on_configure(self, _win, event):
@@ -186,7 +186,7 @@ class BaseWidgetWindow(Gtk.Window):
 
 class CalendarWidget(BaseWidgetWindow):
     def __init__(self, on_reset_all):
-        super().__init__("NOS Calendar Widget", CAL_POS_FILE, 386, 44, on_reset_all)
+        super().__init__("NOS Calendar Widget", CAL_POS_FILE, 24, 198, on_reset_all)
         shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         shell.get_style_context().add_class("widget-shell")
         self.add(shell)
@@ -224,7 +224,7 @@ class CalendarWidget(BaseWidgetWindow):
 
 class WeatherWidget(BaseWidgetWindow):
     def __init__(self, on_reset_all):
-        super().__init__("NOS Weather Widget", WEATHER_POS_FILE, 186, 44, on_reset_all)
+        super().__init__("NOS Weather Widget", WEATHER_POS_FILE, 24, 44, on_reset_all)
         shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         shell.get_style_context().add_class("widget-shell")
         shell.set_size_request(164, -1)
