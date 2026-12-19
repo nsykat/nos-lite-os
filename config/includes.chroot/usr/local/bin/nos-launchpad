@@ -1,3 +1,392 @@
-#!/bin/sh
-# NOS 1.0 - macOS Launchpad Full-Screen App Grid
-exec rofi -show drun -theme "$HOME/.config/rofi/launchpad.rasi"
+#!/usr/bin/env python3
+# NOS 1.0 - macOS Launchpad App Launcher (Scrollable Grid & List Views + Live Search)
+
+import os
+import shlex
+import subprocess
+import configparser
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf
+
+VIEW_STATE = os.path.expanduser("~/.config/nos-launchpad-view")
+
+CSS = b"""
+window {
+    background-color: transparent;
+}
+.lp-shell {
+    background-color: rgba(11, 16, 29, 0.90);
+}
+.lp-search {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+    border: 1px solid rgba(195, 225, 255, 0.25);
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-family: Inter, sans-serif;
+    font-size: 11pt;
+}
+.lp-search:focus {
+    border-color: #60a5fa;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+button.view-btn {
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    border: 1px solid rgba(195, 225, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 14px;
+    font-family: Inter, sans-serif;
+    font-weight: 600;
+    font-size: 9.5pt;
+}
+button.view-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+button.view-active {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+    color: #ffffff;
+}
+button.app-tile {
+    background-image: none;
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    padding: 12px 10px;
+}
+button.app-tile:hover, button.app-tile:focus {
+    background-color: rgba(59, 130, 246, 0.28);
+    border-color: rgba(147, 197, 253, 0.45);
+}
+button.app-row {
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 8px 14px;
+}
+button.app-row:hover, button.app-row:focus {
+    background-color: rgba(37, 99, 235, 0.42);
+    border-color: rgba(147, 197, 253, 0.55);
+}
+.app-name {
+    color: #f8fafc;
+    font-family: Inter, sans-serif;
+    font-weight: 600;
+    font-size: 9.5pt;
+}
+.app-name-list {
+    color: #f8fafc;
+    font-family: Inter, sans-serif;
+    font-weight: 600;
+    font-size: 10.5pt;
+}
+.app-desc {
+    color: #94a3b8;
+    font-family: Inter, sans-serif;
+    font-size: 8.8pt;
+}
+.lp-count {
+    color: #94a3b8;
+    font-family: Inter, sans-serif;
+    font-size: 9pt;
+}
+scrollbar slider {
+    background-color: rgba(148, 163, 184, 0.45);
+    border-radius: 6px;
+    min-width: 8px;
+}
+scrollbar slider:hover {
+    background-color: rgba(147, 197, 253, 0.8);
+}
+"""
+
+
+def load_apps():
+    dirs = [
+        os.path.expanduser("~/.local/share/applications"),
+        "/usr/local/share/applications",
+        "/usr/share/applications",
+    ]
+    apps = []
+    seen_names = set()
+    for d in dirs:
+        if not os.path.isdir(d):
+            continue
+        for fname in sorted(os.listdir(d)):
+            if not fname.endswith(".desktop"):
+                continue
+            path = os.path.join(d, fname)
+            cp = configparser.ConfigParser(interpolation=None)
+            try:
+                cp.read(path, encoding="utf-8")
+            except Exception:
+                continue
+            if not cp.has_section("Desktop Entry"):
+                continue
+            sec = cp["Desktop Entry"]
+            if sec.get("Type", "").strip() != "Application":
+                continue
+            if sec.get("NoDisplay", "false").lower() == "true":
+                continue
+            if sec.get("Hidden", "false").lower() == "true":
+                continue
+            name = sec.get("Name", "").strip()
+            exec_cmd = sec.get("Exec", "").strip()
+            if not name or not exec_cmd:
+                continue
+            key = name.lower()
+            if key in seen_names:
+                continue
+            seen_names.add(key)
+            # Clean Exec field codes (%f, %F, %u, %U, etc.)
+            cleaned = [tok for tok in shlex.split(exec_cmd) if not tok.startswith("%")]
+            if not cleaned:
+                continue
+            apps.append({
+                "name": name,
+                "comment": sec.get("Comment", "").strip(),
+                "icon": sec.get("Icon", "application-x-executable").strip(),
+                "cmd": cleaned,
+                "term": sec.get("Terminal", "false").lower() == "true",
+            })
+    apps.sort(key=lambda a: a["name"].lower())
+    return apps
+
+
+def make_icon(theme, icon_name, size):
+    if icon_name and os.path.isabs(icon_name) and os.path.exists(icon_name):
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
+            return Gtk.Image.new_from_pixbuf(pb)
+        except Exception:
+            pass
+    for candidate in (icon_name, "application-x-executable"):
+        if candidate and theme.has_icon(candidate):
+            try:
+                pb = theme.load_icon(candidate, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                return Gtk.Image.new_from_pixbuf(pb)
+            except Exception:
+                pass
+    return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
+
+
+class NOSLaunchpad(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS Launchpad")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        geom = mon.get_geometry()
+        self.set_default_size(geom.width, geom.height)
+        self.move(geom.x, geom.y)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.theme = Gtk.IconTheme.get_default()
+        self.all_apps = load_apps()
+        self.view_mode = "grid"
+        if os.path.exists(VIEW_STATE):
+            try:
+                m = open(VIEW_STATE, "r", encoding="utf-8").read().strip()
+                if m in ("grid", "list"):
+                    self.view_mode = m
+            except Exception:
+                pass
+
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        shell.get_style_context().add_class("lp-shell")
+        shell.set_margin_top(0)
+        shell.set_margin_bottom(0)
+        shell.set_margin_start(0)
+        shell.set_margin_end(0)
+        self.add(shell)
+
+        # Top Toolbar: Search + Grid / List Toggle + Close
+        topbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        topbar.set_margin_top(38)
+        topbar.set_margin_start(48)
+        topbar.set_margin_end(48)
+        shell.pack_start(topbar, False, False, 0)
+
+        self.count_lbl = Gtk.Label(xalign=0)
+        self.count_lbl.get_style_context().add_class("lp-count")
+        topbar.pack_start(self.count_lbl, False, False, 0)
+
+        spacer_l = Gtk.Box()
+        topbar.pack_start(spacer_l, True, True, 0)
+
+        self.search = Gtk.SearchEntry()
+        self.search.set_placeholder_text("Search Applications...")
+        self.search.set_size_request(360, -1)
+        self.search.get_style_context().add_class("lp-search")
+        self.search.connect("search-changed", lambda *_: self.render_apps())
+        topbar.pack_start(self.search, False, False, 0)
+
+        spacer_r = Gtk.Box()
+        topbar.pack_start(spacer_r, True, True, 0)
+
+        self.btn_grid = Gtk.Button(label="Grid")
+        self.btn_grid.get_style_context().add_class("view-btn")
+        self.btn_grid.connect("clicked", lambda *_: self.set_view("grid"))
+        self.btn_list = Gtk.Button(label="List")
+        self.btn_list.get_style_context().add_class("view-btn")
+        self.btn_list.connect("clicked", lambda *_: self.set_view("list"))
+        btn_close = Gtk.Button(label="Close")
+        btn_close.get_style_context().add_class("view-btn")
+        btn_close.connect("clicked", lambda *_: Gtk.main_quit())
+
+        topbar.pack_end(btn_close, False, False, 0)
+        topbar.pack_end(self.btn_list, False, False, 0)
+        topbar.pack_end(self.btn_grid, False, False, 0)
+
+        # Scrollable Content Container
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scroll.set_margin_start(48)
+        self.scroll.set_margin_end(48)
+        self.scroll.set_margin_bottom(78)
+        shell.pack_start(self.scroll, True, True, 0)
+
+        self.update_toggle_styles()
+        self.render_apps()
+
+        self.connect("key-press-event", self.on_key_press)
+        self.search.grab_focus()
+
+    def update_toggle_styles(self):
+        gc = self.btn_grid.get_style_context()
+        lc = self.btn_list.get_style_context()
+        if self.view_mode == "grid":
+            gc.add_class("view-active")
+            lc.remove_class("view-active")
+        else:
+            lc.add_class("view-active")
+            gc.remove_class("view-active")
+
+    def set_view(self, mode):
+        self.view_mode = mode
+        try:
+            os.makedirs(os.path.dirname(VIEW_STATE), exist_ok=True)
+            with open(VIEW_STATE, "w", encoding="utf-8") as f:
+                f.write(mode)
+        except Exception:
+            pass
+        self.update_toggle_styles()
+        self.render_apps()
+
+    def render_apps(self):
+        q = self.search.get_text().strip().lower()
+        apps = [
+            a for a in self.all_apps
+            if not q or q in a["name"].lower() or q in a["comment"].lower()
+        ]
+        self.count_lbl.set_text(f"{len(apps)} Applications")
+
+        old = self.scroll.get_child()
+        if old is not None:
+            self.scroll.remove(old)
+
+        if self.view_mode == "grid":
+            flow = Gtk.FlowBox()
+            flow.set_valign(Gtk.Align.START)
+            flow.set_max_children_per_line(6)
+            flow.set_min_children_per_line(4)
+            flow.set_column_spacing(18)
+            flow.set_row_spacing(18)
+            flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            flow.set_homogeneous(True)
+            for app in apps:
+                btn = Gtk.Button()
+                btn.get_style_context().add_class("app-tile")
+                btn.set_tooltip_text(app["comment"] or app["name"])
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                box.set_valign(Gtk.Align.CENTER)
+                box.pack_start(make_icon(self.theme, app["icon"], 52), False, False, 0)
+                lbl = Gtk.Label(label=app["name"])
+                lbl.set_line_wrap(True)
+                lbl.set_justify(Gtk.Justification.CENTER)
+                lbl.set_max_width_chars(16)
+                lbl.get_style_context().add_class("app-name")
+                box.pack_start(lbl, False, False, 0)
+                btn.add(box)
+                btn.connect("clicked", lambda _b, a=app: self.launch(a))
+                flow.add(btn)
+            self.scroll.add(flow)
+        else:
+            vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            vbox.set_valign(Gtk.Align.START)
+            for app in apps:
+                btn = Gtk.Button()
+                btn.get_style_context().add_class("app-row")
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+                row.pack_start(make_icon(self.theme, app["icon"], 32), False, False, 0)
+                tbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+                nl = Gtk.Label(label=app["name"], xalign=0)
+                nl.get_style_context().add_class("app-name-list")
+                tbox.pack_start(nl, False, False, 0)
+                if app["comment"]:
+                    dl = Gtk.Label(label=app["comment"], xalign=0)
+                    dl.get_style_context().add_class("app-desc")
+                    tbox.pack_start(dl, False, False, 0)
+                row.pack_start(tbox, True, True, 0)
+                btn.add(row)
+                btn.connect("clicked", lambda _b, a=app: self.launch(a))
+                vbox.pack_start(btn, False, False, 0)
+            self.scroll.add(vbox)
+
+        self.scroll.show_all()
+
+    def launch(self, app):
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        cmd = ["lxterminal", "-e"] + app["cmd"] if app["term"] else app["cmd"]
+        subprocess.Popen(cmd, start_new_session=True)
+        Gtk.main_quit()
+
+    def on_key_press(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    # Toggle off if already open
+    my_pid = str(os.getpid())
+    try:
+        pids = subprocess.check_output(["pgrep", "-f", "python3 /usr/local/bin/nos-launchpad"], text=True).split()
+        others = [p.strip() for p in pids if p.strip() and p.strip() != my_pid]
+        if others:
+            for p in others:
+                os.kill(int(p), 15)
+            raise SystemExit(0)
+    except SystemExit:
+        raise
+    except Exception:
+        pass
+
+    win = NOSLaunchpad()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
