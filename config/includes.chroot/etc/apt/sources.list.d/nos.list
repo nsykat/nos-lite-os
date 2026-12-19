@@ -1,2 +1,0 @@
-# NOS 1.0 Official OTA Update Repository (SOFTOPARKBD)
-deb [arch=amd64,all signed-by=/usr/share/keyrings/nos-archive-keyring.gpg] https://nos.nsykat.com/apt bookworm main
