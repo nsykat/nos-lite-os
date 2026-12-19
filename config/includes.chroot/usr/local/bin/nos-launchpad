@@ -141,7 +141,7 @@ def load_apps():
             if not name or not exec_cmd:
                 continue
             key = name.lower()
-            if key in seen_names:
+            if key in seen_names or key == "launchpad":
                 continue
             seen_names.add(key)
             # Clean Exec field codes (%f, %F, %u, %U, etc.)
