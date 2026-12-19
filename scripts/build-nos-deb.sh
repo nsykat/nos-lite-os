@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# NOS 1.0 - Build nos-desktop_<version>_amd64.deb & Signed APT Repository
+# Usage: ./scripts/build-nos-deb.sh <version> [output_apt_dir]
+# ==============================================================================
+set -euo pipefail
+
+VERSION="${1:-$(cat config/includes.chroot/etc/nos-version | tr -d '\r\n')}"
+APT_DIR="${2:-output/apt}"
+PKG_ROOT="/tmp/nos-desktop-pkg"
+
+rm -rf "${PKG_ROOT}" "${APT_DIR}"
+mkdir -p "${PKG_ROOT}/DEBIAN" "${APT_DIR}/pool/main/n/nos-desktop" "${APT_DIR}/dists/bookworm/main/binary-amd64"
+
+# Stage all NOS user-space files, themes, icons, WirePlumber rules & configs
+rsync -a --exclude='etc/apt/sources.list.d' --exclude='usr/share/keyrings/nos-archive-keyring.gpg' \
+    config/includes.chroot/ "${PKG_ROOT}/"
+
+# Include patched gtk-window-decorator if built in /opt/nos-gwd
+if [ -x /opt/nos-gwd/gtk-window-decorator ]; then
+    mkdir -p "${PKG_ROOT}/usr/local/bin"
+    cp -f /opt/nos-gwd/gtk-window-decorator "${PKG_ROOT}/usr/local/bin/gtk-window-decorator"
+    chmod 755 "${PKG_ROOT}/usr/local/bin/gtk-window-decorator"
+fi
+
+echo "${VERSION}" > "${PKG_ROOT}/etc/nos-version"
+chmod 755 "${PKG_ROOT}/usr/local/bin/"* 2>/dev/null || true
+[ -f "${PKG_ROOT}/etc/sudoers.d/nos-updater" ] && chmod 0440 "${PKG_ROOT}/etc/sudoers.d/nos-updater"
+
+INSTALLED_KB=$(du -sk "${PKG_ROOT}" | awk '{print $1}')
+
+cat << EOF > "${PKG_ROOT}/DEBIAN/control"
+Package: nos-desktop
+Version: ${VERSION}
+Section: x11
+Priority: optional
+Architecture: amd64
+Installed-Size: ${INSTALLED_KB}
+Maintainer: SOFTOPARKBD <support@nsykat.com>
+Homepage: https://nos.nsykat.com/
+Description: NOS 1.0 macOS-Edition Desktop Core, Themes, Widgets & OTA Updater
+ Official SOFTOPARKBD desktop scripts, macOS themes, WirePlumber audio rules,
+ and system utilities for NOS 1.0 (Debian 12 Bookworm amd64).
+EOF
+
+cat << 'EOF' > "${PKG_ROOT}/DEBIAN/postinst"
+#!/bin/sh
+set -e
+# Sync updated /etc/skel user configs (tint2rc, vlcrc, gtk.css) to existing users cleanly
+for HOME_DIR in /home/*; do
+    [ -d "$HOME_DIR" ] || continue
+    USER_NAME=$(basename "$HOME_DIR")
+    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart; do
+        if [ -f "/etc/skel/$REL" ]; then
+            mkdir -p "$HOME_DIR/$(dirname "$REL")"
+            cp -f "/etc/skel/$REL" "$HOME_DIR/$REL"
+            chown "$USER_NAME:$USER_NAME" "$HOME_DIR/$REL" 2>/dev/null || true
+        fi
+    done
+done
+dconf update >/dev/null 2>&1 || true
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+exit 0
+EOF
+chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
+
+DEB_NAME="nos-desktop_${VERSION}_amd64.deb"
+dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${APT_DIR}/pool/main/n/nos-desktop/${DEB_NAME}"
+rm -rf "${PKG_ROOT}"
+
+# Copy public keyring for easy manual install by existing users
+if [ -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg ]; then
+    cp -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg "${APT_DIR}/nos-archive-keyring.gpg"
+fi
+
+# Generate APT metadata (Packages, Packages.gz, Release)
+(
+    cd "${APT_DIR}"
+    dpkg-scanpackages --multiversion pool /dev/null > dists/bookworm/main/binary-amd64/Packages
+    gzip -k -9 -f dists/bookworm/main/binary-amd64/Packages
+    apt-ftparchive \
+        -o APT::FTPArchive::Release::Origin="SOFTOPARKBD NOS" \
+        -o APT::FTPArchive::Release::Label="NOS 1.0 Updates" \
+        -o APT::FTPArchive::Release::Suite="bookworm" \
+        -o APT::FTPArchive::Release::Codename="bookworm" \
+        -o APT::FTPArchive::Release::Architectures="amd64 all" \
+        -o APT::FTPArchive::Release::Components="main" \
+        release dists/bookworm > dists/bookworm/Release
+)
+
+echo "[NOS] Built ${APT_DIR}/pool/main/n/nos-desktop/${DEB_NAME} and APT metadata."

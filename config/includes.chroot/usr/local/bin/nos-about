@@ -7,17 +7,18 @@ RAM_TOTAL=$(free -h | awk '/^Mem:/ {print $2}')
 RAM_USED=$(free -m | awk '/^Mem:/ {print $3 " MB"}')
 ZRAM_TOTAL=$(free -m | awk '/^Swap:/ {print $2 " MB"}')
 KERNEL_VER=$(uname -r)
+NOS_VER=$(cat /etc/nos-version 2>/dev/null | tr -d '\r\n' || echo "1.0.0")
 
 yad --title="About This NOS" \
     --window-icon="/usr/share/pixmaps/nos-logo.png" \
     --image="/usr/share/pixmaps/nos-logo.png" \
-    --width=440 --height=280 --center \
-    --text="<b><big>NOS 1.0</big></b>\n<i>macOS Edition • Debian 12 (Bookworm) 64-bit</i>\n\n<b>Processor:</b> $CPU_MODEL\n<b>Memory:</b> $RAM_TOTAL Physical ($RAM_USED in use)\n<b>Compressed Swap:</b> $ZRAM_TOTAL active\n<b>Kernel:</b> Linux $KERNEL_VER\n" \
+    --width=440 --height=290 --center \
+    --text="<b><big>NOS $NOS_VER</big></b>\n<i>macOS Edition • Debian 12 (Bookworm) 64-bit</i>\n\n<b>Processor:</b> $CPU_MODEL\n<b>Memory:</b> $RAM_TOTAL Physical ($RAM_USED in use)\n<b>Compressed Swap:</b> $ZRAM_TOTAL active\n<b>Kernel:</b> Linux $KERNEL_VER\n" \
+    --button="System Updates:3" \
     --button="System Monitor:2" \
-    --button="System Tweaks:4" \
     --button="OK:0"
 
 case "$?" in
+    3) exec /usr/local/bin/nos-updater ;;
     2) exec /usr/local/bin/nos-monitor ;;
-    4) exec /usr/local/bin/nos-welcome ;;
 esac

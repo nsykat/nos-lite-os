@@ -74,6 +74,7 @@ MENUS = {
     ],
     "help": [
         ("About This NOS", ["/usr/local/bin/nos-about"], "dialog-information"),
+        ("System Updates...", ["/usr/local/bin/nos-updater"], "system-software-update"),
         ("NOS Welcome Guide", ["/usr/local/bin/nos-welcome"], "help-about"),
         None,
         ("Install Apps (Software Center)", ["/usr/local/bin/nos-software-center"], "system-software-install"),

@@ -1,0 +1,16 @@
+#!/bin/sh
+# NOS 1.0 - Root Update Installer Helper (invoked via pkexec by nos-updater)
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get update -qq
+
+# Install/upgrade nos-desktop if a newer version is available on https://nos.nsykat.com/apt/
+NOS_CUR=$(cat /etc/nos-version 2>/dev/null | tr -d '\r\n' || echo "1.0.0")
+NOS_CAND=$(apt-cache policy nos-desktop 2>/dev/null | awk '/Candidate:/ {print $2; exit}')
+if [ -n "$NOS_CAND" ] && [ "$NOS_CAND" != "(none)" ] && dpkg --compare-versions "$NOS_CAND" gt "$NOS_CUR"; then
+    apt-get install -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confnew" nos-desktop
+fi
+
+apt-get -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confnew" upgrade -y
+apt-get autoremove -y --purge || true

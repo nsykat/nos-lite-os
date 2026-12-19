@@ -1,0 +1,20 @@
+#!/bin/sh
+# NOS 1.0 - Lightweight Daily Background Update Notifier
+# Waits briefly after login, checks if online, refreshes apt index silently,
+# and notifies the user if NOS or security/app updates are available.
+
+sleep 180
+
+# Only run if online and nos.nsykat.com or Debian is reachable
+if ! curl -fsI --max-time 5 https://nos.nsykat.com/apt/dists/bookworm/Release >/dev/null 2>&1; then
+    exit 0
+fi
+
+sudo -n /usr/bin/apt-get update -qq >/dev/null 2>&1 || exit 0
+
+COUNT=$(apt-get -s -o Debug::NoLocking=true upgrade 2>/dev/null | grep -c '^Inst ' || true)
+if [ "${COUNT:-0}" -gt 0 ]; then
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -i system-software-update "NOS System Update Available" "$COUNT update(s) ready to install. Open System Updates from the NOS Menu."
+    fi
+fi

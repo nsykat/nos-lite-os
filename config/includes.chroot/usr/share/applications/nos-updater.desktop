@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=System Updates
+GenericName=NOS System Updater
+Comment=Check and install NOS 1.0 & Debian security updates
+Exec=/usr/local/bin/nos-updater
+Icon=system-software-update
+Terminal=false
+Categories=System;Settings;
+Keywords=update;upgrade;patch;nos;bugfix;

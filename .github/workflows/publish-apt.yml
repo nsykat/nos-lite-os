@@ -1,0 +1,77 @@
+name: Publish NOS APT Update Repo
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'NOS version to publish (e.g. 1.0.1)'
+        required: true
+        default: '1.0.1'
+
+permissions:
+  contents: read
+
+jobs:
+  publish-apt:
+    name: Build & Sign NOS APT Repo (https://nos.nsykat.com/apt/)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout NOS repository
+        uses: actions/checkout@v4
+
+      - name: Install Debian APT Packaging Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils gnupg rsync openssh-client lftp
+
+      - name: Build nos-desktop .deb & APT Repository
+        run: |
+          chmod +x scripts/build-nos-deb.sh
+          ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
+
+      - name: GPG Sign APT Release (Release.gpg & InRelease)
+        env:
+          GPG_KEY: ${{ secrets.NOS_APT_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_KEY" ]; then
+            echo "::error::NOS_APT_GPG_PRIVATE_KEY secret is not set!"
+            exit 1
+          fi
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$GPG_KEY" | gpg --batch --import
+          gpg --batch --yes --armor --detach-sign -o output/apt/dists/bookworm/Release.gpg output/apt/dists/bookworm/Release
+          gpg --batch --yes --clearsign -o output/apt/dists/bookworm/InRelease output/apt/dists/bookworm/Release
+          rm -rf "$GNUPGHOME"
+          ls -lh output/apt/dists/bookworm/
+
+      - name: Upload Signed APT Repo Artifact (for manual upload if needed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nos-apt-repo-${{ inputs.version }}
+          path: output/apt/
+
+      - name: Deploy to nos.nsykat.com via SSH/Rsync (if configured)
+        if: ${{ secrets.NOS_DEPLOY_HOST != '' && secrets.NOS_DEPLOY_KEY != '' }}
+        env:
+          DEPLOY_HOST: ${{ secrets.NOS_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.NOS_DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.NOS_DEPLOY_KEY }}
+          DEPLOY_PATH: ${{ secrets.NOS_DEPLOY_PATH }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/nos_deploy
+          chmod 600 ~/.ssh/nos_deploy
+          rsync -avz --delete -e "ssh -i ~/.ssh/nos_deploy -o StrictHostKeyChecking=no" \
+            output/apt/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/"
+          rm -f ~/.ssh/nos_deploy
+
+      - name: Deploy to nos.nsykat.com via FTPS/FTP (if configured)
+        if: ${{ secrets.NOS_FTP_SERVER != '' && secrets.NOS_FTP_USER != '' && secrets.NOS_FTP_PASS != '' }}
+        env:
+          FTP_SERVER: ${{ secrets.NOS_FTP_SERVER }}
+          FTP_USER: ${{ secrets.NOS_FTP_USER }}
+          FTP_PASS: ${{ secrets.NOS_FTP_PASS }}
+          FTP_PATH: ${{ secrets.NOS_FTP_PATH }}
+        run: |
+          lftp -u "$FTP_USER","$FTP_PASS" "$FTP_SERVER" -e "set ssl:verify-certificate no; mirror -R --delete output/apt ${FTP_PATH:-/apt}; bye"

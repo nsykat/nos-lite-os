@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NOS Update Notifier
+Exec=/usr/local/bin/nos-update-check
+OnlyShowIn=XFCE;LXDE;Openbox;MATE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

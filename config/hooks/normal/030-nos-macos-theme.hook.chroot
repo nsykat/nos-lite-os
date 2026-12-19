@@ -142,3 +142,4 @@ if [ -x /usr/local/bin/nos-compiz-apply ]; then
 fi
 
 chmod +x /etc/skel/.config/openbox/autostart || true
+[ -f /etc/sudoers.d/nos-updater ] && chmod 0440 /etc/sudoers.d/nos-updater || true

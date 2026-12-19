@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+# NOS 1.0 - macOS-Style System Updater (https://nos.nsykat.com/apt/)
+# Checks and installs both NOS System/UI updates and Debian/App security updates.
+
+import os
+import re
+import threading
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+
+CSS = b"""
+window {
+    background-color: #0f1320;
+    color: #e5e9f0;
+    font-family: Inter, sans-serif;
+}
+.card {
+    background-color: #181e30;
+    border: 1px solid #2b3550;
+    border-radius: 14px;
+    padding: 14px 16px;
+}
+.title {
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 13pt;
+}
+.sub {
+    color: #94a3b8;
+    font-size: 9pt;
+}
+.sec-title {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 10pt;
+}
+.pkg-row {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+.pkg-name {
+    color: #f8fafc;
+    font-weight: 600;
+    font-size: 9.5pt;
+}
+.pkg-ver {
+    color: #7dd3fc;
+    font-size: 8.8pt;
+}
+button {
+    background-image: none;
+    background-color: #232c44;
+    color: #f8fafc;
+    border: 1px solid #384566;
+    border-radius: 9px;
+    padding: 7px 14px;
+    font-weight: 600;
+}
+button:hover {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+}
+button.primary {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+}
+button.primary:hover {
+    background-color: #1d4ed8;
+}
+progressbar trough {
+    min-height: 8px;
+    border-radius: 4px;
+    background-color: #0c101b;
+}
+progressbar progress {
+    min-height: 8px;
+    border-radius: 4px;
+    background-color: #38bdf8;
+}
+textview, textview text {
+    background-color: #0b0f19;
+    color: #cbd5e1;
+    font-family: monospace;
+    font-size: 8.5pt;
+}
+"""
+
+
+def get_nos_version():
+    try:
+        return open("/etc/nos-version", "r", encoding="utf-8").read().strip() or "1.0.0"
+    except Exception:
+        return "1.0.0"
+
+
+class NOSUpdaterWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS System Updates")
+        self.set_default_size(520, 480)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        if os.path.exists("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                self.set_icon_from_file("/usr/share/pixmaps/nos-logo.png")
+            except Exception:
+                pass
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        root.set_margin_top(16)
+        root.set_margin_bottom(16)
+        root.set_margin_start(16)
+        root.set_margin_end(16)
+        self.add(root)
+
+        # Header Card
+        hdr_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        hdr_card.get_style_context().add_class("card")
+        root.pack_start(hdr_card, False, False, 0)
+
+        if os.path.exists("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                from gi.repository import GdkPixbuf
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 42, 42, True)
+                hdr_card.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            except Exception:
+                pass
+
+        hdr_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.title_lbl = Gtk.Label(label=f"NOS {get_nos_version()} • System Updates", xalign=0)
+        self.title_lbl.get_style_context().add_class("title")
+        self.status_lbl = Gtk.Label(label="Ready to check https://nos.nsykat.com/apt/", xalign=0)
+        self.status_lbl.get_style_context().add_class("sub")
+        hdr_txt.pack_start(self.title_lbl, False, False, 0)
+        hdr_txt.pack_start(self.status_lbl, False, False, 0)
+        hdr_card.pack_start(hdr_txt, True, True, 0)
+
+        self.check_btn = Gtk.Button(label="Check Now")
+        self.check_btn.connect("clicked", lambda *_: self.start_check())
+        hdr_card.pack_end(self.check_btn, False, False, 0)
+
+        # Updates List Card
+        list_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        list_card.get_style_context().add_class("card")
+        root.pack_start(list_card, True, True, 0)
+
+        list_hdr = Gtk.Label(label="Available Updates", xalign=0)
+        list_hdr.get_style_context().add_class("sec-title")
+        list_card.pack_start(list_hdr, False, False, 0)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.pkg_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        scroll.add(self.pkg_box)
+        list_card.pack_start(scroll, True, True, 0)
+
+        # Progress & Log Expander
+        self.pbar = Gtk.ProgressBar()
+        self.pbar.set_no_show_all(True)
+        root.pack_start(self.pbar, False, False, 0)
+
+        self.log_exp = Gtk.Expander(label="Details Log")
+        log_scroll = Gtk.ScrolledWindow()
+        log_scroll.set_min_content_height(100)
+        self.log_view = Gtk.TextView()
+        self.log_view.set_editable(False)
+        self.log_buf = self.log_view.get_buffer()
+        log_scroll.add(self.log_view)
+        self.log_exp.add(log_scroll)
+        root.pack_start(self.log_exp, False, False, 0)
+
+        # Footer
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.reboot_btn = Gtk.Button(label="Restart Now")
+        self.reboot_btn.set_no_show_all(True)
+        self.reboot_btn.connect("clicked", lambda *_: subprocess.Popen(["sh", "-c", "systemctl reboot -i || loginctl reboot"]))
+        footer.pack_start(self.reboot_btn, False, False, 0)
+
+        self.install_btn = Gtk.Button(label="Install Updates")
+        self.install_btn.get_style_context().add_class("primary")
+        self.install_btn.set_sensitive(False)
+        self.install_btn.connect("clicked", lambda *_: self.start_install())
+        footer.pack_end(self.install_btn, False, False, 0)
+
+        close_btn = Gtk.Button(label="Close")
+        close_btn.connect("clicked", lambda *_: Gtk.main_quit())
+        footer.pack_end(close_btn, False, False, 0)
+        root.pack_end(footer, False, False, 0)
+
+        self.busy = False
+        self.pulse_id = None
+        GLib.idle_add(self.start_check)
+
+    def _clear_pkgs(self):
+        for child in self.pkg_box.get_children():
+            self.pkg_box.remove(child)
+
+    def _add_pkg_row(self, name, info, is_nos=False):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.get_style_context().add_class("pkg-row")
+        tag = "NOS Core" if is_nos else "System / App"
+        n_lbl = Gtk.Label(label=f"[{tag}]  {name}", xalign=0)
+        n_lbl.get_style_context().add_class("pkg-name")
+        v_lbl = Gtk.Label(label=info, xalign=1)
+        v_lbl.get_style_context().add_class("pkg-ver")
+        row.pack_start(n_lbl, True, True, 0)
+        row.pack_end(v_lbl, False, False, 0)
+        self.pkg_box.pack_start(row, False, False, 0)
+
+    def _append_log(self, line):
+        end = self.log_buf.get_end_iter()
+        self.log_buf.insert(end, line)
+        return False
+
+    def _set_busy(self, busy, status=None):
+        self.busy = busy
+        self.check_btn.set_sensitive(not busy)
+        if status:
+            self.status_lbl.set_text(status)
+        if busy:
+            self.pbar.show()
+            if not self.pulse_id:
+                self.pulse_id = GLib.timeout_add(90, lambda: (self.pbar.pulse(), self.busy)[1])
+        else:
+            if self.pulse_id:
+                GLib.source_remove(self.pulse_id)
+                self.pulse_id = None
+            self.pbar.hide()
+
+    def start_check(self):
+        if self.busy:
+            return False
+        self._set_busy(True, "Checking https://nos.nsykat.com/apt/ and Debian mirrors...")
+        self.install_btn.set_sensitive(False)
+        self._clear_pkgs()
+        threading.Thread(target=self._check_worker, daemon=True).start()
+        return False
+
+    def _check_worker(self):
+        # Refresh apt lists (passwordless sudo rule or pkexec fallback)
+        rc = subprocess.call(["sudo", "-n", "/usr/bin/apt-get", "update", "-qq"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if rc != 0:
+            subprocess.call(["pkexec", "/usr/bin/apt-get", "update", "-qq"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        pkgs = []
+        seen = set()
+        nos_cur = get_nos_version()
+        try:
+            pol = subprocess.check_output(["apt-cache", "policy", "nos-desktop"], text=True, stderr=subprocess.DEVNULL)
+            m_cand = re.search(r"Candidate:\s+(\S+)", pol)
+            if m_cand and m_cand.group(1) != "(none)":
+                cand = m_cand.group(1)
+                if subprocess.call(["dpkg", "--compare-versions", cand, "gt", nos_cur]) == 0:
+                    pkgs.append(("nos-desktop", f"{nos_cur} → {cand}"))
+                    seen.add("nos-desktop")
+        except Exception:
+            pass
+
+        out = subprocess.check_output(
+            ["apt-get", "-s", "-o", "Debug::NoLocking=true", "upgrade"],
+            text=True,
+            stderr=subprocess.STDOUT,
+        )
+        for line in out.splitlines():
+            m = re.match(r"^Inst\s+(\S+)\s+\[([^\]]+)\]\s+\(([^\s\)]+)", line)
+            if m and m.group(1) not in seen:
+                pkgs.append((m.group(1), f"{m.group(2)} → {m.group(3)}"))
+                seen.add(m.group(1))
+            else:
+                m2 = re.match(r"^Inst\s+(\S+)\s+\(([^\s\)]+)", line)
+                if m2 and m2.group(1) not in seen:
+                    pkgs.append((m2.group(1), f"New → {m2.group(2)}"))
+                    seen.add(m2.group(1))
+
+        # Sort NOS packages first
+        pkgs.sort(key=lambda p: (0 if p[0].startswith("nos-") else 1, p[0]))
+        GLib.idle_add(self._finish_check, pkgs)
+
+    def _finish_check(self, pkgs):
+        self._set_busy(False)
+        self._clear_pkgs()
+        if not pkgs:
+            self.status_lbl.set_text("Your NOS 1.0 system is up to date.")
+            lbl = Gtk.Label(label="No pending updates found.", xalign=0)
+            lbl.get_style_context().add_class("sub")
+            self.pkg_box.pack_start(lbl, False, False, 4)
+            self.install_btn.set_sensitive(False)
+        else:
+            self.status_lbl.set_text(f"{len(pkgs)} update(s) ready to install.")
+            for name, ver in pkgs:
+                self._add_pkg_row(name, ver, is_nos=name.startswith("nos-"))
+            self.install_btn.set_sensitive(True)
+        self.pkg_box.show_all()
+        return False
+
+    def start_install(self):
+        if self.busy:
+            return
+        self._set_busy(True, "Installing updates (do not power off)...")
+        self.install_btn.set_sensitive(False)
+        self.log_exp.set_expanded(True)
+        threading.Thread(target=self._install_worker, daemon=True).start()
+
+    def _install_worker(self):
+        proc = subprocess.Popen(
+            ["pkexec", "/usr/local/bin/nos-updater-apply"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        for line in proc.stdout:
+            GLib.idle_add(self._append_log, line)
+        rc = proc.wait()
+        GLib.idle_add(self._finish_install, rc)
+
+    def _finish_install(self, rc):
+        self._set_busy(False)
+        self.title_lbl.set_text(f"NOS {get_nos_version()} • System Updates")
+        if rc == 0:
+            self.status_lbl.set_text("All updates installed successfully!")
+            self._clear_pkgs()
+            lbl = Gtk.Label(label="NOS is now up to date.", xalign=0)
+            lbl.get_style_context().add_class("sub")
+            self.pkg_box.pack_start(lbl, False, False, 4)
+            self.pkg_box.show_all()
+            if os.path.exists("/var/run/reboot-required"):
+                self.reboot_btn.show()
+                self.status_lbl.set_text("Updates installed — restart recommended.")
+        else:
+            self.status_lbl.set_text(f"Update exited with code {rc}. Check Details Log.")
+            self.install_btn.set_sensitive(True)
+        return False
+
+
+if __name__ == "__main__":
+    win = NOSUpdaterWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
