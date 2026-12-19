@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-# NOS 1.0 - macOS Tahoe/Sonoma Frosted-Glass Desktop Widgets (Monthly Calendar + Live Weather)
-# Placed cleanly at Top-Right so top-left Desktop files/screenshots remain unobstructed.
-# Supports dragging to reposition & right-click quick menu (~9 MB RAM).
+# NOS 1.0 - macOS Tahoe/Sonoma Frosted-Glass Desktop Widgets
+# Two independent widgets at Top-Right: Monthly Calendar + Live Weather Card.
+# Each widget can be dragged independently and remembers its position (~10 MB RAM).
 
 import os
 import sys
 import json
-import time
 import calendar
 import datetime
 import threading
@@ -17,14 +16,39 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib
 
-POS_FILE = os.path.expanduser("~/.config/nos-widgets.pos")
+CAL_POS_FILE = os.path.expanduser("~/.config/nos-widget-cal.pos")
+WEATHER_POS_FILE = os.path.expanduser("~/.config/nos-widget-weather.pos")
+
+WMO_CONDITIONS = {
+    0: "Clear Sky",
+    1: "Mainly Clear",
+    2: "Partly Cloudy",
+    3: "Overcast",
+    45: "Foggy",
+    48: "Haze",
+    51: "Light Drizzle",
+    53: "Drizzle",
+    55: "Dense Drizzle",
+    61: "Light Rain",
+    63: "Rain",
+    65: "Heavy Rain",
+    71: "Light Snow",
+    73: "Snow",
+    75: "Heavy Snow",
+    80: "Rain Showers",
+    81: "Showers",
+    82: "Heavy Showers",
+    95: "Thunderstorm",
+    96: "Thunderstorm",
+    99: "Thunderstorm",
+}
 
 CSS = b"""
 window {
     background-color: transparent;
 }
 .widget-shell {
-    background-color: rgba(16, 22, 38, 0.62);
+    background-color: rgba(16, 22, 38, 0.64);
     border: 1px solid rgba(195, 225, 255, 0.22);
     border-radius: 22px;
     padding: 14px 16px;
@@ -77,9 +101,15 @@ window {
 """
 
 
-class NOSDesktopWidgets(Gtk.Window):
-    def __init__(self):
-        super().__init__(title="NOS Desktop Widgets")
+class BaseWidgetWindow(Gtk.Window):
+    def __init__(self, title, pos_file, default_offset_x, default_y, on_reset_all):
+        super().__init__(title=title)
+        self.pos_file = pos_file
+        self.default_offset_x = default_offset_x
+        self.default_y = default_y
+        self.on_reset_all = on_reset_all
+        self.positioned = False
+
         self.set_decorated(False)
         self.set_resizable(False)
         self.set_keep_below(True)
@@ -95,61 +125,10 @@ class NOSDesktopWidgets(Gtk.Window):
             self.set_visual(visual)
         self.set_app_paintable(True)
 
-        provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-
-        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
-        outer.get_style_context().add_class("widget-shell")
-        self.add(outer)
-
-        # Left: Monthly Calendar Grid
-        self.cal_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        outer.pack_start(self.cal_box, False, False, 0)
-        self.month_lbl = Gtk.Label(xalign=0)
-        self.month_lbl.get_style_context().add_class("month-hdr")
-        self.cal_box.pack_start(self.month_lbl, False, False, 2)
-
-        self.cal_grid = Gtk.Grid(column_spacing=4, row_spacing=2)
-        self.cal_box.pack_start(self.cal_grid, False, False, 0)
-
-        vsep = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
-        outer.pack_start(vsep, False, False, 2)
-
-        # Right: Live Weather Card
-        w_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        w_box.set_size_request(136, -1)
-        outer.pack_start(w_box, True, True, 0)
-
-        self.city_lbl = Gtk.Label(label="Dhaka ↗", xalign=0)
-        self.city_lbl.get_style_context().add_class("city-lbl")
-        w_box.pack_start(self.city_lbl, False, False, 0)
-
-        self.temp_lbl = Gtk.Label(label="26°", xalign=0)
-        self.temp_lbl.get_style_context().add_class("temp-lbl")
-        w_box.pack_start(self.temp_lbl, False, False, 0)
-
-        self.cond_lbl = Gtk.Label(label="Sunny • Clear", xalign=0)
-        self.cond_lbl.get_style_context().add_class("cond-lbl")
-        w_box.pack_start(self.cond_lbl, False, False, 2)
-
-        self.hl_lbl = Gtk.Label(label="H:30°  L:21°", xalign=0)
-        self.hl_lbl.get_style_context().add_class("hl-lbl")
-        w_box.pack_start(self.hl_lbl, False, False, 0)
-
-        self.positioned = False
-        self.build_calendar()
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
         self.connect("button-press-event", self.on_button_press)
         self.connect("configure-event", self.on_configure)
         self.connect("realize", self.position_widget)
-
-        # Refresh calendar every 5 minutes and weather every 20 minutes asynchronously
-        GLib.timeout_add_seconds(300, self.build_calendar)
-        GLib.timeout_add_seconds(1200, self.trigger_weather_fetch)
-        GLib.timeout_add_seconds(2, self.trigger_weather_fetch_once)
 
     def _enable_pos_save(self):
         self.positioned = True
@@ -160,11 +139,11 @@ class NOSDesktopWidgets(Gtk.Window):
         mon = disp.get_primary_monitor() or disp.get_monitor(0)
         geom = mon.get_geometry()
         req = self.get_preferred_size()[1]
-        w = max(req.width, 320)
+        w = max(req.width, 160)
         h = max(req.height, 140)
-        if os.path.exists(POS_FILE):
+        if os.path.exists(self.pos_file):
             try:
-                px, py = [int(v) for v in open(POS_FILE, "r", encoding="utf-8").read().strip().split(",")]
+                px, py = [int(v) for v in open(self.pos_file, "r", encoding="utf-8").read().strip().split(",")]
                 px = max(geom.x + 8, min(px, geom.x + geom.width - w - 8))
                 py = max(geom.y + 34, min(py, geom.y + geom.height - h - 76))
                 self.move(px, py)
@@ -172,15 +151,14 @@ class NOSDesktopWidgets(Gtk.Window):
                 return
             except Exception:
                 pass
-        # Top-Right placement keeps top-left Desktop icons/screenshots and wallpaper logo 100% clear
-        self.move(geom.x + geom.width - w - 24, geom.y + 44)
+        self.move(geom.x + geom.width - self.default_offset_x, geom.y + self.default_y)
         GLib.timeout_add(400, self._enable_pos_save)
 
     def on_configure(self, _win, event):
         if self.positioned and (event.x > 0 or event.y > 0):
             try:
-                os.makedirs(os.path.dirname(POS_FILE), exist_ok=True)
-                with open(POS_FILE, "w", encoding="utf-8") as f:
+                os.makedirs(os.path.dirname(self.pos_file), exist_ok=True)
+                with open(self.pos_file, "w", encoding="utf-8") as f:
                     f.write(f"{event.x},{event.y}")
             except Exception:
                 pass
@@ -192,11 +170,11 @@ class NOSDesktopWidgets(Gtk.Window):
             return True
         if event.button == 3:
             menu = Gtk.Menu()
-            m_reset = Gtk.MenuItem(label="Reset to Top-Right")
-            m_reset.connect("activate", self._reset_pos)
+            m_reset = Gtk.MenuItem(label="Reset Widget Positions")
+            m_reset.connect("activate", lambda *_: self.on_reset_all())
             m_dock = Gtk.MenuItem(label="Desktop and Dock Settings...")
             m_dock.connect("activate", lambda *_: subprocess.Popen(["/usr/local/bin/nos-dock-settings"]))
-            m_hide = Gtk.MenuItem(label="Hide Widget")
+            m_hide = Gtk.MenuItem(label="Hide Widgets")
             m_hide.connect("activate", lambda *_: Gtk.main_quit())
             for item in (m_reset, m_dock, m_hide):
                 menu.append(item)
@@ -205,14 +183,23 @@ class NOSDesktopWidgets(Gtk.Window):
             return True
         return False
 
-    def _reset_pos(self, *_args):
-        if os.path.exists(POS_FILE):
-            os.remove(POS_FILE)
-        self.position_widget()
 
-    def trigger_weather_fetch_once(self):
-        self.trigger_weather_fetch()
-        return False
+class CalendarWidget(BaseWidgetWindow):
+    def __init__(self, on_reset_all):
+        super().__init__("NOS Calendar Widget", CAL_POS_FILE, 386, 44, on_reset_all)
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        shell.get_style_context().add_class("widget-shell")
+        self.add(shell)
+
+        self.month_lbl = Gtk.Label(xalign=0)
+        self.month_lbl.get_style_context().add_class("month-hdr")
+        shell.pack_start(self.month_lbl, False, False, 2)
+
+        self.cal_grid = Gtk.Grid(column_spacing=4, row_spacing=2)
+        shell.pack_start(self.cal_grid, False, False, 0)
+
+        self.build_calendar()
+        GLib.timeout_add_seconds(300, self.build_calendar)
 
     def build_calendar(self):
         for child in self.cal_grid.get_children():
@@ -220,42 +207,96 @@ class NOSDesktopWidgets(Gtk.Window):
         today = datetime.date.today()
         self.month_lbl.set_text(today.strftime("%B %Y").upper())
 
-        cal = calendar.Calendar(firstweekday=6)  # Sunday first like macOS widget
-        dows = ["S", "M", "T", "W", "T", "F", "S"]
-        for c, d in enumerate(dows):
+        cal = calendar.Calendar(firstweekday=6)
+        for c, d in enumerate(["S", "M", "T", "W", "T", "F", "S"]):
             lbl = Gtk.Label(label=d)
             lbl.get_style_context().add_class("dow-lbl")
             self.cal_grid.attach(lbl, c, 0, 1, 1)
 
-        weeks = cal.monthdayscalendar(today.year, today.month)
-        for r, week in enumerate(weeks, start=1):
+        for r, week in enumerate(cal.monthdayscalendar(today.year, today.month), start=1):
             for c, day in enumerate(week):
-                txt = str(day) if day != 0 else ""
-                lbl = Gtk.Label(label=txt)
-                if day == today.day:
-                    lbl.get_style_context().add_class("today-lbl")
-                else:
-                    lbl.get_style_context().add_class("day-lbl")
+                lbl = Gtk.Label(label=str(day) if day != 0 else "")
+                lbl.get_style_context().add_class("today-lbl" if day == today.day else "day-lbl")
                 self.cal_grid.attach(lbl, c, r, 1, 1)
         self.cal_grid.show_all()
         return True
 
+
+class WeatherWidget(BaseWidgetWindow):
+    def __init__(self, on_reset_all):
+        super().__init__("NOS Weather Widget", WEATHER_POS_FILE, 186, 44, on_reset_all)
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        shell.get_style_context().add_class("widget-shell")
+        shell.set_size_request(164, -1)
+        self.add(shell)
+
+        self.city_lbl = Gtk.Label(label="Dhaka ↗", xalign=0)
+        self.city_lbl.get_style_context().add_class("city-lbl")
+        shell.pack_start(self.city_lbl, False, False, 0)
+
+        self.temp_lbl = Gtk.Label(label="26°C", xalign=0)
+        self.temp_lbl.get_style_context().add_class("temp-lbl")
+        shell.pack_start(self.temp_lbl, False, False, 0)
+
+        self.cond_lbl = Gtk.Label(label="Clear Sky", xalign=0)
+        self.cond_lbl.get_style_context().add_class("cond-lbl")
+        shell.pack_start(self.cond_lbl, False, False, 2)
+
+        self.hl_lbl = Gtk.Label(label="H:30°  L:21°", xalign=0)
+        self.hl_lbl.get_style_context().add_class("hl-lbl")
+        shell.pack_start(self.hl_lbl, False, False, 0)
+
+        GLib.timeout_add_seconds(1200, self.trigger_weather_fetch)
+        GLib.timeout_add_seconds(2, self.trigger_weather_fetch_once)
+
+    def trigger_weather_fetch_once(self):
+        self.trigger_weather_fetch()
+        return False
+
     def trigger_weather_fetch(self):
-        t = threading.Thread(target=self._fetch_weather_worker, daemon=True)
-        t.start()
+        threading.Thread(target=self._fetch_weather_worker, daemon=True).start()
         return True
 
     def _fetch_weather_worker(self):
+        # Primary: accurate city name from IP geolocation + Open-Meteo live weather
         try:
-            req = urllib.request.Request(
-                "https://wttr.in/?format=j1",
-                headers={"User-Agent": "curl/7.88"}
+            loc_req = urllib.request.Request(
+                "http://ip-api.com/json/?fields=status,city,regionName,lat,lon",
+                headers={"User-Agent": "NOS/1.0"},
             )
+            with urllib.request.urlopen(loc_req, timeout=5) as resp:
+                loc = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if loc.get("status") == "success" and loc.get("lat") is not None:
+                city = loc.get("city") or loc.get("regionName") or "Local"
+                lat, lon = loc["lat"], loc["lon"]
+                w_url = (
+                    f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+                    "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto"
+                )
+                with urllib.request.urlopen(urllib.request.Request(w_url, headers={"User-Agent": "NOS/1.0"}), timeout=5) as wr:
+                    wd = json.loads(wr.read().decode("utf-8", errors="ignore"))
+                cur = wd["current"]
+                daily = wd["daily"]
+                temp_c = round(float(cur["temperature_2m"]))
+                code = int(cur.get("weather_code", 0))
+                desc = WMO_CONDITIONS.get(code, "Clear")
+                max_c = round(float(daily["temperature_2m_max"][0]))
+                min_c = round(float(daily["temperature_2m_min"][0]))
+                GLib.idle_add(self._apply_weather, city, temp_c, desc, max_c, min_c)
+                return
+        except Exception:
+            pass
+
+        # Fallback: wttr.in preferring region/city over tiny neighborhood areaName
+        try:
+            req = urllib.request.Request("https://wttr.in/?format=j1", headers={"User-Agent": "curl/7.88"})
             with urllib.request.urlopen(req, timeout=5) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
             cur = data["current_condition"][0]
             area = data.get("nearest_area", [{}])[0]
-            city = area.get("areaName", [{}])[0].get("value", "Local")
+            region = area.get("region", [{}])[0].get("value", "")
+            area_name = area.get("areaName", [{}])[0].get("value", "Local")
+            city = region or area_name
             temp_c = cur.get("temp_C", "26")
             desc = cur.get("weatherDesc", [{}])[0].get("value", "Clear")
             w0 = data.get("weather", [{}])[0]
@@ -268,19 +309,43 @@ class NOSDesktopWidgets(Gtk.Window):
     def _apply_weather(self, city, temp_c, desc, max_c, min_c):
         self.city_lbl.set_text(f"{city} ↗")
         self.temp_lbl.set_text(f"{temp_c}°C")
-        self.cond_lbl.set_text(desc[:20])
+        self.cond_lbl.set_text(str(desc)[:20])
         self.hl_lbl.set_text(f"H:{max_c}°  L:{min_c}°")
         return False
 
 
-if __name__ == "__main__":
+def main():
     if "--toggle" in sys.argv:
-        # Toggle running widget instance
         res = subprocess.call(["pgrep", "-f", "python3 /usr/local/bin/nos-widgets"], stdout=subprocess.DEVNULL)
         if res == 0:
             subprocess.call(["pkill", "-f", "python3 /usr/local/bin/nos-widgets"])
             sys.exit(0)
-    win = NOSDesktopWidgets()
-    win.connect("destroy", Gtk.main_quit)
-    win.show_all()
+
+    provider = Gtk.CssProvider()
+    provider.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+
+    widgets = []
+
+    def reset_all():
+        for pf in (CAL_POS_FILE, WEATHER_POS_FILE):
+            if os.path.exists(pf):
+                os.remove(pf)
+        for w in widgets:
+            w.position_widget()
+
+    cal_win = CalendarWidget(reset_all)
+    weather_win = WeatherWidget(reset_all)
+    widgets.extend([cal_win, weather_win])
+
+    for w in widgets:
+        w.connect("destroy", Gtk.main_quit)
+        w.show_all()
+
     Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

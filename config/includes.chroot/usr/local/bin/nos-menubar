@@ -1,122 +1,172 @@
-#!/bin/sh
-# NOS 1.0 - Working macOS Top Menu Bar Dropdowns (Finder, File, Edit, View, Go, Window, Help)
+#!/usr/bin/env python3
+# NOS 1.0 - macOS Top Menu Bar Dropdowns (File, Edit, View, Go, Window, Help)
+# Uses a crisp GTK3 dark-glass popup menu aligned directly under the Tint2 top bar.
 
-MENU="${1:-finder}"
-XPOS=48
+import os
+import sys
+import subprocess
+import gi
 
-case "$MENU" in
-    finder) XPOS=44 ;;
-    file)   XPOS=100 ;;
-    edit)   XPOS=140 ;;
-    view)   XPOS=182 ;;
-    go)     XPOS=228 ;;
-    window) XPOS=264 ;;
-    help)   XPOS=330 ;;
-esac
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
 
-CFG_TMP="/tmp/nos-menubar-$(id -u).jgmenurc"
-cat << EOF > "$CFG_TMP"
-stay_alive = 0
-tint2_look = 0
-position_mode = fixed
-menu_margin_x = $XPOS
-menu_margin_y = 30
-menu_width = 230
-menu_padding_top = 6
-menu_padding_right = 6
-menu_padding_bottom = 6
-menu_padding_left = 6
-menu_radius = 12
-menu_border = 1
-menu_halign = left
-menu_valign = top
-item_height = 27
-item_padding_x = 8
-item_radius = 7
-font = Inter 9.5
-icon_size = 18
-icon_theme = WhiteSur-dark
-color_menu_bg = #131929 93
-color_menu_border = #c8e1ff 26
-color_norm_fg = #f0f4fc 100
-color_sel_bg = #2563eb 100
-color_sel_fg = #ffffff 100
-EOF
-
-gen_csv() {
-    case "$MENU" in
-        finder)
-            cat << 'EOF'
-About Finder,/usr/local/bin/nos-about,system-file-manager
-^sep()
-Desktop and Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
-Settings...,pcmanfm --show-pref,preferences-system
-Desktop Preferences...,pcmanfm --desktop-pref,user-desktop
-^sep()
-Open Trash,pcmanfm trash:///,user-trash
-Hide All Windows,wmctrl -k on,preferences-desktop
-EOF
-            ;;
-        file)
-            cat << 'EOF'
-New Finder Window,pcmanfm,folder-new
-New Folder on Desktop,sh -c 'mkdir -p "$HOME/Desktop/New Folder $(date +%H-%M-%S)"',folder
-^sep()
-Take Screenshot...,/usr/local/bin/nos-capture,camera-photo
-Record Screen...,/usr/local/bin/nos-capture,media-record
-^sep()
-Open Terminal,lxterminal,utilities-terminal
-EOF
-            ;;
-        edit)
-            cat << 'EOF'
-Instant Screenshot to Clipboard,/usr/local/bin/nos-capture --quick,edit-copy
-^sep()
-Input Sources (EN / Bangla)...,/usr/local/bin/nos-kbd --menu,preferences-desktop-locale
-Appearance and Themes...,lxappearance,preferences-desktop-theme
-EOF
-            ;;
-        view)
-            cat << 'EOF'
-Toggle Desktop Widgets,/usr/local/bin/nos-widgets --toggle,office-calendar
-Desktop and Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
-Open Launchpad Grid,/usr/local/bin/nos-launchpad,/usr/share/pixmaps/nos-launchpad.svg
-^sep()
-System Monitor...,/usr/local/bin/nos-monitor,utilities-system-monitor
-Control Center...,/usr/local/bin/nos-control-center,preferences-system
-EOF
-            ;;
-        go)
-            cat << 'EOF'
-Desktop,pcmanfm ~/Desktop,user-desktop
-Documents,pcmanfm ~/Documents,folder-documents
-Downloads,pcmanfm ~/Downloads,folder-download
-Home,pcmanfm ~,user-home
-Pictures,pcmanfm ~/Pictures,folder-pictures
-Videos,pcmanfm ~/Videos,folder-videos
-^sep()
-Applications,/usr/local/bin/nos-launchpad,/usr/share/pixmaps/nos-launchpad.svg
-Utilities (System Monitor),/usr/local/bin/nos-monitor,utilities-system-monitor
-Software Center,/usr/local/bin/nos-software-center,system-software-install
-EOF
-            ;;
-        window)
-            cat << 'EOF'
-Show Desktop,wmctrl -k on,user-desktop
-Restore Windows,wmctrl -k off,preferences-system-windows
-^sep()
-System Activity Monitor,/usr/local/bin/nos-monitor,utilities-system-monitor
-EOF
-            ;;
-        help)
-            cat << 'EOF'
-About This NOS,/usr/local/bin/nos-about,/usr/share/pixmaps/nos-logo.png
-NOS Welcome Guide,/usr/local/bin/nos-welcome,help-about
-^sep()
-Install Apps (Software Center),/usr/local/bin/nos-software-center,system-software-install
-EOF
-            ;;
-    esac
+XPOS_MAP = {
+    "finder": 38,
+    "file": 38,
+    "edit": 72,
+    "view": 108,
+    "go": 148,
+    "window": 178,
+    "help": 238,
 }
 
-gen_csv | jgmenu --simple --config-file="$CFG_TMP"
+MENUS = {
+    "finder": [
+        ("About NOS", ["/usr/local/bin/nos-about"], "system-file-manager"),
+        None,
+        ("Desktop and Dock Settings...", ["/usr/local/bin/nos-dock-settings"], "preferences-desktop"),
+        ("File Manager Preferences...", ["pcmanfm", "--show-pref"], "preferences-system"),
+        ("Desktop Preferences...", ["pcmanfm", "--desktop-pref"], "user-desktop"),
+        None,
+        ("Open Trash", ["pcmanfm", "trash:///"], "user-trash"),
+        ("Hide All Windows", ["wmctrl", "-k", "on"], "preferences-desktop"),
+    ],
+    "file": [
+        ("New Finder Window", ["pcmanfm"], "folder-new"),
+        ("New Folder on Desktop", ["sh", "-c", 'mkdir -p "$HOME/Desktop/New Folder $(date +%H-%M-%S)"'], "folder"),
+        None,
+        ("Take Screenshot...", ["/usr/local/bin/nos-capture"], "camera-photo"),
+        ("Record Screen...", ["/usr/local/bin/nos-capture"], "media-record"),
+        None,
+        ("Open Terminal", ["lxterminal"], "utilities-terminal"),
+    ],
+    "edit": [
+        ("Instant Screenshot to Clipboard", ["/usr/local/bin/nos-capture", "--quick"], "edit-copy"),
+        None,
+        ("Input Sources (EN / Bangla)...", ["/usr/local/bin/nos-kbd", "--menu"], "preferences-desktop-locale"),
+        ("Appearance and Themes...", ["lxappearance"], "preferences-desktop-theme"),
+    ],
+    "view": [
+        ("Toggle Desktop Widgets", ["/usr/local/bin/nos-widgets", "--toggle"], "office-calendar"),
+        ("Desktop and Dock Settings...", ["/usr/local/bin/nos-dock-settings"], "preferences-desktop"),
+        ("Open Launchpad Grid", ["/usr/local/bin/nos-launchpad"], "view-app-grid-symbolic"),
+        None,
+        ("System Monitor...", ["/usr/local/bin/nos-monitor"], "utilities-system-monitor"),
+        ("Control Center...", ["/usr/local/bin/nos-control-center"], "preferences-system"),
+    ],
+    "go": [
+        ("Desktop", ["pcmanfm", os.path.expanduser("~/Desktop")], "user-desktop"),
+        ("Documents", ["pcmanfm", os.path.expanduser("~/Documents")], "folder-documents"),
+        ("Downloads", ["pcmanfm", os.path.expanduser("~/Downloads")], "folder-download"),
+        ("Home", ["pcmanfm", os.path.expanduser("~")], "user-home"),
+        ("Pictures", ["pcmanfm", os.path.expanduser("~/Pictures")], "folder-pictures"),
+        ("Videos", ["pcmanfm", os.path.expanduser("~/Videos")], "folder-videos"),
+        None,
+        ("Applications", ["/usr/local/bin/nos-launchpad"], "view-app-grid-symbolic"),
+        ("Utilities (System Monitor)", ["/usr/local/bin/nos-monitor"], "utilities-system-monitor"),
+        ("Software Center", ["/usr/local/bin/nos-software-center"], "system-software-install"),
+    ],
+    "window": [
+        ("Show Desktop", ["wmctrl", "-k", "on"], "user-desktop"),
+        ("Restore Windows", ["wmctrl", "-k", "off"], "preferences-system-windows"),
+        None,
+        ("System Activity Monitor", ["/usr/local/bin/nos-monitor"], "utilities-system-monitor"),
+    ],
+    "help": [
+        ("About This NOS", ["/usr/local/bin/nos-about"], "dialog-information"),
+        ("NOS Welcome Guide", ["/usr/local/bin/nos-welcome"], "help-about"),
+        None,
+        ("Install Apps (Software Center)", ["/usr/local/bin/nos-software-center"], "system-software-install"),
+    ],
+}
+
+CSS = b"""
+menu {
+    background-color: #131929;
+    border: 1px solid rgba(200, 225, 255, 0.25);
+    border-radius: 10px;
+    padding: 5px;
+}
+menuitem {
+    color: #f0f4fc;
+    background-color: transparent;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: Inter, sans-serif;
+    font-size: 9.5pt;
+}
+menuitem label {
+    color: #f0f4fc;
+}
+menuitem:hover {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+menuitem:hover label {
+    color: #ffffff;
+}
+separator {
+    background-color: rgba(200, 225, 255, 0.14);
+    min-height: 1px;
+    margin: 4px 6px;
+}
+"""
+
+
+def main():
+    key = sys.argv[1] if len(sys.argv) > 1 else "file"
+    if key not in MENUS:
+        key = "file"
+    xpos = XPOS_MAP.get(key, 38)
+
+    provider = Gtk.CssProvider()
+    provider.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+
+    menu = Gtk.Menu()
+    theme = Gtk.IconTheme.get_default()
+
+    for entry in MENUS[key]:
+        if entry is None:
+            menu.append(Gtk.SeparatorMenuItem())
+            continue
+        label, cmd, icon_name = entry
+        item = Gtk.MenuItem()
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        if icon_name and theme.has_icon(icon_name):
+            img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU)
+            box.pack_start(img, False, False, 0)
+        lbl = Gtk.Label(label=label, xalign=0)
+        box.pack_start(lbl, True, True, 0)
+        item.add(box)
+        item.connect("activate", lambda _w, c=cmd: subprocess.Popen(c))
+        menu.append(item)
+
+    menu.connect("deactivate", lambda *_: Gtk.main_quit())
+    menu.show_all()
+
+    rect = Gdk.Rectangle()
+    rect.x = xpos
+    rect.y = 28
+    rect.width = 1
+    rect.height = 1
+
+    # Hidden anchor window at (0, 0) so popup_at_rect places menu cleanly at (xpos, 28)
+    anchor = Gtk.Window(type=Gtk.WindowType.POPUP)
+    anchor.set_default_size(1, 1)
+    anchor.move(0, 0)
+    anchor.show()
+    menu.popup_at_rect(
+        anchor.get_window(),
+        rect,
+        Gdk.Gravity.NORTH_WEST,
+        Gdk.Gravity.NORTH_WEST,
+        None,
+    )
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

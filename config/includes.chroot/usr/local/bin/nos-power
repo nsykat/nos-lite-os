@@ -1,24 +1,180 @@
-#!/bin/sh
-# NOS 1.0 Lite - macOS-Style Power & Session Dialog (Turn Off / Restart / Sleep / Lock / Log Out)
+#!/usr/bin/env python3
+# NOS 1.0 - macOS Frosted-Glass Power & Session Dialog
+# Replaces Rofi beige list with a dark-glass macOS Sonoma/Tahoe Power Menu.
 
-CHOICE=$(printf "Shut Down\0icon\x1fsystem-shutdown\nRestart\0icon\x1fsystem-reboot\nSleep / Suspend\0icon\x1fsystem-suspend\nLock / Switch User\0icon\x1fsystem-lock-screen\nLog Out\0icon\x1fsystem-log-out\n" | \
-    rofi -dmenu -i -p "Power" \
-    -theme-str 'window { width: 320px; } listview { lines: 5; } inputbar { children: [ prompt ]; }')
+import os
+import subprocess
+import gi
 
-case "$CHOICE" in
-    "Shut Down")
-        systemctl poweroff -i || loginctl poweroff || sudo poweroff
-        ;;
-    "Restart")
-        systemctl reboot -i || loginctl reboot || sudo reboot
-        ;;
-    "Sleep / Suspend")
-        systemctl suspend -i || loginctl suspend
-        ;;
-    "Lock / Switch User")
-        dm-tool switch-to-greeter || xset dpms force off
-        ;;
-    "Log Out")
-        /usr/local/bin/nos-logout
-        ;;
-esac
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+CSS = b"""
+window {
+    background-color: transparent;
+}
+.power-shell {
+    background-color: rgba(15, 20, 34, 0.94);
+    border: 1px solid rgba(195, 225, 255, 0.22);
+    border-radius: 18px;
+    padding: 16px;
+}
+.power-title {
+    color: #f8fafc;
+    font-family: Inter, sans-serif;
+    font-weight: 700;
+    font-size: 12pt;
+}
+.power-sub {
+    color: #94a3b8;
+    font-family: Inter, sans-serif;
+    font-size: 8.8pt;
+}
+button.act-btn {
+    background-image: none;
+    background-color: rgba(30, 39, 62, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 11px;
+    padding: 9px 12px;
+}
+button.act-btn:hover, button.act-btn:focus {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+}
+button.act-danger:hover, button.act-danger:focus {
+    background-color: #dc2626;
+    border-color: #f87171;
+}
+.act-lbl {
+    color: #f8fafc;
+    font-family: Inter, sans-serif;
+    font-weight: 600;
+    font-size: 10pt;
+}
+.act-hint {
+    color: #94a3b8;
+    font-family: Inter, sans-serif;
+    font-size: 8.3pt;
+}
+button.cancel-btn {
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px;
+    padding: 6px 14px;
+    font-family: Inter, sans-serif;
+    font-weight: 600;
+    font-size: 9pt;
+}
+button.cancel-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+"""
+
+ACTIONS = [
+    ("Shut Down", "Power off your computer completely", "system-shutdown", "systemctl poweroff -i || loginctl poweroff || sudo poweroff", True),
+    ("Restart", "Reboot into NOS 1.0", "system-reboot", "systemctl reboot -i || loginctl reboot || sudo reboot", False),
+    ("Sleep / Suspend", "Save session in low-power state", "system-suspend", "systemctl suspend -i || loginctl suspend", False),
+    ("Lock / Switch User", "Lock screen and switch account", "system-lock-screen", "dm-tool switch-to-greeter || xset dpms force off", False),
+    ("Log Out", "End current desktop session", "system-log-out", "/usr/local/bin/nos-logout", False),
+]
+
+
+class NOSPowerDialog(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Power & Session")
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_default_size(340, -1)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        shell.get_style_context().add_class("power-shell")
+        self.add(shell)
+
+        # Header
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        if os.path.exists("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                from gi.repository import GdkPixbuf
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 26, 26, True)
+                hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            except Exception:
+                pass
+        hdr_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        t_lbl = Gtk.Label(label="Power & Session", xalign=0)
+        t_lbl.get_style_context().add_class("power-title")
+        s_lbl = Gtk.Label(label="Choose a system action", xalign=0)
+        s_lbl.get_style_context().add_class("power-sub")
+        hdr_txt.pack_start(t_lbl, False, False, 0)
+        hdr_txt.pack_start(s_lbl, False, False, 0)
+        hdr.pack_start(hdr_txt, True, True, 0)
+        shell.pack_start(hdr, False, False, 2)
+
+        theme = Gtk.IconTheme.get_default()
+        for title, hint, icon_name, cmd, is_danger in ACTIONS:
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("act-btn")
+            if is_danger:
+                btn.get_style_context().add_class("act-danger")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            if theme.has_icon(icon_name):
+                img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
+                row.pack_start(img, False, False, 0)
+            txt_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            lbl = Gtk.Label(label=title, xalign=0)
+            lbl.get_style_context().add_class("act-lbl")
+            hl = Gtk.Label(label=hint, xalign=0)
+            hl.get_style_context().add_class("act-hint")
+            txt_box.pack_start(lbl, False, False, 0)
+            txt_box.pack_start(hl, False, False, 0)
+            row.pack_start(txt_box, True, True, 0)
+            btn.add(row)
+            btn.connect("clicked", lambda _b, c=cmd: self.run_action(c))
+            shell.pack_start(btn, False, False, 0)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cancel_btn = Gtk.Button(label="Cancel")
+        cancel_btn.get_style_context().add_class("cancel-btn")
+        cancel_btn.connect("clicked", lambda *_: Gtk.main_quit())
+        footer.pack_end(cancel_btn, False, False, 0)
+        shell.pack_start(footer, False, False, 2)
+
+        self.connect("key-press-event", self.on_key_press)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+
+    def on_key_press(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def run_action(self, cmd):
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        subprocess.Popen(["sh", "-c", cmd])
+        Gtk.main_quit()
+
+
+if __name__ == "__main__":
+    win = NOSPowerDialog()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
