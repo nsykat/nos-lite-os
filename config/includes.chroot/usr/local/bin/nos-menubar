@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # NOS 1.0 - macOS Top Menu Bar Dropdowns (File, Edit, View, Go, Window, Help)
-# Uses a crisp GTK3 dark-glass popup menu aligned directly under the Tint2 top bar.
+# Ungrabbed dark-glass popup window so clicking another top-bar menu switches in 1 click.
 
 import os
 import sys
@@ -11,13 +11,13 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk
 
 XPOS_MAP = {
-    "finder": 38,
-    "file": 38,
-    "edit": 72,
-    "view": 108,
-    "go": 148,
-    "window": 178,
-    "help": 238,
+    "finder": 36,
+    "file": 36,
+    "edit": 64,
+    "view": 96,
+    "go": 132,
+    "window": 160,
+    "help": 214,
 }
 
 MENUS = {
@@ -82,31 +82,34 @@ MENUS = {
 }
 
 CSS = b"""
-menu {
-    background-color: #131929;
-    border: 1px solid rgba(200, 225, 255, 0.25);
-    border-radius: 10px;
-    padding: 5px;
-}
-menuitem {
-    color: #f0f4fc;
+window {
     background-color: transparent;
-    border-radius: 6px;
+}
+.menu-shell {
+    background-color: rgba(19, 25, 41, 0.95);
+    border: 1px solid rgba(200, 225, 255, 0.25);
+    border-radius: 12px;
+    padding: 6px;
+}
+button.menu-item {
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    border-radius: 7px;
     padding: 5px 10px;
+}
+button.menu-item:hover, button.menu-item:focus {
+    background-color: #2563eb;
+}
+.menu-lbl {
+    color: #f0f4fc;
     font-family: Inter, sans-serif;
     font-size: 9.5pt;
 }
-menuitem label {
-    color: #f0f4fc;
-}
-menuitem:hover {
-    background-color: #2563eb;
+button.menu-item:hover .menu-lbl {
     color: #ffffff;
 }
-menuitem:hover label {
-    color: #ffffff;
-}
-separator {
+.menu-sep {
     background-color: rgba(200, 225, 255, 0.14);
     min-height: 1px;
     margin: 4px 6px;
@@ -114,60 +117,88 @@ separator {
 """
 
 
-def main():
-    key = sys.argv[1] if len(sys.argv) > 1 else "file"
-    if key not in MENUS:
-        key = "file"
-    xpos = XPOS_MAP.get(key, 38)
+class NOSMenuPopup(Gtk.Window):
+    def __init__(self, key):
+        super().__init__(title="NOS Menu")
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
 
-    provider = Gtk.CssProvider()
-    provider.load_from_data(CSS)
-    Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-    )
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
 
-    menu = Gtk.Menu()
-    theme = Gtk.IconTheme.get_default()
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
 
-    for entry in MENUS[key]:
-        if entry is None:
-            menu.append(Gtk.SeparatorMenuItem())
-            continue
-        label, cmd, icon_name = entry
-        item = Gtk.MenuItem()
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        if icon_name and theme.has_icon(icon_name):
-            img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU)
-            box.pack_start(img, False, False, 0)
-        lbl = Gtk.Label(label=label, xalign=0)
-        box.pack_start(lbl, True, True, 0)
-        item.add(box)
-        item.connect("activate", lambda _w, c=cmd: subprocess.Popen(c))
-        menu.append(item)
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        shell.get_style_context().add_class("menu-shell")
+        shell.set_size_request(220, -1)
+        self.add(shell)
 
-    menu.connect("deactivate", lambda *_: Gtk.main_quit())
-    menu.show_all()
+        theme = Gtk.IconTheme.get_default()
+        for entry in MENUS[key]:
+            if entry is None:
+                sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+                sep.get_style_context().add_class("menu-sep")
+                shell.pack_start(sep, False, False, 0)
+                continue
+            label, cmd, icon_name = entry
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("menu-item")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            if icon_name and theme.has_icon(icon_name):
+                row.pack_start(Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU), False, False, 0)
+            lbl = Gtk.Label(label=label, xalign=0)
+            lbl.get_style_context().add_class("menu-lbl")
+            row.pack_start(lbl, True, True, 0)
+            btn.add(row)
+            btn.connect("clicked", lambda _b, c=cmd: self.launch(c))
+            shell.pack_start(btn, False, False, 0)
 
-    rect = Gdk.Rectangle()
-    rect.x = xpos
-    rect.y = 28
-    rect.width = 1
-    rect.height = 1
+        xpos = XPOS_MAP.get(key, 36)
+        self.move(xpos, 28)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+        self.connect("key-press-event", self.on_key)
 
-    # Hidden anchor window at (0, 0) so popup_at_rect places menu cleanly at (xpos, 28)
-    anchor = Gtk.Window(type=Gtk.WindowType.POPUP)
-    anchor.set_default_size(1, 1)
-    anchor.move(0, 0)
-    anchor.show()
-    menu.popup_at_rect(
-        anchor.get_window(),
-        rect,
-        Gdk.Gravity.NORTH_WEST,
-        Gdk.Gravity.NORTH_WEST,
-        None,
-    )
-    Gtk.main()
+    def on_key(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def launch(self, cmd):
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        subprocess.Popen(cmd)
+        Gtk.main_quit()
 
 
 if __name__ == "__main__":
-    main()
+    # Close any existing open menu cleanly before opening the new one
+    my_pid = str(os.getpid())
+    try:
+        pids = subprocess.check_output(["pgrep", "-f", "python3 /usr/local/bin/nos-menubar"], text=True).split()
+        for p in pids:
+            if p.strip() and p.strip() != my_pid:
+                os.kill(int(p.strip()), 15)
+    except Exception:
+        pass
+
+    menu_key = sys.argv[1] if len(sys.argv) > 1 else "file"
+    if menu_key not in MENUS:
+        menu_key = "file"
+    win = NOSMenuPopup(menu_key)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    win.present()
+    Gtk.main()
