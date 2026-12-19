@@ -11,6 +11,6 @@ table.insert(alsa_monitor.rules, {
     ["session.suspend-timeout-seconds"] = 0,
     ["api.alsa.disable-batch"] = true,
     ["api.alsa.headroom"] = 2048,
-    ["api.alsa.period-size"] = 2048,
+    ["api.alsa.period-size"] = 1024,
   },
 })

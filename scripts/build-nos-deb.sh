@@ -55,13 +55,18 @@ set -e
 for HOME_DIR in /home/*; do
     [ -d "$HOME_DIR" ] || continue
     USER_NAME=$(basename "$HOME_DIR")
-    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart; do
+    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart .config/wireplumber/main.lua.d/51-nos-vm-audio.lua; do
         if [ -f "/etc/skel/$REL" ]; then
             mkdir -p "$HOME_DIR/$(dirname "$REL")"
             cp -f "/etc/skel/$REL" "$HOME_DIR/$REL"
+            chown -R "$USER_NAME:$USER_NAME" "$HOME_DIR/.config/wireplumber" 2>/dev/null || true
             chown "$USER_NAME:$USER_NAME" "$HOME_DIR/$REL" 2>/dev/null || true
         fi
     done
+    USER_UID=$(id -u "$USER_NAME" 2>/dev/null || true)
+    if [ -n "$USER_UID" ] && [ -S "/run/user/$USER_UID/bus" ]; then
+        su - "$USER_NAME" -c "XDG_RUNTIME_DIR=/run/user/$USER_UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$USER_UID/bus systemctl --user restart pipewire pipewire-pulse wireplumber" >/dev/null 2>&1 || true
+    fi
 done
 dconf update >/dev/null 2>&1 || true
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
