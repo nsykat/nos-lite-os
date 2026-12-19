@@ -13,7 +13,12 @@ rm -rf "${PKG_ROOT}" "${APT_DIR}"
 mkdir -p "${PKG_ROOT}/DEBIAN" "${APT_DIR}/pool/main/n/nos-desktop" "${APT_DIR}/dists/bookworm/main/binary-amd64"
 
 # Stage all NOS user-space files, themes, icons, WirePlumber rules & configs
-rsync -a --exclude='etc/apt/sources.list.d' --exclude='usr/share/keyrings/nos-archive-keyring.gpg' \
+# Exclude files owned by upstream Debian packages (earlyoom, zram-tools) so dpkg never conflicts
+rsync -a \
+    --exclude='etc/apt/sources.list.d' \
+    --exclude='etc/default/earlyoom' \
+    --exclude='etc/default/zramswap' \
+    --exclude='usr/share/keyrings/nos-archive-keyring.gpg' \
     config/includes.chroot/ "${PKG_ROOT}/"
 
 # Include patched gtk-window-decorator if built in /opt/nos-gwd
