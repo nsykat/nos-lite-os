@@ -143,10 +143,4 @@ fi
 
 chmod +x /etc/skel/.config/openbox/autostart || true
 [ -f /etc/sudoers.d/nos-updater ] && chmod 0440 /etc/sudoers.d/nos-updater || true
-
-# Configure official NOS 1.0 OTA update repository AFTER chroot apt hooks finish
-mkdir -p /etc/apt/sources.list.d
-cat << 'EOF' > /etc/apt/sources.list.d/nos.list
-# NOS 1.0 Official OTA Update Repository (SOFTOPARKBD)
-deb [arch=amd64,all signed-by=/usr/share/keyrings/nos-archive-keyring.gpg] https://nos.nsykat.com/apt bookworm main
-EOF
+systemctl enable nos-apt-init.service 2>/dev/null || true

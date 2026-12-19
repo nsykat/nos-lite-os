@@ -1,0 +1,12 @@
+[Unit]
+Description=NOS 1.0 Official OTA APT Repository Config
+After=local-fs.target
+ConditionPathExists=!/etc/apt/sources.list.d/nos.list
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p /etc/apt/sources.list.d && printf "# NOS 1.0 Official OTA Update Repository (SOFTOPARKBD)\ndeb [arch=amd64,all signed-by=/usr/share/keyrings/nos-archive-keyring.gpg] https://nos.nsykat.com/apt bookworm main\n" > /etc/apt/sources.list.d/nos.list'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
