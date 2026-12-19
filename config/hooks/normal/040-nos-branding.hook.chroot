@@ -67,6 +67,17 @@ if [ -d "$CAL_DIR" ] && [ -f "$BRANDING_FILE" ]; then
     sed -i -E 's/^([[:space:]]*)productIcon:.*/\1productIcon:         "nos-logo.png"/' "$BRANDING_FILE" || true
     sed -i -E 's/^([[:space:]]*)productWelcome:.*/\1productWelcome:      "nos-welcome.png"/' "$BRANDING_FILE" || true
     sed -i -E 's/^([[:space:]]*)sidebarBackground:.*/\1sidebarBackground:   "#0e1322"/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)windowExpanding:.*/\1windowExpanding:     noexpand/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)windowSize:.*/\1windowSize:          880px,560px/' "$BRANDING_FILE" || true
+
+    # Replace "Welcome to Debian GNU/Linux." and Debian references in Calamares slideshow QML
+    for QML_FILE in "$CAL_DIR"/*.qml; do
+        if [ -f "$QML_FILE" ]; then
+            sed -i 's/Welcome to Debian GNU\/Linux\./Welcome to NOS 1.0./g' "$QML_FILE" || true
+            sed -i 's/Debian GNU\/Linux/NOS 1.0/g' "$QML_FILE" || true
+            sed -i 's/Debian/NOS/g' "$QML_FILE" || true
+        fi
+    done
 
     # Validate YAML syntax of branding.desc at build time if python3-yaml is installed
     python3 -c 'import sys

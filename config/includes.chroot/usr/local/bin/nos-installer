@@ -24,6 +24,17 @@ xhost +SI:localuser:root >/dev/null 2>&1 || xhost +local:root >/dev/null 2>&1 ||
 LOG_FILE="/tmp/nos-calamares.log"
 rm -f "$LOG_FILE"
 
+# Keep Calamares at a clean centered window size instead of auto-maximizing
+(
+    for _ in 1 2 3 4 5 6; do
+        sleep 0.5
+        if wmctrl -l 2>/dev/null | grep -q "NOS 1.0 Installer"; then
+            wmctrl -r "NOS 1.0 Installer" -b remove,maximized_vert,maximized_horz -e 0,-1,-1,900,580 2>/dev/null || true
+            break
+        fi
+    done
+) >/dev/null 2>&1 &
+
 if [ "$(id -u)" -eq 0 ]; then
     env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS \
         DISPLAY="$DISP_VAL" ${XAUTH_VAL:+XAUTHORITY="$XAUTH_VAL"} \
