@@ -89,6 +89,12 @@ yaml.safe_load(open(sys.argv[1], "r", encoding="utf-8"))
 print("[NOS] Verified Calamares branding.desc YAML syntax OK")' "$BRANDING_FILE"
 fi
 
+# Prevent Calamares error code 100 when removing optional live-* packages not installed with --apt-recommends false
+if [ -f /etc/calamares/modules/packages.conf ]; then
+    sed -i -E 's/^([[:space:]]*)- remove:/\1- try_remove:/' /etc/calamares/modules/packages.conf || true
+    sed -i -E 's/^([[:space:]]*)remove:/\1try_remove:/' /etc/calamares/modules/packages.conf || true
+fi
+
 # Ensure any Debian Calamares desktop launcher uses our X11-safe /usr/local/bin/nos-installer wrapper
 for DESK_SHORTCUT in /etc/skel/Desktop/install-debian.desktop /usr/share/applications/install-debian.desktop; do
     if [ -f "$DESK_SHORTCUT" ]; then
