@@ -52,13 +52,16 @@ jobs:
           path: output/apt/
 
       - name: Deploy to nos.nsykat.com via SSH/Rsync (if configured)
-        if: ${{ secrets.NOS_DEPLOY_HOST != '' && secrets.NOS_DEPLOY_KEY != '' }}
         env:
           DEPLOY_HOST: ${{ secrets.NOS_DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.NOS_DEPLOY_USER }}
           DEPLOY_KEY: ${{ secrets.NOS_DEPLOY_KEY }}
           DEPLOY_PATH: ${{ secrets.NOS_DEPLOY_PATH }}
         run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_KEY" ]; then
+            echo "SSH deploy secrets not configured — skipping SSH upload (download nos-apt-repo artifact instead)."
+            exit 0
+          fi
           mkdir -p ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/nos_deploy
           chmod 600 ~/.ssh/nos_deploy
@@ -67,11 +70,14 @@ jobs:
           rm -f ~/.ssh/nos_deploy
 
       - name: Deploy to nos.nsykat.com via FTPS/FTP (if configured)
-        if: ${{ secrets.NOS_FTP_SERVER != '' && secrets.NOS_FTP_USER != '' && secrets.NOS_FTP_PASS != '' }}
         env:
           FTP_SERVER: ${{ secrets.NOS_FTP_SERVER }}
           FTP_USER: ${{ secrets.NOS_FTP_USER }}
           FTP_PASS: ${{ secrets.NOS_FTP_PASS }}
           FTP_PATH: ${{ secrets.NOS_FTP_PATH }}
         run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USER" ] || [ -z "$FTP_PASS" ]; then
+            echo "FTP deploy secrets not configured — skipping FTP upload."
+            exit 0
+          fi
           lftp -u "$FTP_USER","$FTP_PASS" "$FTP_SERVER" -e "set ssl:verify-certificate no; mirror -R --delete output/apt ${FTP_PATH:-/apt}; bye"
