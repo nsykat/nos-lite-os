@@ -273,21 +273,55 @@ class ProfileWindow(Gtk.Window):
                     continue
 
     def on_change_photo(self, _btn):
-        dlg = Gtk.FileChooserDialog(
+        dlg = Gtk.Dialog(
             title="Choose Profile Photo",
-            parent=self,
-            action=Gtk.FileChooserAction.OPEN,
+            transient_for=self,
+            flags=Gtk.DialogFlags.MODAL,
         )
-        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
-        dlg.add_button("Use Photo", Gtk.ResponseType.OK)
+        dlg.set_default_size(740, 440)
+        dlg.set_position(Gtk.WindowPosition.CENTER)
+
+        cancel_btn = dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        cancel_btn.get_style_context().add_class("ghost-btn")
+        use_btn = dlg.add_button("Use Photo", Gtk.ResponseType.OK)
+        use_btn.get_style_context().add_class("primary-btn")
+        dlg.set_default_response(Gtk.ResponseType.OK)
+
+        chooser = Gtk.FileChooserWidget(action=Gtk.FileChooserAction.OPEN)
+        chooser.set_hexpand(True)
+        chooser.set_vexpand(True)
         flt = Gtk.FileFilter()
         flt.set_name("Images (PNG, JPG, WebP)")
         for pat in ("*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.webp"):
             flt.add_pattern(pat)
-        dlg.add_filter(flt)
+        chooser.add_filter(flt)
+
+        preview = Gtk.Image()
+        preview.set_size_request(140, 140)
+        chooser.set_preview_widget(preview)
+
+        def _update_preview(widget):
+            fn = widget.get_preview_filename()
+            active = False
+            if fn and os.path.isfile(fn):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(fn, 136, 136, True)
+                    preview.set_from_pixbuf(pb)
+                    active = True
+                except Exception:
+                    pass
+            widget.set_preview_widget_active(active)
+
+        chooser.connect("update-preview", _update_preview)
+        chooser.connect("file-activated", lambda *_: dlg.response(Gtk.ResponseType.OK))
+
+        content = dlg.get_content_area()
+        content.set_border_width(8)
+        content.pack_start(chooser, True, True, 0)
+        dlg.show_all()
 
         resp = dlg.run()
-        selected = dlg.get_filename()
+        selected = chooser.get_filename()
         dlg.destroy()
 
         if resp != Gtk.ResponseType.OK or not selected or not os.path.isfile(selected):
