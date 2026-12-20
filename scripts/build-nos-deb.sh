@@ -71,8 +71,13 @@ done
 dconf update >/dev/null 2>&1 || true
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 if [ -f /etc/lightdm/lightdm-gtk-greeter.conf ]; then
+    sed -i 's/^theme-name=.*/theme-name=NOS-Greeter/' /etc/lightdm/lightdm-gtk-greeter.conf || true
     sed -i 's/^font-name=.*/font-name=Noto Sans 10/' /etc/lightdm/lightdm-gtk-greeter.conf || true
+    sed -i 's/^position=.*/position=50%,center 64%,center/' /etc/lightdm/lightdm-gtk-greeter.conf || true
+    grep -q '^theme-name=' /etc/lightdm/lightdm-gtk-greeter.conf || echo 'theme-name=NOS-Greeter' >> /etc/lightdm/lightdm-gtk-greeter.conf
+    grep -q '^position=' /etc/lightdm/lightdm-gtk-greeter.conf || echo 'position=50%,center 64%,center' >> /etc/lightdm/lightdm-gtk-greeter.conf
     grep -q '^hide-user-image=' /etc/lightdm/lightdm-gtk-greeter.conf || echo 'hide-user-image=false' >> /etc/lightdm/lightdm-gtk-greeter.conf
+    grep -q '^xft-antialias=' /etc/lightdm/lightdm-gtk-greeter.conf || echo 'xft-antialias=true' >> /etc/lightdm/lightdm-gtk-greeter.conf
 fi
 # Ensure existing installed users default to the supervised 'nos' session (never openbox-session)
 for USER_FILE in /var/lib/AccountsService/users/*; do

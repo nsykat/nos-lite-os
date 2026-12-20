@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=NOS-Greeter
+Comment=NOS 1.0 High-Tech Dark Glass LightDM Login Theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=NOS-Greeter
+IconTheme=WhiteSur-dark
+CursorTheme=Adwaita
