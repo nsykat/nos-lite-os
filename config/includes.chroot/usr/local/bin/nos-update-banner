@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+# NOS 1.0 - Professional Top-Right Frosted-Glass Update Notification Banner
+# Usage: nos-update-banner "<title>" "<message>"
+import os
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+import sys
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf
+
+CSS = b"""
+window {
+    background-color: transparent;
+}
+.banner {
+    background-color: rgba(10, 16, 32, 0.96);
+    background-image: linear-gradient(155deg, rgba(16, 28, 56, 0.97) 0%, rgba(8, 14, 28, 0.97) 100%);
+    border: 1.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.60);
+}
+.b-title {
+    color: #f8fafc;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+}
+.b-msg {
+    color: #94a3b8;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 11.5px;
+}
+button.later-btn {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.80);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 9px;
+    padding: 5px 14px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+button.later-btn:hover {
+    background-color: rgba(51, 65, 85, 0.95);
+    color: #ffffff;
+}
+button.update-btn {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.70);
+    border-radius: 9px;
+    padding: 5px 16px;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+button.update-btn:hover {
+    background-image: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+}
+"""
+
+
+class UpdateBanner(Gtk.Window):
+    def __init__(self, title, message):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        provider = Gtk.CssProvider()
+        try:
+            provider.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        except Exception:
+            pass
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("banner")
+        card.set_size_request(330, -1)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        logo_path = "/usr/share/pixmaps/nos-logo.png"
+        if os.path.isfile(logo_path):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo_path, 38, 38, True)
+                top.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            except Exception:
+                pass
+
+        txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        t_lbl = Gtk.Label(label=title, xalign=0)
+        t_lbl.get_style_context().add_class("b-title")
+        m_lbl = Gtk.Label(label=message, xalign=0)
+        m_lbl.set_line_wrap(True)
+        m_lbl.set_max_width_chars(34)
+        m_lbl.get_style_context().add_class("b-msg")
+        txt.pack_start(t_lbl, False, False, 0)
+        txt.pack_start(m_lbl, False, False, 0)
+        top.pack_start(txt, True, True, 0)
+        card.pack_start(top, False, False, 0)
+
+        btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        later_btn = Gtk.Button(label="Later")
+        later_btn.get_style_context().add_class("later-btn")
+        later_btn.connect("clicked", lambda *_: Gtk.main_quit())
+
+        upd_btn = Gtk.Button(label="Update Now")
+        upd_btn.get_style_context().add_class("update-btn")
+        upd_btn.connect("clicked", self.on_update)
+
+        btns.pack_end(upd_btn, False, False, 0)
+        btns.pack_end(later_btn, False, False, 0)
+        card.pack_start(btns, False, False, 0)
+
+        self.add(card)
+        self.connect("realize", self.position_top_right)
+        self.connect("key-press-event", self.on_key)
+
+    def position_top_right(self, *_args):
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        geom = mon.get_geometry()
+        req = self.get_preferred_size()[1]
+        w = max(req.width, 330)
+        self.move(geom.x + geom.width - w - 18, geom.y + 38)
+
+    def on_key(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def on_update(self, *_args):
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        subprocess.Popen(["/usr/local/bin/nos-updater"])
+        Gtk.main_quit()
+
+
+if __name__ == "__main__":
+    title = sys.argv[1] if len(sys.argv) > 1 else "NOS Update Available"
+    msg = sys.argv[2] if len(sys.argv) > 2 else "A new system update is ready to install."
+    win = UpdateBanner(title, msg)
+    win.show_all()
+    Gtk.main()

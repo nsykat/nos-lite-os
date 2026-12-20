@@ -13,6 +13,17 @@ trap 'rm -f "$LOCK_FILE"' EXIT
 LAST_NOTIFIED=""
 sleep 20
 
+show_banner() {
+    TITLE="$1"
+    MSG="$2"
+    if [ -x /usr/local/bin/nos-update-banner ]; then
+        pkill -u "$UID_NUM" -f "/usr/local/bin/nos-update-banner" 2>/dev/null || true
+        /usr/local/bin/nos-update-banner "$TITLE" "$MSG" >/dev/null 2>&1 &
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send -u normal -t 15000 -i /usr/share/pixmaps/nos-logo.png "$TITLE" "$MSG" >/dev/null 2>&1 &
+    fi
+}
+
 while true; do
     if curl -fsI --max-time 6 https://nos.nsykat.com/apt/dists/bookworm/Release >/dev/null 2>&1; then
         sudo -n /usr/bin/apt-get update -qq >/dev/null 2>&1 || true
@@ -27,29 +38,13 @@ while true; do
         APT_COUNT=$(apt-get -s -o Debug::NoLocking=true upgrade 2>/dev/null | grep -c '^Inst ' || true)
         SIG="${NOS_CAND:-none}:${APT_COUNT:-0}"
 
-        if [ "$SIG" != "$LAST_NOTIFIED" ] && command -v notify-send >/dev/null 2>&1; then
+        if [ "$SIG" != "$LAST_NOTIFIED" ]; then
             if [ "$HAS_NOS" -eq 1 ]; then
                 LAST_NOTIFIED="$SIG"
-                (
-                    ACT=$(notify-send -u normal -t 15000 -i /usr/share/pixmaps/nos-logo.png \
-                        --action="open=Update Now" \
-                        "NOS $NOS_CAND Update Available" \
-                        "A new NOS update is ready. Click here or open System Updates from the NOS menu." 2>/dev/null || true)
-                    if [ "$ACT" = "open" ]; then
-                        /usr/local/bin/nos-updater >/dev/null 2>&1 &
-                    fi
-                ) &
+                show_banner "NOS $NOS_CAND Update Available" "New fixes and improvements are ready to install."
             elif [ "${APT_COUNT:-0}" -gt 0 ]; then
                 LAST_NOTIFIED="$SIG"
-                (
-                    ACT=$(notify-send -u normal -t 12000 -i system-software-update \
-                        --action="open=Open Updates" \
-                        "System Updates Available" \
-                        "$APT_COUNT package update(s) ready to install." 2>/dev/null || true)
-                    if [ "$ACT" = "open" ]; then
-                        /usr/local/bin/nos-updater >/dev/null 2>&1 &
-                    fi
-                ) &
+                show_banner "System Updates Available" "$APT_COUNT package update(s) ready to install."
             fi
         fi
     fi
