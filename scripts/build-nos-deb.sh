@@ -99,6 +99,13 @@ chmod 755 /usr/local/bin/nos-login-splash /usr/local/bin/nos-session /usr/local/
 if command -v localectl >/dev/null 2>&1; then
     localectl set-locale LC_TIME=en_US.UTF-8 >/dev/null 2>&1 || true
 fi
+# Hide GRUB menu on existing installed systems for clean macOS/Windows-style boot
+if [ -f /etc/default/grub.d/99-nos-branding.cfg ] && ! grep -q '^GRUB_TIMEOUT_STYLE=hidden' /etc/default/grub.d/99-nos-branding.cfg; then
+    printf "GRUB_TIMEOUT_STYLE=hidden\nGRUB_TIMEOUT=0\n" >> /etc/default/grub.d/99-nos-branding.cfg
+    if command -v update-grub >/dev/null 2>&1; then
+        update-grub >/dev/null 2>&1 || true
+    fi
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
