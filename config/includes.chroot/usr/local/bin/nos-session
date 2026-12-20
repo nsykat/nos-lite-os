@@ -1,18 +1,30 @@
 #!/bin/sh
 # NOS 1.0 - Unified X11 Session Manager (Staggered Fast-Boot Startup)
-# Renders Wallpaper, Top Bar, and Dock immediately on login, while staggering background applets
-# and skipping unused hardware daemons (Bluetooth / Battery) in VMs and desktops.
+# Renders Wallpaper & Loading Splash immediately on login (no raw black screen),
+# logs diagnostics cleanly, and supervises the active WM until logout.
 
 UID_NUM=$(id -u)
 LOGOUT_FLAG="/tmp/nos-logout-$UID_NUM"
-rm -f "$LOGOUT_FLAG"
+READY_FLAG="/tmp/nos-session-ready-$UID_NUM"
+rm -f "$LOGOUT_FLAG" "$READY_FLAG"
 
 export NOS_SESSION_ACTIVE=1
 export QT_QPA_PLATFORM=xcb
 
+# Ensure session diagnostic log exists so login issues are always inspectable
+LOG_DIR="$HOME/.local/state"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+SESSION_LOG="$LOG_DIR/nos-session.log"
+echo "=== NOS Session Start $(date '+%Y-%m-%d %H:%M:%S') UID=$UID_NUM ===" >> "$SESSION_LOG" 2>/dev/null || true
+
 # Paint cursor & custom NOS wallpaper immediately (0ms visual feedback)
 xsetroot -cursor_name left_ptr 2>/dev/null || true
-feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
+feh --bg-fill /usr/share/backgrounds/nos-background.jpg >/dev/null 2>&1 &
+
+# Show lightweight dark frosted loading screen while WM/panel/dock initialize
+if [ -x /usr/local/bin/nos-login-splash ]; then
+    /usr/local/bin/nos-login-splash >/dev/null 2>&1 &
+fi
 
 # Propagate active X11 env & initialize user dirs/Trash in background
 (
@@ -24,12 +36,15 @@ feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
 ) &
 
 # Start active Window Manager + Compositor
-/usr/local/bin/nos-hw-tune
+/usr/local/bin/nos-hw-tune >> "$SESSION_LOG" 2>&1 || true
 
 # Paint macOS Top Menu Bar & Bottom Dock immediately
-tint2 &
-plank &
-pcmanfm --desktop &
+tint2 >> "$SESSION_LOG" 2>&1 &
+plank >> "$SESSION_LOG" 2>&1 &
+pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
+
+# Signal login splash to fade out once core desktop shell is launched
+(sleep 0.4 && touch "$READY_FLAG") &
 
 # Stagger secondary background services so 1-CPU systems never bottleneck at login
 (
@@ -64,13 +79,14 @@ while [ ! -f "$LOGOUT_FLAG" ]; do
     if ! pgrep -u "$UID_NUM" -x compiz >/dev/null 2>&1 && ! pgrep -u "$UID_NUM" -x openbox >/dev/null 2>&1; then
         sleep 1
         if [ ! -f "$LOGOUT_FLAG" ] && ! pgrep -u "$UID_NUM" -x compiz >/dev/null 2>&1 && ! pgrep -u "$UID_NUM" -x openbox >/dev/null 2>&1; then
-            NOS_FORCE_OPENBOX=1 /usr/local/bin/nos-hw-tune >/dev/null 2>&1 &
+            echo "[NOS] WM exited unexpectedly; falling back to Openbox" >> "$SESSION_LOG" 2>/dev/null || true
+            NOS_FORCE_OPENBOX=1 /usr/local/bin/nos-hw-tune >> "$SESSION_LOG" 2>&1 &
             sleep 1.0
         fi
     fi
     sleep 2
 done
 
-rm -f "$LOGOUT_FLAG"
+rm -f "$LOGOUT_FLAG" "$READY_FLAG"
 pkill -u "$UID_NUM" -x compiz 2>/dev/null || true
 pkill -u "$UID_NUM" -x openbox 2>/dev/null || true
