@@ -129,6 +129,8 @@ class BaseWidgetWindow(Gtk.Window):
         self.default_y = default_y
         self.on_reset_all = on_reset_all
         self.positioned = False
+        self.user_dragged = False
+        self.drag_origin = None
 
         self.set_decorated(False)
         self.set_resizable(False)
@@ -163,29 +165,41 @@ class BaseWidgetWindow(Gtk.Window):
         h = max(req.height, 140)
         if os.path.exists(self.pos_file):
             try:
-                px, py = [int(v) for v in open(self.pos_file, "r", encoding="utf-8").read().strip().split(",")]
-                px = max(geom.x + 8, min(px, geom.x + geom.width - w - 8))
-                py = max(geom.y + 34, min(py, geom.y + geom.height - h - 76))
-                self.move(px, py)
-                GLib.timeout_add(400, self._enable_pos_save)
-                return
+                raw = open(self.pos_file, "r", encoding="utf-8").read().strip()
+                if raw.startswith("R:"):
+                    rg, py = [int(v) for v in raw[2:].split(",")]
+                    px = geom.x + geom.width - w - rg
+                    px = max(geom.x + 8, min(px, geom.x + geom.width - w - 8))
+                    py = max(geom.y + 34, min(py, geom.y + geom.height - h - 76))
+                    self.move(px, py)
+                    GLib.timeout_add(400, self._enable_pos_save)
+                    return
+                # Migrate legacy absolute coordinate cleanly to right-edge anchor
+                os.remove(self.pos_file)
             except Exception:
                 pass
         self.move(geom.x + geom.width - w - self.right_margin, geom.y + self.default_y)
         GLib.timeout_add(400, self._enable_pos_save)
 
     def on_configure(self, _win, event):
-        if self.positioned and (event.x > 0 or event.y > 0):
+        if self.positioned and self.user_dragged and (event.x > 0 or event.y > 0):
             try:
+                disp = Gdk.Display.get_default()
+                mon = disp.get_primary_monitor() or disp.get_monitor(0)
+                geom = mon.get_geometry()
+                req = self.get_preferred_size()[1]
+                w = max(req.width, 160)
+                right_gap = max(0, (geom.x + geom.width) - (event.x + w))
                 os.makedirs(os.path.dirname(self.pos_file), exist_ok=True)
                 with open(self.pos_file, "w", encoding="utf-8") as f:
-                    f.write(f"{event.x},{event.y}")
+                    f.write(f"R:{right_gap},{event.y}")
             except Exception:
                 pass
         return False
 
     def on_button_press(self, _win, event):
         if event.button == 1:
+            self.user_dragged = True
             self.begin_move_drag(event.button, int(event.x_root), int(event.y_root), event.time)
             return True
         if event.button == 3:
