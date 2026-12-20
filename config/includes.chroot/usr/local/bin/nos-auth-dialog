@@ -226,6 +226,12 @@ def main():
     if win.authenticated_password is None:
         sys.exit(1)
 
+    # Close and unmap the auth dialog immediately before executing the command
+    win.hide()
+    win.destroy()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+
     if args.exec_cmd:
         cmd = args.exec_cmd
         if cmd[0] == "--":
