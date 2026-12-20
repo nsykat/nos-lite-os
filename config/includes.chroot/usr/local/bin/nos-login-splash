@@ -11,7 +11,7 @@ from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 CSS = b"""
 window {
     background-color: #060b18;
-    background-image: radial-gradient(circle at 50% 40%, #102142 0%, #060b18 70%);
+    background-image: linear-gradient(160deg, #0d1d3b 0%, #060b18 58%, #0a162e 100%);
 }
 .splash-card {
     background-color: rgba(10, 18, 38, 0.72);
@@ -76,12 +76,15 @@ class LoginSplash(Gtk.Window):
         self.fullscreen()
 
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
-        screen = Gdk.Screen.get_default()
-        if screen is not None:
-            Gtk.StyleContext.add_provider_for_screen(
-                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-            )
+        try:
+            provider.load_from_data(CSS)
+            screen = Gdk.Screen.get_default()
+            if screen is not None:
+                Gtk.StyleContext.add_provider_for_screen(
+                    screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                )
+        except Exception:
+            pass
 
         pw = pwd.getpwuid(os.getuid())
         full_name = (pw.pw_gecos or "").split(",")[0].strip() or pw.pw_name
