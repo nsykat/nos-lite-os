@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+# NOS 1.0 - Windows 11 / macOS-Style Top-Right Notification Center
+import os
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+import json
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+CSS = b"""
+window {
+    background-color: transparent;
+}
+.nc-shell {
+    background-color: rgba(10, 16, 32, 0.96);
+    background-image: linear-gradient(160deg, rgba(16, 28, 56, 0.97) 0%, rgba(8, 14, 28, 0.97) 100%);
+    border: 1.5px solid rgba(56, 189, 248, 0.48);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+.nc-title {
+    color: #f8fafc;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+.nc-sub {
+    color: #7dd3fc;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 11px;
+}
+.notif-card {
+    background-color: rgba(24, 34, 58, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    padding: 10px 12px;
+}
+.notif-summary {
+    color: #f8fafc;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+}
+.notif-body {
+    color: #cbd5e1;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 11px;
+}
+.notif-app {
+    color: #64748b;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 10px;
+}
+button.ghost-btn {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.80);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 9px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 600;
+}
+button.ghost-btn:hover {
+    background-color: rgba(51, 65, 85, 0.95);
+    color: #ffffff;
+}
+button.dnd-active {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.65);
+    border-radius: 9px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+"""
+
+
+def get_dnd():
+    try:
+        out = subprocess.check_output(["dunstctl", "is-paused"], text=True, stderr=subprocess.DEVNULL).strip()
+        return out == "true"
+    except Exception:
+        return False
+
+
+def get_history():
+    items = []
+    try:
+        raw = subprocess.check_output(["dunstctl", "history"], text=True, stderr=subprocess.DEVNULL)
+        data = json.loads(raw)
+        entries = data.get("data", [[]])[0] if isinstance(data.get("data"), list) and data.get("data") else []
+        for entry in entries[:25]:
+            summary = str(entry.get("summary", {}).get("data", "")).strip()
+            body = str(entry.get("body", {}).get("data", "")).strip()
+            app = str(entry.get("appname", {}).get("data", "System")).strip()
+            if summary or body:
+                items.append((app, summary, body))
+    except Exception:
+        pass
+    return items
+
+
+class NotificationCenter(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Notifications")
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_default_size(350, 420)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        provider = Gtk.CssProvider()
+        try:
+            provider.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        except Exception:
+            pass
+
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        shell.get_style_context().add_class("nc-shell")
+        self.add(shell)
+
+        # Header
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        h_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        t_lbl = Gtk.Label(label="Notifications", xalign=0)
+        t_lbl.get_style_context().add_class("nc-title")
+        self.sub_lbl = Gtk.Label(label="", xalign=0)
+        self.sub_lbl.get_style_context().add_class("nc-sub")
+        h_txt.pack_start(t_lbl, False, False, 0)
+        h_txt.pack_start(self.sub_lbl, False, False, 0)
+        hdr.pack_start(h_txt, True, True, 0)
+
+        clear_btn = Gtk.Button(label="Clear All")
+        clear_btn.get_style_context().add_class("ghost-btn")
+        clear_btn.connect("clicked", self.on_clear_all)
+        hdr.pack_end(clear_btn, False, False, 0)
+        shell.pack_start(hdr, False, False, 0)
+
+        # Scrollable Notification List
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_vexpand(True)
+        self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        scroll.add(self.list_box)
+        shell.pack_start(scroll, True, True, 0)
+
+        # Footer Quick Controls
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.dnd_btn = Gtk.Button(label="Do Not Disturb")
+        self.dnd_btn.connect("clicked", self.on_toggle_dnd)
+        self._refresh_dnd_style()
+
+        upd_btn = Gtk.Button(label="Check Updates")
+        upd_btn.get_style_context().add_class("ghost-btn")
+        upd_btn.connect("clicked", lambda *_: (subprocess.Popen(["/usr/local/bin/nos-updater"]), Gtk.main_quit()))
+
+        footer.pack_start(self.dnd_btn, False, False, 0)
+        footer.pack_end(upd_btn, False, False, 0)
+        shell.pack_start(footer, False, False, 2)
+
+        self._render_list()
+        self.connect("realize", self.position_top_right)
+        self.connect("key-press-event", self.on_key)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+
+    def _refresh_dnd_style(self):
+        paused = get_dnd()
+        ctx = self.dnd_btn.get_style_context()
+        ctx.remove_class("ghost-btn")
+        ctx.remove_class("dnd-active")
+        ctx.add_class("dnd-active" if paused else "ghost-btn")
+        self.dnd_btn.set_label("DND: On" if paused else "Do Not Disturb")
+
+    def _render_list(self):
+        for child in self.list_box.get_children():
+            self.list_box.remove(child)
+
+        items = get_history()
+        self.sub_lbl.set_text(f"{len(items)} recent notification(s)" if items else "You're all caught up")
+        if not items:
+            empty = Gtk.Label(label="No new notifications.", xalign=0.5)
+            empty.get_style_context().add_class("notif-body")
+            empty.set_margin_top(60)
+            self.list_box.pack_start(empty, False, False, 0)
+        else:
+            for app, summary, body in items:
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                card.get_style_context().add_class("notif-card")
+                a_lbl = Gtk.Label(label=app, xalign=0)
+                a_lbl.get_style_context().add_class("notif-app")
+                card.pack_start(a_lbl, False, False, 0)
+                if summary:
+                    s_lbl = Gtk.Label(label=summary, xalign=0)
+                    s_lbl.set_line_wrap(True)
+                    s_lbl.set_max_width_chars(36)
+                    s_lbl.get_style_context().add_class("notif-summary")
+                    card.pack_start(s_lbl, False, False, 0)
+                if body:
+                    b_lbl = Gtk.Label(label=body, xalign=0)
+                    b_lbl.set_line_wrap(True)
+                    b_lbl.set_max_width_chars(38)
+                    b_lbl.get_style_context().add_class("notif-body")
+                    card.pack_start(b_lbl, False, False, 0)
+                self.list_box.pack_start(card, False, False, 0)
+        self.list_box.show_all()
+
+    def on_clear_all(self, *_args):
+        subprocess.call(["dunstctl", "history-clear"], stderr=subprocess.DEVNULL)
+        self._render_list()
+
+    def on_toggle_dnd(self, *_args):
+        subprocess.call(["dunstctl", "set-paused", "toggle"], stderr=subprocess.DEVNULL)
+        self._refresh_dnd_style()
+
+    def position_top_right(self, *_args):
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        geom = mon.get_geometry()
+        self.move(geom.x + geom.width - 364, geom.y + 34)
+
+    def on_key(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    win = NotificationCenter()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
