@@ -1,20 +1,57 @@
 #!/bin/sh
-# NOS 1.0 - Lightweight Daily Background Update Notifier
-# Waits briefly after login, checks if online, refreshes apt index silently,
-# and notifies the user if NOS or security/app updates are available.
+# NOS 1.0 - Background OTA Update Notifier
+# Checks shortly after login and every 30 minutes for NOS / security updates.
 
-sleep 180
-
-# Only run if online and nos.nsykat.com or Debian is reachable
-if ! curl -fsI --max-time 5 https://nos.nsykat.com/apt/dists/bookworm/Release >/dev/null 2>&1; then
+UID_NUM=$(id -u)
+LOCK_FILE="/tmp/nos-update-check-$UID_NUM.pid"
+if [ -f "$LOCK_FILE" ] && kill -0 "$(cat "$LOCK_FILE" 2>/dev/null)" 2>/dev/null; then
     exit 0
 fi
+echo "$$" > "$LOCK_FILE"
+trap 'rm -f "$LOCK_FILE"' EXIT
 
-sudo -n /usr/bin/apt-get update -qq >/dev/null 2>&1 || exit 0
+LAST_NOTIFIED=""
+sleep 20
 
-COUNT=$(apt-get -s -o Debug::NoLocking=true upgrade 2>/dev/null | grep -c '^Inst ' || true)
-if [ "${COUNT:-0}" -gt 0 ]; then
-    if command -v notify-send >/dev/null 2>&1; then
-        notify-send -i system-software-update "NOS System Update Available" "$COUNT update(s) ready to install. Open System Updates from the NOS Menu."
+while true; do
+    if curl -fsI --max-time 6 https://nos.nsykat.com/apt/dists/bookworm/Release >/dev/null 2>&1; then
+        sudo -n /usr/bin/apt-get update -qq >/dev/null 2>&1 || true
+
+        NOS_CUR=$(cat /etc/nos-version 2>/dev/null | tr -d '\r\n' || echo "1.0.0")
+        NOS_CAND=$(apt-cache policy nos-desktop 2>/dev/null | awk '/Candidate:/ {print $2; exit}')
+        HAS_NOS=0
+        if [ -n "$NOS_CAND" ] && [ "$NOS_CAND" != "(none)" ] && dpkg --compare-versions "$NOS_CAND" gt "$NOS_CUR" 2>/dev/null; then
+            HAS_NOS=1
+        fi
+
+        APT_COUNT=$(apt-get -s -o Debug::NoLocking=true upgrade 2>/dev/null | grep -c '^Inst ' || true)
+        SIG="${NOS_CAND:-none}:${APT_COUNT:-0}"
+
+        if [ "$SIG" != "$LAST_NOTIFIED" ] && command -v notify-send >/dev/null 2>&1; then
+            if [ "$HAS_NOS" -eq 1 ]; then
+                LAST_NOTIFIED="$SIG"
+                (
+                    ACT=$(notify-send -u normal -t 15000 -i /usr/share/pixmaps/nos-logo.png \
+                        --action="open=Update Now" \
+                        "NOS $NOS_CAND Update Available" \
+                        "A new NOS update is ready. Click here or open System Updates from the NOS menu." 2>/dev/null || true)
+                    if [ "$ACT" = "open" ]; then
+                        /usr/local/bin/nos-updater >/dev/null 2>&1 &
+                    fi
+                ) &
+            elif [ "${APT_COUNT:-0}" -gt 0 ]; then
+                LAST_NOTIFIED="$SIG"
+                (
+                    ACT=$(notify-send -u normal -t 12000 -i system-software-update \
+                        --action="open=Open Updates" \
+                        "System Updates Available" \
+                        "$APT_COUNT package update(s) ready to install." 2>/dev/null || true)
+                    if [ "$ACT" = "open" ]; then
+                        /usr/local/bin/nos-updater >/dev/null 2>&1 &
+                    fi
+                ) &
+            fi
+        fi
     fi
-fi
+    sleep 1800
+done

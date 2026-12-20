@@ -335,8 +335,23 @@ class ProfileWindow(Gtk.Window):
             y_off = (h - side) // 2
             cropped = pb.new_subpixbuf(x_off, y_off, side, side)
             scaled = cropped.scale_simple(256, 256, GdkPixbuf.InterpType.BILINEAR)
-            scaled.savev(self.face_path, "png", [], [])
-            scaled.savev(self.face_icon_path, "png", [], [])
+
+            # Bake crisp circular transparent corners so LightDM, Splash & Auth never show square corners
+            try:
+                import cairo
+                import math
+                surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 256, 256)
+                cr = cairo.Context(surf)
+                cr.set_antialias(cairo.ANTIALIAS_BEST)
+                cr.arc(128, 128, 124, 0, 2 * math.pi)
+                cr.clip()
+                Gdk.cairo_set_source_pixbuf(cr, scaled, 0, 0)
+                cr.paint()
+                surf.write_to_png(self.face_path)
+                surf.write_to_png(self.face_icon_path)
+            except Exception:
+                scaled.savev(self.face_path, "png", [], [])
+                scaled.savev(self.face_icon_path, "png", [], [])
             os.chmod(self.face_path, 0o644)
             os.chmod(self.face_icon_path, 0o644)
 
