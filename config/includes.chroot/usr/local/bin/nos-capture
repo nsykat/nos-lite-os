@@ -245,9 +245,13 @@ class NOSCaptureStudio(Gtk.Window):
         screen = Gdk.Screen.get_default()
         w = (screen.get_width() // 2) * 2
         h = (screen.get_height() // 2) * 2
-        disp_env = os.environ.get("DISPLAY", ":0.0")
+        disp_env = os.environ.get("DISPLAY", ":0").split("+", 1)[0]
+        if "." not in disp_env:
+            disp_env = f"{disp_env}.0"
+        grab_input = f"{disp_env}+0,0"
         ts = time.strftime("%Y-%m-%d_%H-%M-%S")
         out = os.path.join(get_save_dir(), f"ScreenRecord_{ts}.mp4")
+        log_path = f"/tmp/nos-rec-{UID}.log"
 
         audio_args = []
         if audio_mode != "none":
@@ -261,35 +265,54 @@ class NOSCaptureStudio(Gtk.Window):
                         pulse_src = f"{sink}.monitor"
                 except Exception:
                     pulse_src = "default"
-            audio_args = ["-f", "pulse", "-ac", "2", "-i", pulse_src, "-c:a", "aac", "-b:a", "128k"]
+            audio_args = [
+                "-thread_queue_size", "512", "-f", "pulse", "-ac", "2", "-i", pulse_src,
+                "-c:a", "aac", "-b:a", "128k"
+            ]
 
         base_cmd = [
             "ffmpeg", "-y", "-loglevel", "error",
-            "-f", "x11grab", "-framerate", "30", "-video_size", f"{w}x{h}", "-i", disp_env,
+            "-thread_queue_size", "512",
+            "-f", "x11grab", "-framerate", "30", "-video_size", f"{w}x{h}", "-i", grab_input,
         ]
         enc_args = [
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
             "-movflags", "+faststart", out
         ]
 
+        log_f = open(log_path, "w", encoding="utf-8")
         proc = subprocess.Popen(
             base_cmd + audio_args + enc_args,
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log_f
         )
-        time.sleep(0.45)
+        time.sleep(0.55)
         # Fallback to video-only if audio source wasn't available
+        audio_fallback = False
         if proc.poll() is not None and audio_args:
+            audio_fallback = True
             proc = subprocess.Popen(
                 base_cmd + enc_args,
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log_f
             )
+            time.sleep(0.45)
+        log_f.close()
 
         if proc.poll() is None:
             with open(STATE_FILE, "w", encoding="utf-8") as f:
                 f.write(f"{proc.pid} {int(time.time())} {out}\n")
-            notify("Screen Recording Started", "Click the red timer in the top bar when ready to stop.", "media-record")
+            if audio_fallback:
+                notify("Screen Recording Started (Silent)", "Audio source unavailable; recording video only. Click red timer to stop.", "media-record")
+            else:
+                notify("Screen Recording Started", "Click the red timer in the top bar (or Capture icon) to stop.", "media-record")
         else:
-            notify("Screen Recorder Error", "Could not start FFmpeg x11grab capture.", "dialog-error")
+            err_msg = "Could not start FFmpeg x11grab capture."
+            try:
+                txt = open(log_path, "r", encoding="utf-8").read().strip()
+                if txt:
+                    err_msg = txt.splitlines()[-1][:140]
+            except Exception:
+                pass
+            notify("Screen Recorder Error", err_msg, "dialog-error")
         Gtk.main_quit()
 
 

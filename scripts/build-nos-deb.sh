@@ -55,7 +55,7 @@ set -e
 for HOME_DIR in /home/*; do
     [ -d "$HOME_DIR" ] || continue
     USER_NAME=$(basename "$HOME_DIR")
-    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart .config/wireplumber/main.lua.d/51-nos-vm-audio.lua; do
+    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart .config/wireplumber/main.lua.d/51-nos-vm-audio.lua .config/jgmenu/jgmenurc .config/jgmenu/prepend.csv .config/jgmenu/append.csv; do
         if [ -f "/etc/skel/$REL" ]; then
             mkdir -p "$HOME_DIR/$(dirname "$REL")"
             cp -f "/etc/skel/$REL" "$HOME_DIR/$REL"
@@ -113,6 +113,10 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
         rm -f "$HOME_DIR/.config/plank/dock1/launchers/12-installer.dockitem" \
               "$HOME_DIR/Desktop/install-debian.desktop" \
               "$HOME_DIR/Desktop/nos-installer.desktop" 2>/dev/null || true
+        if [ -f "$HOME_DIR/.config/jgmenu/prepend.csv" ]; then
+            sed -i '/Install NOS to Hard Drive/d' "$HOME_DIR/.config/jgmenu/prepend.csv" 2>/dev/null || true
+        fi
+        pkill -u "$(basename "$HOME_DIR")" -x jgmenu 2>/dev/null || true
     done
 fi
 # Automatically convert any existing square user avatars into crisp circular transparent PNGs

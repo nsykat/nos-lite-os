@@ -1,12 +1,11 @@
 About This NOS,/usr/local/bin/nos-about,/usr/share/pixmaps/nos-logo.png
+System Updates...,/usr/local/bin/nos-updater,system-software-update
 Install NOS to Hard Drive...,/usr/local/bin/nos-installer,/usr/share/pixmaps/nos-installer.svg
 ^sep()
-System Settings...,/usr/local/bin/nos-welcome,preferences-system
-Desktop and Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
-Control Center...,/usr/local/bin/nos-control-center,preferences-desktop
-Screenshot and Screen Recorder...,/usr/local/bin/nos-capture,/usr/share/pixmaps/nos-capture.svg
-System Monitor...,/usr/local/bin/nos-monitor,utilities-system-monitor
+Control Center...,/usr/local/bin/nos-control-center,preferences-system
+Desktop & Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
 User Profile...,/usr/local/bin/nos-profile,/usr/share/pixmaps/nos-user.svg
+Screenshot & Recorder...,/usr/local/bin/nos-capture,/usr/share/pixmaps/nos-capture.svg
+System Monitor...,/usr/local/bin/nos-monitor,utilities-system-monitor
 Software Center...,/usr/local/bin/nos-software-center,system-software-install
-Spotlight Search...,/usr/local/bin/nos-spotlight,system-search
 ^sep(Applications)
