@@ -69,6 +69,14 @@ for HOME_DIR in /home/*; do
     fi
 done
 dconf update >/dev/null 2>&1 || true
+# Fix spinning loading cursor when launching Finder/PCManFM from Plank dock
+if [ -f /usr/share/applications/pcmanfm.desktop ]; then
+    if grep -q '^StartupNotify=' /usr/share/applications/pcmanfm.desktop; then
+        sed -i 's/^StartupNotify=.*/StartupNotify=false/' /usr/share/applications/pcmanfm.desktop || true
+    else
+        echo 'StartupNotify=false' >> /usr/share/applications/pcmanfm.desktop
+    fi
+fi
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 if [ -f /etc/lightdm/lightdm-gtk-greeter.conf ]; then
     sed -i 's/^theme-name=.*/theme-name=NOS-Greeter/' /etc/lightdm/lightdm-gtk-greeter.conf || true

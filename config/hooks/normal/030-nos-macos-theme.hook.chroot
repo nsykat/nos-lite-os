@@ -8,6 +8,15 @@ chmod +x /usr/local/bin/nos-session /usr/local/bin/nos-logout || true
 update-alternatives --install /usr/bin/x-session-manager x-session-manager /usr/local/bin/nos-session 95 || true
 update-alternatives --set x-session-manager /usr/local/bin/nos-session || true
 
+# Fix spinning loading cursor when clicking Finder on Plank dock (pcmanfm --desktop IPC exits before startup-notify completes)
+if [ -f /usr/share/applications/pcmanfm.desktop ]; then
+    if grep -q '^StartupNotify=' /usr/share/applications/pcmanfm.desktop; then
+        sed -i 's/^StartupNotify=.*/StartupNotify=false/' /usr/share/applications/pcmanfm.desktop || true
+    else
+        echo 'StartupNotify=false' >> /usr/share/applications/pcmanfm.desktop
+    fi
+fi
+
 # Refresh GTK SVG/PNG icon caches for WhiteSur macOS squircle icons
 for ICON_DIR in /usr/share/icons/WhiteSur-dark /usr/share/icons/WhiteSur /usr/share/icons/hicolor; do
     if [ -d "$ICON_DIR" ]; then
