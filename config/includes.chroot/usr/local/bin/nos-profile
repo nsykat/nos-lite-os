@@ -1,40 +1,314 @@
-#!/bin/sh
-# NOS 1.0 Lite - User Profile & Account Center
+#!/usr/bin/env python3
+# NOS 1.0 - Professional Dark Frosted-Glass User Profile & Account Center
+import os
+import pwd
+import socket
+import subprocess
+import gi
 
-CURRENT_USER="$(id -un)"
-FULL_NAME="$(getent passwd "$CURRENT_USER" | cut -d: -f5 | cut -d, -f1)"
-[ -z "$FULL_NAME" ] && FULL_NAME="$CURRENT_USER"
-HOST_NAME="$(hostname)"
-UPTIME_STR="$(uptime -p | sed 's/^up //')"
-MEM_STR="$(free -m | awk '/^Mem:/ {print $3 " MB / " $2 " MB"}')"
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf
 
-if grep -q "boot=live" /proc/cmdline; then
-    SESSION_MODE="Live Session (Run Installer to save permanently)"
-else
-    SESSION_MODE="Installed Disk System"
-fi
+CSS = b"""
+window {
+    background-color: #0b1020;
+    color: #e6eef8;
+    font-family: "Inter", "Noto Sans", sans-serif;
+}
+.card {
+    background-color: rgba(20, 28, 48, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 14px;
+    padding: 14px;
+}
+.name-lbl {
+    color: #f8fafc;
+    font-size: 16px;
+    font-weight: 700;
+}
+.handle-lbl {
+    color: #7dd3fc;
+    font-size: 12px;
+    font-weight: 600;
+}
+.meta-lbl {
+    color: #94a3b8;
+    font-size: 11px;
+}
+.stat-lbl {
+    color: #cbd5e1;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.row-lbl {
+    color: #e2e8f0;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+button.ghost-btn {
+    background-image: none;
+    background-color: rgba(51, 65, 85, 0.65);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+button.ghost-btn:hover {
+    background-color: rgba(71, 85, 105, 0.90);
+}
+button.action-btn {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.90);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+button.action-btn:hover {
+    background-color: rgba(51, 65, 85, 0.95);
+    border-color: rgba(125, 211, 252, 0.45);
+}
+button.primary-btn {
+    background-image: none;
+    background-color: #2563eb;
+    color: #ffffff;
+    border: 1px solid #3b82f6;
+    border-radius: 9px;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-weight: 600;
+}
+button.primary-btn:hover {
+    background-color: #1d4ed8;
+}
+button.seg-btn {
+    background-image: none;
+    background-color: rgba(15, 23, 42, 0.85);
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+button.seg-active {
+    background-image: none;
+    background-color: #2563eb;
+    color: #ffffff;
+    border: 1px solid #60a5fa;
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+"""
 
-OUT=$(yad --title="NOS User Profile — $CURRENT_USER" \
-    --window-icon="/usr/share/pixmaps/nos-user.svg" \
-    --image="/usr/share/pixmaps/nos-user.svg" \
-    --width=460 --height=330 --center \
-    --text="<b><big>$FULL_NAME</big></b>  <span foreground='#88c0d0'>(@$CURRENT_USER)</span>\n<i>Host: $HOST_NAME • $SESSION_MODE</i>\n\n<b>Uptime:</b> $UPTIME_STR   |   <b>RAM Used:</b> $MEM_STR\n" \
-    --form \
-    --field="Display Name:" "$FULL_NAME" \
-    --field="Clock & Calendar Language (EN / বাংলা):fbtn" "/usr/local/bin/nos-language" \
-    --field="Change Account Password:fbtn" "lxterminal -t 'Change Password' -e sh -c 'passwd; echo; read -p \"Press Enter to close...\" _'" \
-    --field="Open Home Folder ($HOME):fbtn" "pcmanfm $HOME" \
-    --field="Appearance and Theme Settings:fbtn" "lxappearance" \
-    --field="Lock / Switch User:fbtn" "dm-tool switch-to-greeter" \
-    --button="Power / Turn Off...:2" \
-    --button="Save and Close:0")
 
-RET=$?
-if [ "$RET" -eq 2 ]; then
-    exec /usr/local/bin/nos-power
-elif [ "$RET" -eq 0 ] && [ -n "$OUT" ]; then
-    NEW_NAME=$(echo "$OUT" | cut -d'|' -f1 | tr -d ',:')
-    if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$FULL_NAME" ]; then
-        sudo -n usermod -c "$NEW_NAME" "$CURRENT_USER" 2>/dev/null || pkexec usermod -c "$NEW_NAME" "$CURRENT_USER" || true
-    fi
-fi
+def run_out(cmd, default=""):
+    try:
+        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        return default
+
+
+def get_time_pref():
+    pref = os.path.expanduser("~/.config/nos-time-locale")
+    if os.path.isfile(pref):
+        try:
+            val = open(pref, "r", encoding="utf-8").read().strip()
+            if val.lower().startswith("bn"):
+                return "bn"
+        except Exception:
+            pass
+    return "en"
+
+
+class ProfileWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS User Profile")
+        self.set_default_size(460, -1)
+        self.set_resizable(False)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_border_width(16)
+
+        icon_path = "/usr/share/pixmaps/nos-user.svg"
+        if os.path.isfile(icon_path):
+            try:
+                self.set_icon_from_file(icon_path)
+            except Exception:
+                pass
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+
+        pw = pwd.getpwuid(os.getuid())
+        self.username = pw.pw_name
+        self.full_name = (pw.pw_gecos or "").split(",")[0].strip() or self.username
+        host = socket.gethostname()
+        cmdline = ""
+        try:
+            cmdline = open("/proc/cmdline", "r", encoding="utf-8").read()
+        except Exception:
+            pass
+        mode = "Live Session" if "boot=live" in cmdline else "Installed Disk System"
+        uptime = run_out(["uptime", "-p"], "just started").replace("up ", "", 1)
+        mem = run_out(["sh", "-c", "free -m | awk '/^Mem:/ {print $3 \" MB / \" $2 \" MB\"}'"], "N/A")
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(root)
+
+        # Header Profile Card (view mode by default, Edit button on right)
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        hdr.get_style_context().add_class("card")
+
+        if os.path.isfile(icon_path):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_path, 48, 48, True)
+                hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            except Exception:
+                pass
+
+        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.name_lbl = Gtk.Label(label=self.full_name, xalign=0)
+        self.name_lbl.get_style_context().add_class("name-lbl")
+        handle_lbl = Gtk.Label(label=f"(@{self.username})", xalign=0)
+        handle_lbl.get_style_context().add_class("handle-lbl")
+        name_row.pack_start(self.name_lbl, False, False, 0)
+        name_row.pack_start(handle_lbl, False, False, 0)
+
+        meta_lbl = Gtk.Label(label=f"{host}  •  {mode}", xalign=0)
+        meta_lbl.get_style_context().add_class("meta-lbl")
+
+        stat_lbl = Gtk.Label(label=f"Uptime: {uptime}   •   RAM: {mem}", xalign=0)
+        stat_lbl.get_style_context().add_class("stat-lbl")
+
+        info.pack_start(name_row, False, False, 0)
+        info.pack_start(meta_lbl, False, False, 0)
+        info.pack_start(stat_lbl, False, False, 3)
+        hdr.pack_start(info, True, True, 0)
+
+        edit_btn = Gtk.Button(label="Edit Name")
+        edit_btn.get_style_context().add_class("ghost-btn")
+        edit_btn.set_valign(Gtk.Align.START)
+        edit_btn.connect("clicked", self.on_edit_name)
+        hdr.pack_end(edit_btn, False, False, 0)
+        root.pack_start(hdr, False, False, 0)
+
+        # Language & Clock Format Card
+        lang_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        lang_card.get_style_context().add_class("card")
+        lang_lbl = Gtk.Label(label="Clock & Calendar Language", xalign=0)
+        lang_lbl.get_style_context().add_class("row-lbl")
+        lang_card.pack_start(lang_lbl, True, True, 0)
+
+        self.cur_lang = get_time_pref()
+        self.btn_en = Gtk.Button(label="English")
+        self.btn_bn = Gtk.Button(label="Bangla")
+        self.btn_en.connect("clicked", lambda *_: self.set_lang("en"))
+        self.btn_bn.connect("clicked", lambda *_: self.set_lang("bn"))
+        self._refresh_lang_buttons()
+        lang_card.pack_end(self.btn_bn, False, False, 0)
+        lang_card.pack_end(self.btn_en, False, False, 0)
+        root.pack_start(lang_card, False, False, 0)
+
+        # Action Buttons
+        actions = [
+            ("Change Account Password", self.on_change_password),
+            (f"Open Home Folder ({pw.pw_dir})", lambda *_: subprocess.Popen(["pcmanfm", pw.pw_dir])),
+            ("Appearance & Theme Settings", lambda *_: subprocess.Popen(["lxappearance"])),
+            ("Lock / Switch User", lambda *_: subprocess.Popen(["dm-tool", "switch-to-greeter"])),
+        ]
+        for label, cb in actions:
+            b = Gtk.Button(label=label)
+            b.set_alignment(0.0, 0.5)
+            b.get_style_context().add_class("action-btn")
+            b.connect("clicked", cb)
+            root.pack_start(b, False, False, 0)
+
+        # Footer
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        power_btn = Gtk.Button(label="Power / Turn Off...")
+        power_btn.get_style_context().add_class("ghost-btn")
+        power_btn.connect("clicked", self.on_power)
+
+        close_btn = Gtk.Button(label="Close")
+        close_btn.get_style_context().add_class("primary-btn")
+        close_btn.connect("clicked", lambda *_: Gtk.main_quit())
+
+        footer.pack_start(power_btn, False, False, 0)
+        footer.pack_end(close_btn, False, False, 0)
+        root.pack_start(footer, False, False, 2)
+
+    def _refresh_lang_buttons(self):
+        for btn, active in ((self.btn_en, self.cur_lang == "en"), (self.btn_bn, self.cur_lang == "bn")):
+            ctx = btn.get_style_context()
+            ctx.remove_class("seg-btn")
+            ctx.remove_class("seg-active")
+            ctx.add_class("seg-active" if active else "seg-btn")
+
+    def set_lang(self, code):
+        self.cur_lang = code
+        self._refresh_lang_buttons()
+        subprocess.Popen(["/usr/local/bin/nos-language", code])
+
+    def on_edit_name(self, _btn):
+        dlg = Gtk.Dialog(title="Edit Display Name", transient_for=self, flags=0)
+        dlg.set_default_size(340, -1)
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dlg.add_button("Save", Gtk.ResponseType.OK)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+
+        box = dlg.get_content_area()
+        box.set_spacing(8)
+        box.set_border_width(14)
+
+        lbl = Gtk.Label(label="Enter new display name:", xalign=0)
+        entry = Gtk.Entry()
+        entry.set_text(self.full_name)
+        entry.set_activates_default(True)
+        box.add(lbl)
+        box.add(entry)
+        dlg.show_all()
+
+        resp = dlg.run()
+        new_name = entry.get_text().replace(",", "").replace(":", "").strip()
+        dlg.destroy()
+
+        if resp == Gtk.ResponseType.OK and new_name and new_name != self.full_name:
+            rc = subprocess.call(["sudo", "-n", "usermod", "-c", new_name, self.username], stderr=subprocess.DEVNULL)
+            if rc != 0:
+                rc = subprocess.call(["pkexec", "usermod", "-c", new_name, self.username], stderr=subprocess.DEVNULL)
+            if rc == 0:
+                self.full_name = new_name
+                self.name_lbl.set_text(new_name)
+
+    def on_change_password(self, _btn):
+        subprocess.Popen([
+            "lxterminal", "-t", "Change Password", "-e",
+            "sh", "-c", "passwd; echo; read -p 'Press Enter to close...' _"
+        ])
+
+    def on_power(self, _btn):
+        subprocess.Popen(["/usr/local/bin/nos-power"])
+        Gtk.main_quit()
+
+
+def main():
+    win = ProfileWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
