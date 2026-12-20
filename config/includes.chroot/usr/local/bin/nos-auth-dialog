@@ -4,6 +4,7 @@
 #   nos-auth-dialog --message "Enter your password to install updates." [--exec cmd arg1 arg2 ...]
 # Prints exit code 0 on success, 1 on cancel.
 import os
+os.environ.setdefault("NO_AT_BRIDGE", "1")
 import pwd
 import sys
 import subprocess
@@ -218,7 +219,7 @@ def main():
     args = parser.parse_args()
 
     win = AuthDialog(args.title, args.message)
-    win.connect("destroy", Gtk.main_quit)
+    destroy_hid = win.connect("destroy", Gtk.main_quit)
     win.show_all()
     win.pw_entry.grab_focus()
     Gtk.main()
@@ -226,7 +227,8 @@ def main():
     if win.authenticated_password is None:
         sys.exit(1)
 
-    # Close and unmap the auth dialog immediately before executing the command
+    # Close and unmap the auth dialog immediately without firing a second Gtk.main_quit()
+    win.disconnect(destroy_hid)
     win.hide()
     win.destroy()
     while Gtk.events_pending():
