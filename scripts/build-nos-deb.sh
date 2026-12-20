@@ -89,7 +89,11 @@ for HOME_DIR in /home/*; do
         chown "$USER_NAME:$USER_NAME" "$HOME_DIR/.dmrc" 2>/dev/null || true
     fi
 done
-chmod 755 /usr/local/bin/nos-login-splash /usr/local/bin/nos-session /usr/local/bin/nos-hw-tune /usr/local/bin/nos-swapfile-init 2>/dev/null || true
+chmod 755 /usr/local/bin/nos-login-splash /usr/local/bin/nos-session /usr/local/bin/nos-hw-tune /usr/local/bin/nos-swapfile-init /usr/local/bin/nos-language 2>/dev/null || true
+# Default clock & calendar format to English unless user explicitly chose otherwise
+if command -v localectl >/dev/null 2>&1; then
+    localectl set-locale LC_TIME=en_US.UTF-8 >/dev/null 2>&1 || true
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"

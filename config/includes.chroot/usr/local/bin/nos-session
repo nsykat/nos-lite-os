@@ -11,6 +11,13 @@ rm -f "$LOGOUT_FLAG" "$READY_FLAG"
 export NOS_SESSION_ACTIVE=1
 export QT_QPA_PLATFORM=xcb
 
+# Apply user's preferred Clock & Calendar language (defaults to English en_US.UTF-8)
+if [ -f "$HOME/.config/nos-time-locale" ]; then
+    export LC_TIME="$(cat "$HOME/.config/nos-time-locale" 2>/dev/null | tr -d '\r\n')"
+else
+    export LC_TIME="en_US.UTF-8"
+fi
+
 # Ensure session diagnostic log exists so login issues are always inspectable
 LOG_DIR="$HOME/.local/state"
 mkdir -p "$LOG_DIR" 2>/dev/null || true

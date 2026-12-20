@@ -6,6 +6,7 @@
 import os
 import sys
 import json
+import locale
 import calendar
 import datetime
 import threading
@@ -18,6 +19,25 @@ from gi.repository import Gtk, Gdk, GLib
 
 CAL_POS_FILE = os.path.expanduser("~/.config/nos-widget-cal.pos")
 WEATHER_POS_FILE = os.path.expanduser("~/.config/nos-widget-weather.pos")
+TIME_LOCALE_FILE = os.path.expanduser("~/.config/nos-time-locale")
+
+def _apply_time_locale():
+    loc = "en_US.UTF-8"
+    if os.path.isfile(TIME_LOCALE_FILE):
+        try:
+            val = open(TIME_LOCALE_FILE, "r", encoding="utf-8").read().strip()
+            if val:
+                loc = val
+        except Exception:
+            pass
+    for candidate in (loc, "en_US.UTF-8", "C.UTF-8", ""):
+        try:
+            locale.setlocale(locale.LC_TIME, candidate)
+            break
+        except locale.Error:
+            continue
+
+_apply_time_locale()
 
 WMO_CONDITIONS = {
     0: "Clear Sky",

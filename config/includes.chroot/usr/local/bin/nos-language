@@ -1,0 +1,59 @@
+#!/bin/sh
+# NOS 1.0 - Graphical Clock & Calendar Language Switcher (English / Bangla)
+
+PREF_FILE="$HOME/.config/nos-time-locale"
+CUR_LOCALE="en_US.UTF-8"
+if [ -f "$PREF_FILE" ]; then
+    CUR_LOCALE=$(cat "$PREF_FILE" 2>/dev/null | tr -d '\r\n')
+elif [ -n "${LC_TIME:-}" ]; then
+    CUR_LOCALE="$LC_TIME"
+fi
+
+apply_locale() {
+    TARGET="$1"
+    mkdir -p "$HOME/.config"
+    printf "%s\n" "$TARGET" > "$PREF_FILE"
+
+    # Update system LC_TIME if permitted so LightDM & future logins match
+    sudo -n localectl set-locale "LC_TIME=$TARGET" 2>/dev/null || \
+        pkexec localectl set-locale "LC_TIME=$TARGET" 2>/dev/null || true
+
+    # Restart top bar clock & desktop calendar widget immediately with new LC_TIME
+    pkill -u "$(id -u)" -x tint2 2>/dev/null || true
+    pkill -u "$(id -u)" -f "/usr/local/bin/nos-widgets" 2>/dev/null || true
+    sleep 0.25
+    env LC_TIME="$TARGET" tint2 >/dev/null 2>&1 &
+    env LC_TIME="$TARGET" /usr/local/bin/nos-widgets >/dev/null 2>&1 &
+}
+
+# Allow direct CLI usage: nos-language en|bn
+if [ "${1:-}" = "en" ] || [ "${1:-}" = "en_US.UTF-8" ]; then
+    apply_locale "en_US.UTF-8"
+    exit 0
+elif [ "${1:-}" = "bn" ] || [ "${1:-}" = "bn_BD.UTF-8" ]; then
+    apply_locale "bn_BD.UTF-8"
+    exit 0
+fi
+
+if echo "$CUR_LOCALE" | grep -qi "^bn"; then
+    OPTS="Bangla (বাংলা)!English (en_US)"
+else
+    OPTS="English (en_US)!Bangla (বাংলা)"
+fi
+
+OUT=$(yad --title="Clock & Calendar Language" \
+    --window-icon="/usr/share/pixmaps/nos-logo.png" \
+    --width=400 --height=210 --center \
+    --text="<b><big>Language &amp; Date Format</big></b>\n<i>Changes the top-bar clock and Calendar widget immediately.</i>\n" \
+    --form \
+    --field="Clock & Calendar Language:CB" "$OPTS" \
+    --button="Cancel:1" \
+    --button="Apply:0")
+
+[ $? -eq 0 ] && [ -n "$OUT" ] || exit 0
+
+CHOICE=$(echo "$OUT" | cut -d'|' -f1)
+case "$CHOICE" in
+    Bangla*) apply_locale "bn_BD.UTF-8" ;;
+    *)       apply_locale "en_US.UTF-8" ;;
+esac

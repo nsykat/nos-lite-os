@@ -21,6 +21,7 @@ OUT=$(yad --title="NOS User Profile — $CURRENT_USER" \
     --text="<b><big>$FULL_NAME</big></b>  <span foreground='#88c0d0'>(@$CURRENT_USER)</span>\n<i>Host: $HOST_NAME • $SESSION_MODE</i>\n\n<b>Uptime:</b> $UPTIME_STR   |   <b>RAM Used:</b> $MEM_STR\n" \
     --form \
     --field="Display Name:" "$FULL_NAME" \
+    --field="Clock & Calendar Language (EN / বাংলা):fbtn" "/usr/local/bin/nos-language" \
     --field="Change Account Password:fbtn" "lxterminal -t 'Change Password' -e sh -c 'passwd; echo; read -p \"Press Enter to close...\" _'" \
     --field="Open Home Folder ($HOME):fbtn" "pcmanfm $HOME" \
     --field="Appearance and Theme Settings:fbtn" "lxappearance" \
