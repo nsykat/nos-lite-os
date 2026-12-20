@@ -46,6 +46,12 @@ fi
 /usr/local/bin/nos-hw-tune >> "$SESSION_LOG" 2>&1 || true
 
 # Paint macOS Top Menu Bar & Bottom Dock immediately
+# Remove the Live OS installer shortcut from the dock on already-installed systems
+if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
+    rm -f "$HOME/.config/plank/dock1/launchers/12-installer.dockitem" \
+          "$HOME/Desktop/install-debian.desktop" \
+          "$HOME/Desktop/nos-installer.desktop" 2>/dev/null || true
+fi
 tint2 >> "$SESSION_LOG" 2>&1 &
 plank >> "$SESSION_LOG" 2>&1 &
 pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &

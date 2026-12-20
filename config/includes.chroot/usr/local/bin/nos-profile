@@ -370,10 +370,92 @@ class ProfileWindow(Gtk.Window):
                 self.name_lbl.set_text(new_name)
 
     def on_change_password(self, _btn):
-        subprocess.Popen([
-            "lxterminal", "-t", "Change Password", "-e",
-            "sh", "-c", "passwd; echo; read -p 'Press Enter to close...' _"
-        ])
+        dlg = Gtk.Dialog(title="Change Account Password", transient_for=self, flags=0)
+        dlg.set_default_size(380, -1)
+        dlg.set_resizable(False)
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        save_btn = dlg.add_button("Update Password", Gtk.ResponseType.OK)
+        save_btn.get_style_context().add_class("primary-btn")
+        dlg.set_default_response(Gtk.ResponseType.OK)
+
+        box = dlg.get_content_area()
+        box.set_spacing(10)
+        box.set_border_width(16)
+
+        hdr = Gtk.Label(label=f"Change password for @{self.username}", xalign=0)
+        hdr.get_style_context().add_class("name-lbl")
+        box.add(hdr)
+
+        cur_entry = Gtk.Entry()
+        cur_entry.set_visibility(False)
+        cur_entry.set_placeholder_text("Current password")
+        new_entry = Gtk.Entry()
+        new_entry.set_visibility(False)
+        new_entry.set_placeholder_text("New password (min 4 characters)")
+        cfm_entry = Gtk.Entry()
+        cfm_entry.set_visibility(False)
+        cfm_entry.set_placeholder_text("Confirm new password")
+        cfm_entry.set_activates_default(True)
+
+        for lbl_text, widget in (
+            ("Current Password", cur_entry),
+            ("New Password", new_entry),
+            ("Confirm New Password", cfm_entry),
+        ):
+            lbl = Gtk.Label(label=lbl_text, xalign=0)
+            lbl.get_style_context().add_class("meta-lbl")
+            box.add(lbl)
+            box.add(widget)
+
+        err_lbl = Gtk.Label(label="", xalign=0)
+        err_lbl.set_line_wrap(True)
+        box.add(err_lbl)
+        dlg.show_all()
+
+        while True:
+            resp = dlg.run()
+            if resp != Gtk.ResponseType.OK:
+                dlg.destroy()
+                return
+
+            cur_pw = cur_entry.get_text()
+            new_pw = new_entry.get_text()
+            cfm_pw = cfm_entry.get_text()
+
+            if not cur_pw:
+                err_lbl.set_markup("<span foreground='#f87171'>Please enter your current password.</span>")
+                continue
+            if len(new_pw) < 4:
+                err_lbl.set_markup("<span foreground='#f87171'>New password must be at least 4 characters.</span>")
+                continue
+            if new_pw != cfm_pw:
+                err_lbl.set_markup("<span foreground='#f87171'>New passwords do not match.</span>")
+                continue
+
+            proc = subprocess.Popen(
+                ["passwd"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+            _out, err = proc.communicate(f"{cur_pw}\n{new_pw}\n{cfm_pw}\n", timeout=15)
+            if proc.returncode == 0:
+                dlg.destroy()
+                ok = Gtk.MessageDialog(
+                    transient_for=self,
+                    flags=0,
+                    message_type=Gtk.MessageType.INFO,
+                    buttons=Gtk.ButtonsType.OK,
+                    text="Password Updated",
+                )
+                ok.format_secondary_text("Your account password has been changed successfully.")
+                ok.run()
+                ok.destroy()
+                return
+            msg = (err or "Could not update password. Check your current password.").strip().splitlines()[-1]
+            err_lbl.set_markup(f"<span foreground='#f87171'>{msg}</span>")
 
     def on_power(self, _btn):
         subprocess.Popen(["/usr/local/bin/nos-power"])

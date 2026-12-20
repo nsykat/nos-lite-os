@@ -106,6 +106,15 @@ if [ -f /etc/default/grub.d/99-nos-branding.cfg ] && ! grep -q '^GRUB_TIMEOUT_ST
         update-grub >/dev/null 2>&1 || true
     fi
 fi
+# Remove Live OS installer dock/desktop icons on already-installed systems
+if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
+    for HOME_DIR in /home/*; do
+        [ -d "$HOME_DIR" ] || continue
+        rm -f "$HOME_DIR/.config/plank/dock1/launchers/12-installer.dockitem" \
+              "$HOME_DIR/Desktop/install-debian.desktop" \
+              "$HOME_DIR/Desktop/nos-installer.desktop" 2>/dev/null || true
+    done
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
