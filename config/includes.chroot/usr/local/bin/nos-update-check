@@ -38,11 +38,15 @@ while true; do
         APT_COUNT=$(apt-get -s -o Debug::NoLocking=true upgrade 2>/dev/null | grep -c '^Inst ' || true)
         SIG="${NOS_CAND:-none}:${APT_COUNT:-0}"
 
-        if [ "$SIG" != "$LAST_NOTIFIED" ]; then
-            if [ "$HAS_NOS" -eq 1 ]; then
+        if [ "$HAS_NOS" -eq 1 ]; then
+            [ -x /usr/local/bin/nos-notif-state ] && /usr/local/bin/nos-notif-state --set-update "$NOS_CAND" "New fixes and improvements are ready to install." >/dev/null 2>&1 || true
+            if [ "$SIG" != "$LAST_NOTIFIED" ]; then
                 LAST_NOTIFIED="$SIG"
                 show_banner "NOS $NOS_CAND Update Available" "New fixes and improvements are ready to install."
-            elif [ "${APT_COUNT:-0}" -gt 0 ]; then
+            fi
+        else
+            [ -x /usr/local/bin/nos-notif-state ] && /usr/local/bin/nos-notif-state --clear-update >/dev/null 2>&1 || true
+            if [ "${APT_COUNT:-0}" -gt 0 ] && [ "$SIG" != "$LAST_NOTIFIED" ]; then
                 LAST_NOTIFIED="$SIG"
                 show_banner "System Updates Available" "$APT_COUNT package update(s) ready to install."
             fi

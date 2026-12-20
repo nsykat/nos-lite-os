@@ -14,8 +14,8 @@ background_color = #ffffff 15
 border_color = #ffffff 24
 
 # Panel Layout:
-# Left: [NOS] File Edit View Go Window Help | Middle: Active Window + Spacer | Right: NetSpeed, Kbd, Tray, Search, ControlCenter, Notifications, Clock, Profile, Power
-panel_items = PPPPPPPTFEESPPPCEP
+# Left: [NOS] File Edit View Go Window Help | Middle: Active Window + Spacer | Right: NetSpeed, Kbd, Tray, Search, ControlCenter, Notifications(Badge), Clock, Profile, Power
+panel_items = PPPPPPPTFEESPPECEP
 panel_size = 100% 28
 panel_margin = 0 0
 panel_padding = 6 2 4
@@ -163,14 +163,18 @@ button_max_icon_size = 16
 button_lclick_command = /usr/local/bin/nos-control-center
 button_tooltip = Control Center (Wi-Fi, Bluetooth, Brightness & Sound)
 
-# P10b: Windows 11-style Notification Center Bell Icon
-button = new
-button_icon = /usr/share/pixmaps/nos-bell.svg
-button_background_id = 0
-button_padding = 5 2
-button_max_icon_size = 15
-button_lclick_command = /usr/local/bin/nos-notifications
-button_tooltip = Notifications & Do Not Disturb
+# E3: Windows 11-style Notification Center Bell + Unread Count Badge
+execp = new
+execp_command = /usr/local/bin/nos-notif-state
+execp_interval = 5
+execp_has_icon = 1
+execp_cache_icon = 0
+execp_font = Inter Bold 8
+execp_font_color = #38bdf8 100
+execp_padding = 4 2 2
+execp_background_id = 0
+execp_lclick_command = /usr/local/bin/nos-notifications
+execp_tooltip = Notifications & Pending Updates
 
 # C: Clock
 time1_format = %a %b %-d  %-I:%M %p

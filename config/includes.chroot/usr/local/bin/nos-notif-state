@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# NOS 1.0 - Persistent Notification & Update Badge State Manager
+import os
+import sys
+import json
+import time
+import subprocess
+
+STATE_DIR = os.path.expanduser("~/.local/state")
+STATE_FILE = os.path.join(STATE_DIR, "nos-notifications.json")
+NOS_VER_FILE = "/etc/nos-version"
+ICON_IDLE = "/usr/share/pixmaps/nos-bell.svg"
+ICON_UNREAD = "/usr/share/pixmaps/nos-bell-unread.svg"
+
+
+def read_nos_version():
+    try:
+        return open(NOS_VER_FILE, "r", encoding="utf-8").read().strip()
+    except Exception:
+        return "1.0.0"
+
+
+def ver_gt(a, b):
+    try:
+        return subprocess.call(["dpkg", "--compare-versions", a, "gt", b]) == 0
+    except Exception:
+        return False
+
+
+def load_state():
+    os.makedirs(STATE_DIR, exist_ok=True)
+    if os.path.isfile(STATE_FILE):
+        try:
+            data = json.load(open(STATE_FILE, "r", encoding="utf-8"))
+            if isinstance(data, dict):
+                data.setdefault("items", [])
+                data.setdefault("seen_ids", [])
+                data.setdefault("unread", 0)
+                data.setdefault("pending_update", None)
+                return data
+        except Exception:
+            pass
+    return {"items": [], "seen_ids": [], "unread": 0, "pending_update": None}
+
+
+def save_state(data):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def sync_from_dunst(data):
+    try:
+        raw = subprocess.check_output(["dunstctl", "history"], text=True, stderr=subprocess.DEVNULL)
+        hist = json.loads(raw)
+        entries = hist.get("data", [[]])[0] if isinstance(hist.get("data"), list) and hist.get("data") else []
+    except Exception:
+        return data
+
+    seen = set(data.get("seen_ids", []))
+    new_count = 0
+    for entry in reversed(entries):
+        nid = str(entry.get("id", {}).get("data", ""))
+        summary = str(entry.get("summary", {}).get("data", "")).strip()
+        body = str(entry.get("body", {}).get("data", "")).strip()
+        app = str(entry.get("appname", {}).get("data", "System")).strip()
+        key = f"{nid}:{summary}:{body}"
+        if not (summary or body) or key in seen:
+            continue
+        seen.add(key)
+        data["items"].insert(0, {
+            "app": app,
+            "summary": summary,
+            "body": body,
+            "ts": int(time.time()),
+        })
+        new_count += 1
+
+    # Keep up to 100 persistent notifications until user clicks Clear All
+    data["items"] = data["items"][:100]
+    data["seen_ids"] = list(seen)[-250:]
+    if new_count > 0:
+        data["unread"] = int(data.get("unread", 0)) + new_count
+
+    # Auto-clear pending_update if the user already upgraded to that version
+    pu = data.get("pending_update")
+    if isinstance(pu, dict) and pu.get("version"):
+        cur = read_nos_version()
+        if not ver_gt(str(pu["version"]), cur):
+            data["pending_update"] = None
+
+    return data
+
+
+def badge_count(data):
+    c = max(0, int(data.get("unread", 0)))
+    if isinstance(data.get("pending_update"), dict) and data["pending_update"].get("version"):
+        c += 1
+    return c
+
+
+def main():
+    args = sys.argv[1:]
+    data = load_state()
+
+    if args and args[0] == "--set-update" and len(args) >= 2:
+        ver = args[1].strip()
+        msg = args[2].strip() if len(args) >= 3 else "New fixes and improvements are ready to install."
+        cur = read_nos_version()
+        if ver_gt(ver, cur):
+            data["pending_update"] = {"version": ver, "message": msg, "ts": int(time.time())}
+        else:
+            data["pending_update"] = None
+        save_state(data)
+        return
+
+    if args and args[0] == "--clear-update":
+        data["pending_update"] = None
+        save_state(data)
+        return
+
+    if args and args[0] == "--mark-read":
+        data = sync_from_dunst(data)
+        data["unread"] = 0
+        save_state(data)
+        return
+
+    if args and args[0] == "--clear-all":
+        data = sync_from_dunst(data)
+        data["items"] = []
+        data["unread"] = 0
+        save_state(data)
+        subprocess.call(["dunstctl", "history-clear"], stderr=subprocess.DEVNULL)
+        return
+
+    if args and args[0] == "--dump":
+        data = sync_from_dunst(data)
+        save_state(data)
+        print(json.dumps(data, ensure_ascii=False))
+        return
+
+    # Default: tint2 execp output (line 1 = icon path, line 2 = count badge text)
+    data = sync_from_dunst(data)
+    save_state(data)
+    cnt = badge_count(data)
+    if cnt > 0:
+        print(ICON_UNREAD)
+        print(str(cnt) if cnt < 100 else "99+")
+    else:
+        print(ICON_IDLE)
+        print("")
+
+
+if __name__ == "__main__":
+    main()
