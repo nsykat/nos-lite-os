@@ -70,6 +70,10 @@ for HOME_DIR in /home/*; do
 done
 dconf update >/dev/null 2>&1 || true
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+if [ -f /etc/lightdm/lightdm-gtk-greeter.conf ]; then
+    sed -i 's/^font-name=.*/font-name=Noto Sans 10/' /etc/lightdm/lightdm-gtk-greeter.conf || true
+    grep -q '^hide-user-image=' /etc/lightdm/lightdm-gtk-greeter.conf || echo 'hide-user-image=false' >> /etc/lightdm/lightdm-gtk-greeter.conf
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
