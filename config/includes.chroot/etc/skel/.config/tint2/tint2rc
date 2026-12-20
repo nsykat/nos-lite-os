@@ -178,7 +178,6 @@ execp_command = printf "/usr/share/pixmaps/nos-user.svg\n%s\n" "$(id -un)"
 execp_interval = 0
 execp_has_icon = 1
 execp_cache_icon = 1
-execp_max_icon_size = 15
 execp_font = Inter Medium 9
 execp_font_color = #e5e9f0 100
 execp_padding = 6 2 4

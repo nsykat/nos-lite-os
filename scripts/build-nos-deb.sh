@@ -74,6 +74,22 @@ if [ -f /etc/lightdm/lightdm-gtk-greeter.conf ]; then
     sed -i 's/^font-name=.*/font-name=Noto Sans 10/' /etc/lightdm/lightdm-gtk-greeter.conf || true
     grep -q '^hide-user-image=' /etc/lightdm/lightdm-gtk-greeter.conf || echo 'hide-user-image=false' >> /etc/lightdm/lightdm-gtk-greeter.conf
 fi
+# Ensure existing installed users default to the supervised 'nos' session (never openbox-session)
+for USER_FILE in /var/lib/AccountsService/users/*; do
+    [ -f "$USER_FILE" ] || continue
+    if grep -q '^Session=openbox' "$USER_FILE"; then
+        sed -i 's/^Session=openbox.*/Session=nos/' "$USER_FILE" || true
+    fi
+done
+for HOME_DIR in /home/*; do
+    [ -d "$HOME_DIR" ] || continue
+    if [ -f "$HOME_DIR/.dmrc" ] && grep -q '^Session=openbox' "$HOME_DIR/.dmrc"; then
+        USER_NAME=$(basename "$HOME_DIR")
+        sed -i 's/^Session=openbox.*/Session=nos/' "$HOME_DIR/.dmrc" || true
+        chown "$USER_NAME:$USER_NAME" "$HOME_DIR/.dmrc" 2>/dev/null || true
+    fi
+done
+chmod 755 /usr/local/bin/nos-login-splash /usr/local/bin/nos-session /usr/local/bin/nos-hw-tune /usr/local/bin/nos-swapfile-init 2>/dev/null || true
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"

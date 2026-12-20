@@ -31,8 +31,12 @@ plank &
 # Reliable PipeWire Audio + Volume Applet, Wi-Fi, Bluetooth & Battery Tray Icons
 /usr/local/bin/nos-audio-init &
 nm-applet &
-command -v blueman-applet >/dev/null 2>&1 && blueman-applet &
-cbatticon -n &
+if ls /sys/class/bluetooth/hci* >/dev/null 2>&1 && command -v blueman-applet >/dev/null 2>&1; then
+    blueman-applet &
+fi
+if ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && command -v cbatticon >/dev/null 2>&1; then
+    cbatticon -n &
+fi
 
 # Auto-launch Graphical Hard Drive Installer if user picked "Install NOS 1.0" at Boot Menu,
 # otherwise launch NOS Welcome screen on first boot

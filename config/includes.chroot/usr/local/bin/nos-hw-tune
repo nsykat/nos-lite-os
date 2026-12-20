@@ -9,6 +9,12 @@ fi
 [ -z "$ANIM_MODE" ] && ANIM_MODE="magic-lamp"
 [ "$ANIM_MODE" = "macos" ] && ANIM_MODE="magic-lamp"
 [ "${NOS_FORCE_OPENBOX:-0}" = "1" ] && ANIM_MODE="off"
+# Never replace Openbox with Compiz when Openbox itself is the X session leader
+# (e.g. if LightDM started openbox-session instead of nos-session), otherwise replacing
+# Openbox exits the entire X session and kicks the user back to LightDM.
+if [ "${NOS_SESSION_ACTIVE:-0}" != "1" ] && [ "$ANIM_MODE" != "off" ]; then
+    ANIM_MODE="off"
+fi
 
 CFG_V12="$HOME/.config/picom/picom-v12.conf"
 CFG_STOCK="$HOME/.config/picom/picom.conf"
