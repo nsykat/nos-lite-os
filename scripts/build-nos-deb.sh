@@ -115,9 +115,54 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
               "$HOME_DIR/Desktop/nos-installer.desktop" 2>/dev/null || true
     done
 fi
+# Automatically convert any existing square user avatars into crisp circular transparent PNGs
+python3 - << 'PYEOF' || true
+import os, math, shutil
+try:
+    import cairo, gi
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import Gdk, GdkPixbuf
+except Exception:
+    raise SystemExit(0)
+
+def make_circle(path):
+    if not os.path.isfile(path):
+        return False
+    pb = GdkPixbuf.Pixbuf.new_from_file(path)
+    w, h = pb.get_width(), pb.get_height()
+    side = min(w, h)
+    crop = pb.new_subpixbuf((w - side) // 2, (h - side) // 2, side, side)
+    scaled = crop.scale_simple(256, 256, GdkPixbuf.InterpType.BILINEAR)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 256, 256)
+    cr = cairo.Context(surf)
+    cr.set_antialias(cairo.ANTIALIAS_BEST)
+    cr.arc(128, 128, 124, 0, 2 * math.pi)
+    cr.clip()
+    Gdk.cairo_set_source_pixbuf(cr, scaled, 0, 0)
+    cr.paint()
+    surf.write_to_png(path)
+    os.chmod(path, 0o644)
+    return True
+
+for user in os.listdir("/home"):
+    hd = os.path.join("/home", user)
+    if not os.path.isdir(hd):
+        continue
+    face = os.path.join(hd, ".face")
+    if make_circle(face):
+        face_icon = os.path.join(hd, ".face.icon")
+        shutil.copy2(face, face_icon)
+        os.chmod(face_icon, 0o644)
+        as_icon = f"/var/lib/AccountsService/icons/{user}"
+        if os.path.isdir("/var/lib/AccountsService/icons"):
+            shutil.copy2(face, as_icon)
+            os.chmod(as_icon, 0o644)
+PYEOF
+
 # Refresh Plymouth boot splash in initramfs when upgrading existing installs (once)
-if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymouth-v2 ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    touch /var/lib/nos-plymouth-v2
+if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymouth-v3 ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    touch /var/lib/nos-plymouth-v3
     plymouth-set-default-theme -R nos >/dev/null 2>&1 || true
 fi
 exit 0
