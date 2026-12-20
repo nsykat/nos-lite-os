@@ -1,43 +1,68 @@
 #!/usr/bin/env python3
-# NOS 1.0 - Lightweight Frosted Login Transition Splash
-# Prevents any raw black screen while the desktop session initializes.
+# NOS 1.0 - Animated Futuristic Login Transition Splash
+# Displays user avatar, greeting, spinner, and live status while desktop loads.
 import os
-import sys
+import pwd
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GLib, GdkPixbuf
+from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
 CSS = b"""
 window {
-    background-color: #080c16;
-    background-image: radial-gradient(circle at 50% 42%, #111c33 0%, #080c16 68%);
+    background-color: #060b18;
+    background-image: radial-gradient(circle at 50% 40%, #102142 0%, #060b18 70%);
+}
+.splash-card {
+    background-color: rgba(10, 18, 38, 0.72);
+    border: 1.5px solid rgba(56, 189, 248, 0.42);
+    border-radius: 26px;
+    padding: 34px 44px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.avatar-ring {
+    background-color: rgba(14, 26, 52, 0.90);
+    border: 2px solid rgba(56, 189, 248, 0.72);
+    border-radius: 60px;
+    padding: 4px;
+    box-shadow: 0 0 22px rgba(14, 165, 233, 0.35);
 }
 label.nos-title {
-    color: #e6eef8;
-    font-family: "Noto Sans", sans-serif;
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: 0.4px;
+    color: #f1f5f9;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
 }
 label.nos-sub {
-    color: #8aa2c0;
-    font-family: "Noto Sans", sans-serif;
+    color: #7dd3fc;
+    font-family: "Inter", "Noto Sans", sans-serif;
     font-size: 12px;
+    font-weight: 500;
 }
 progressbar trough {
-    background-color: #1c2840;
+    background-color: rgba(30, 41, 59, 0.85);
     border-radius: 99px;
-    min-height: 4px;
+    min-height: 5px;
     border: none;
 }
 progressbar progress {
-    background-color: #38bdf8;
+    background-image: linear-gradient(90deg, #0ea5e9 0%, #38bdf8 60%, #60a5fa 100%);
     border-radius: 99px;
-    min-height: 4px;
+    min-height: 5px;
     border: none;
 }
+spinner {
+    color: #38bdf8;
+}
 """
+
+STEPS = [
+    (0,    "Initializing desktop session..."),
+    (900,  "Starting window manager & effects..."),
+    (2000, "Loading top bar & dock..."),
+    (3400, "Preparing workspace..."),
+]
 
 
 class LoginSplash(Gtk.Window):
@@ -52,52 +77,85 @@ class LoginSplash(Gtk.Window):
 
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
-        screen = self.get_screen()
-        Gtk.StyleContext.add_provider_for_screen(
-            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
 
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        outer.set_halign(Gtk.Align.CENTER)
-        outer.set_valign(Gtk.Align.CENTER)
-        outer.set_spacing(14)
+        pw = pwd.getpwuid(os.getuid())
+        full_name = (pw.pw_gecos or "").split(",")[0].strip() or pw.pw_name
 
-        logo_path = "/usr/share/pixmaps/nos-logo.png"
-        if os.path.isfile(logo_path):
-            try:
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo_path, 96, 96, True)
-                img = Gtk.Image.new_from_pixbuf(pb)
-                outer.pack_start(img, False, False, 0)
-            except Exception:
-                pass
+        wrapper = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        wrapper.set_halign(Gtk.Align.CENTER)
+        wrapper.set_valign(Gtk.Align.CENTER)
 
-        title = Gtk.Label(label="Welcome to NOS 1.0")
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        card.get_style_context().add_class("splash-card")
+        card.set_halign(Gtk.Align.CENTER)
+
+        # User avatar (falls back to NOS logo)
+        avatar_candidates = [
+            os.path.expanduser("~/.face"),
+            os.path.expanduser("~/.face.icon"),
+            f"/var/lib/AccountsService/icons/{pw.pw_name}",
+            "/usr/share/pixmaps/nos-logo.png",
+        ]
+        for path in avatar_candidates:
+            if os.path.isfile(path):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 92, 92, True)
+                    ring = Gtk.Box()
+                    ring.get_style_context().add_class("avatar-ring")
+                    ring.set_halign(Gtk.Align.CENTER)
+                    ring.add(Gtk.Image.new_from_pixbuf(pb))
+                    card.pack_start(ring, False, False, 0)
+                    break
+                except Exception:
+                    continue
+
+        title = Gtk.Label(label=f"Welcome back, {full_name}")
         title.get_style_context().add_class("nos-title")
-        outer.pack_start(title, False, False, 0)
+        card.pack_start(title, False, False, 2)
 
         self.bar = Gtk.ProgressBar()
-        self.bar.set_size_request(200, 4)
-        self.bar.set_fraction(0.18)
-        outer.pack_start(self.bar, False, False, 2)
+        self.bar.set_size_request(240, 5)
+        self.bar.set_fraction(0.14)
+        card.pack_start(self.bar, False, False, 2)
 
-        self.sub = Gtk.Label(label="Starting your desktop...")
+        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        status_row.set_halign(Gtk.Align.CENTER)
+        self.spinner = Gtk.Spinner()
+        self.spinner.set_size_request(16, 16)
+        self.spinner.start()
+        self.sub = Gtk.Label(label="Initializing desktop session...")
         self.sub.get_style_context().add_class("nos-sub")
-        outer.pack_start(self.sub, False, False, 0)
+        status_row.pack_start(self.spinner, False, False, 0)
+        status_row.pack_start(self.sub, False, False, 0)
+        card.pack_start(status_row, False, False, 0)
 
-        self.add(outer)
+        wrapper.add(card)
+        self.add(wrapper)
+
         self.elapsed_ms = 0
         self.ready_flag = f"/tmp/nos-session-ready-{os.getuid()}"
-        GLib.timeout_add(60, self._tick)
+        GLib.timeout_add(50, self._tick)
 
     def _tick(self):
-        self.elapsed_ms += 60
-        frac = min(0.98, 0.18 + (self.elapsed_ms / 2400.0) * 0.80)
-        if os.path.exists(self.ready_flag) and self.elapsed_ms >= 350:
+        self.elapsed_ms += 50
+        for t_ms, msg in STEPS:
+            if self.elapsed_ms >= t_ms:
+                self.sub.set_text(msg)
+
+        frac = min(0.95, 0.14 + (self.elapsed_ms / 4800.0) * 0.81)
+        if os.path.exists(self.ready_flag) and self.elapsed_ms >= 900:
+            self.sub.set_text("Desktop ready")
             self.bar.set_fraction(1.0)
-            Gtk.main_quit()
+            GLib.timeout_add(160, lambda: (Gtk.main_quit(), False)[1])
             return False
+
         self.bar.set_fraction(frac)
-        if self.elapsed_ms >= 2800:
+        if self.elapsed_ms >= 5500:
             Gtk.main_quit()
             return False
         return True

@@ -153,6 +153,9 @@ class ProfileWindow(Gtk.Window):
         pw = pwd.getpwuid(os.getuid())
         self.username = pw.pw_name
         self.full_name = (pw.pw_gecos or "").split(",")[0].strip() or self.username
+        self.icon_fallback = icon_path
+        self.face_path = os.path.expanduser("~/.face")
+        self.face_icon_path = os.path.expanduser("~/.face.icon")
         host = socket.gethostname()
         cmdline = ""
         try:
@@ -166,16 +169,20 @@ class ProfileWindow(Gtk.Window):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add(root)
 
-        # Header Profile Card (view mode by default, Edit button on right)
+        # Header Profile Card (view mode by default, Edit Name & Change Photo buttons)
         hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         hdr.get_style_context().add_class("card")
 
-        if os.path.isfile(icon_path):
-            try:
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_path, 48, 48, True)
-                hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
-            except Exception:
-                pass
+        avatar_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.avatar_img = Gtk.Image()
+        self._load_avatar()
+        avatar_col.pack_start(self.avatar_img, False, False, 0)
+
+        photo_btn = Gtk.Button(label="Change Photo")
+        photo_btn.get_style_context().add_class("ghost-btn")
+        photo_btn.connect("clicked", self.on_change_photo)
+        avatar_col.pack_start(photo_btn, False, False, 0)
+        hdr.pack_start(avatar_col, False, False, 0)
 
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -248,6 +255,76 @@ class ProfileWindow(Gtk.Window):
         footer.pack_start(power_btn, False, False, 0)
         footer.pack_end(close_btn, False, False, 0)
         root.pack_start(footer, False, False, 2)
+
+    def _load_avatar(self):
+        candidates = [
+            self.face_path,
+            self.face_icon_path,
+            f"/var/lib/AccountsService/icons/{self.username}",
+            self.icon_fallback,
+        ]
+        for path in candidates:
+            if os.path.isfile(path):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 58, 58, True)
+                    self.avatar_img.set_from_pixbuf(pb)
+                    return
+                except Exception:
+                    continue
+
+    def on_change_photo(self, _btn):
+        dlg = Gtk.FileChooserDialog(
+            title="Choose Profile Photo",
+            parent=self,
+            action=Gtk.FileChooserAction.OPEN,
+        )
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dlg.add_button("Use Photo", Gtk.ResponseType.OK)
+        flt = Gtk.FileFilter()
+        flt.set_name("Images (PNG, JPG, WebP)")
+        for pat in ("*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.webp"):
+            flt.add_pattern(pat)
+        dlg.add_filter(flt)
+
+        resp = dlg.run()
+        selected = dlg.get_filename()
+        dlg.destroy()
+
+        if resp != Gtk.ResponseType.OK or not selected or not os.path.isfile(selected):
+            return
+
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file(selected)
+            w, h = pb.get_width(), pb.get_height()
+            side = min(w, h)
+            x_off = (w - side) // 2
+            y_off = (h - side) // 2
+            cropped = pb.new_subpixbuf(x_off, y_off, side, side)
+            scaled = cropped.scale_simple(256, 256, GdkPixbuf.InterpType.BILINEAR)
+            scaled.savev(self.face_path, "png", [], [])
+            scaled.savev(self.face_icon_path, "png", [], [])
+            os.chmod(self.face_path, 0o644)
+            os.chmod(self.face_icon_path, 0o644)
+
+            # Sync to AccountsService so LightDM shows it even if $HOME is private
+            as_icon = f"/var/lib/AccountsService/icons/{self.username}"
+            rc = subprocess.call(["sudo", "-n", "cp", "-f", self.face_path, as_icon], stderr=subprocess.DEVNULL)
+            if rc == 0:
+                subprocess.call(["sudo", "-n", "chmod", "644", as_icon], stderr=subprocess.DEVNULL)
+            else:
+                subprocess.call(["pkexec", "sh", "-c", f"mkdir -p /var/lib/AccountsService/icons && cp -f '{self.face_path}' '{as_icon}' && chmod 644 '{as_icon}'"], stderr=subprocess.DEVNULL)
+            self._load_avatar()
+        except Exception as e:
+            err = Gtk.MessageDialog(
+                transient_for=self,
+                flags=0,
+                message_type=Gtk.MessageType.ERROR,
+                buttons=Gtk.ButtonsType.OK,
+                text="Could not update profile photo",
+            )
+            err.format_secondary_text(str(e))
+            err.run()
+            err.destroy()
 
     def _refresh_lang_buttons(self):
         for btn, active in ((self.btn_en, self.cur_lang == "en"), (self.btn_bn, self.cur_lang == "bn")):

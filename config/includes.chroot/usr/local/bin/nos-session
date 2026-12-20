@@ -50,8 +50,17 @@ tint2 >> "$SESSION_LOG" 2>&1 &
 plank >> "$SESSION_LOG" 2>&1 &
 pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
 
-# Signal login splash to fade out once core desktop shell is launched
-(sleep 0.4 && touch "$READY_FLAG") &
+# Signal login splash only after core shell processes are actually alive
+(
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.25
+        if pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1; then
+            break
+        fi
+    done
+    sleep 0.25
+    touch "$READY_FLAG"
+) &
 
 # Stagger secondary background services so 1-CPU systems never bottleneck at login
 (
