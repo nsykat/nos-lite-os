@@ -55,7 +55,7 @@ set -e
 for HOME_DIR in /home/*; do
     [ -d "$HOME_DIR" ] || continue
     USER_NAME=$(basename "$HOME_DIR")
-    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart .config/wireplumber/main.lua.d/51-nos-vm-audio.lua .config/jgmenu/jgmenurc .config/jgmenu/prepend.csv .config/jgmenu/append.csv; do
+    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart .config/wireplumber/main.lua.d/51-nos-vm-audio.lua .config/jgmenu/jgmenurc .config/jgmenu/prepend.csv .config/jgmenu/append.csv .config/lxterminal/lxterminal.conf; do
         if [ -f "/etc/skel/$REL" ]; then
             mkdir -p "$HOME_DIR/$(dirname "$REL")"
             cp -f "/etc/skel/$REL" "$HOME_DIR/$REL"

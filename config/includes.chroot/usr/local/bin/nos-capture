@@ -58,13 +58,16 @@ combobox button {
 """
 
 
-def get_save_dir():
-    desk = os.path.expanduser("~/Desktop")
-    if os.path.isdir(desk):
-        return desk
-    pics = os.path.expanduser("~/Pictures")
-    os.makedirs(pics, exist_ok=True)
-    return pics
+def get_screenshot_dir():
+    d = os.path.expanduser("~/Pictures/Screenshot")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def get_record_dir():
+    d = os.path.expanduser("~/Videos/Screen Record")
+    os.makedirs(d, exist_ok=True)
+    return d
 
 
 def notify(title, body, icon="camera-photo"):
@@ -117,16 +120,16 @@ def stop_recording():
         os.remove(STATE_FILE)
     except Exception:
         pass
-    notify("Screen Recording Saved", f"Saved to {os.path.basename(out_path)} on Desktop", "media-record")
+    notify("Screen Recording Saved", f"Saved {os.path.basename(out_path)} in Videos/Screen Record", "media-record")
     return True
 
 
 def quick_fullscreen_shot():
     ts = time.strftime("%Y-%m-%d_%H-%M-%S")
-    out = os.path.join(get_save_dir(), f"Screenshot_{ts}.png")
+    out = os.path.join(get_screenshot_dir(), f"Screenshot_{ts}.png")
     subprocess.call(["scrot", out])
     copy_image_clipboard(out)
-    notify("Screenshot Captured", f"Saved {os.path.basename(out)} (copied to clipboard)", "camera-photo")
+    notify("Screenshot Captured", f"Saved {os.path.basename(out)} to Pictures/Screenshot & Clipboard", "camera-photo")
 
 
 class NOSCaptureStudio(Gtk.Window):
@@ -190,8 +193,9 @@ class NOSCaptureStudio(Gtk.Window):
         btn_rec.connect("clicked", self.start_record)
         bar.pack_start(btn_rec, False, False, 0)
 
-        btn_folder = Gtk.Button(label="Desktop")
-        btn_folder.connect("clicked", lambda *_: (subprocess.Popen(["pcmanfm", get_save_dir()]), Gtk.main_quit()))
+        btn_folder = Gtk.Button(label="Captures")
+        btn_folder.set_tooltip_text("Open Pictures/Screenshot folder")
+        btn_folder.connect("clicked", lambda *_: (subprocess.Popen(["pcmanfm", get_screenshot_dir()]), Gtk.main_quit()))
         bar.pack_start(btn_folder, False, False, 0)
 
         btn_close = Gtk.Button(label="✕")
@@ -220,7 +224,7 @@ class NOSCaptureStudio(Gtk.Window):
             Gtk.main_iteration()
         time.sleep(0.28)
         ts = time.strftime("%Y-%m-%d_%H-%M-%S")
-        out = os.path.join(get_save_dir(), f"Screenshot_{ts}.png")
+        out = os.path.join(get_screenshot_dir(), f"Screenshot_{ts}.png")
         cmd = ["scrot", out]
         if mode == "window":
             cmd = ["scrot", "-u", out]
@@ -232,7 +236,7 @@ class NOSCaptureStudio(Gtk.Window):
         rc = subprocess.call(cmd)
         if rc == 0 and os.path.exists(out):
             copy_image_clipboard(out)
-            notify("Screenshot Saved", f"{os.path.basename(out)} saved to Desktop & Clipboard", "camera-photo")
+            notify("Screenshot Saved", f"{os.path.basename(out)} saved to Pictures/Screenshot & Clipboard", "camera-photo")
         Gtk.main_quit()
 
     def start_record(self, *_args):
@@ -250,7 +254,7 @@ class NOSCaptureStudio(Gtk.Window):
             disp_env = f"{disp_env}.0"
         grab_input = f"{disp_env}+0,0"
         ts = time.strftime("%Y-%m-%d_%H-%M-%S")
-        out = os.path.join(get_save_dir(), f"ScreenRecord_{ts}.mp4")
+        out = os.path.join(get_record_dir(), f"ScreenRecord_{ts}.mp4")
         log_path = f"/tmp/nos-rec-{UID}.log"
 
         audio_args = []
