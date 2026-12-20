@@ -343,8 +343,9 @@ def main():
 
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS)
+    gdk_screen = Gdk.Screen.get_default()
     Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        gdk_screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
     )
 
     widgets = []
@@ -354,6 +355,7 @@ def main():
             if os.path.exists(pf):
                 os.remove(pf)
         for w in widgets:
+            w.positioned = False
             w.position_widget()
 
     cal_win = CalendarWidget(reset_all)
@@ -363,6 +365,42 @@ def main():
     for w in widgets:
         w.connect("destroy", Gtk.main_quit)
         w.show_all()
+
+    # Dynamically reposition widgets, wallpaper & Plank dock when screen resolution changes
+    state = {"timer": None, "last_size": (gdk_screen.get_width(), gdk_screen.get_height())}
+
+    def _apply_resize():
+        state["timer"] = None
+        new_size = (gdk_screen.get_width(), gdk_screen.get_height())
+        for w in widgets:
+            w.positioned = False
+            w.position_widget()
+        if new_size != state["last_size"]:
+            state["last_size"] = new_size
+            try:
+                subprocess.Popen(
+                    ["feh", "--bg-fill", "/usr/share/backgrounds/nos-background.jpg"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+            except Exception:
+                pass
+            # Restart Plank cleanly so it re-centers on the new resolution
+            try:
+                uid = str(os.getuid())
+                if subprocess.call(["pgrep", "-u", uid, "-x", "plank"], stdout=subprocess.DEVNULL) == 0:
+                    subprocess.call(["pkill", "-u", uid, "-x", "plank"], stderr=subprocess.DEVNULL)
+                    GLib.timeout_add(350, lambda: (subprocess.Popen(["plank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), False)[1])
+            except Exception:
+                pass
+        return False
+
+    def _on_screen_change(*_args):
+        if state["timer"] is not None:
+            GLib.source_remove(state["timer"])
+        state["timer"] = GLib.timeout_add(220, _apply_resize)
+
+    gdk_screen.connect("size-changed", _on_screen_change)
+    gdk_screen.connect("monitors-changed", _on_screen_change)
 
     Gtk.main()
 
