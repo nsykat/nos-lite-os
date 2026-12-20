@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+# NOS 1.0 - Futuristic Dark-Glass Display & Resolution Settings
+import os
+import re
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+SAVE_SCRIPT = os.path.expanduser("~/.config/nos-display.sh")
+
+CSS = b"""
+window {
+    background-color: #0b1020;
+    color: #e6eef8;
+    font-family: "Inter", "Noto Sans", sans-serif;
+}
+.card {
+    background-color: rgba(16, 24, 44, 0.94);
+    border: 1.5px solid rgba(56, 189, 248, 0.40);
+    border-radius: 16px;
+    padding: 16px 18px;
+}
+.title-lbl {
+    color: #f8fafc;
+    font-size: 15px;
+    font-weight: 700;
+}
+.sub-lbl {
+    color: #7dd3fc;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+.row-lbl {
+    color: #e2e8f0;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.status-lbl {
+    color: #94a3b8;
+    font-size: 11.5px;
+}
+combobox button {
+    background-image: none;
+    background-color: rgba(12, 22, 46, 0.95);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 10px;
+    color: #f8fafc;
+    padding: 6px 12px;
+    font-size: 12.5px;
+}
+button.ghost-btn {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.80);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 10px;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-weight: 600;
+}
+button.ghost-btn:hover {
+    background-color: rgba(51, 65, 85, 0.95);
+    color: #ffffff;
+}
+button.primary-btn {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.65);
+    border-radius: 10px;
+    padding: 7px 20px;
+    font-size: 12px;
+    font-weight: 700;
+}
+button.primary-btn:hover {
+    background-image: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+}
+"""
+
+
+def parse_xrandr():
+    outputs = {}
+    current_out = None
+    try:
+        out = subprocess.check_output(["xrandr", "--query"], text=True, stderr=subprocess.DEVNULL)
+    except Exception:
+        return outputs
+
+    for line in out.splitlines():
+        m_out = re.match(r"^(\S+)\s+connected\b", line)
+        if m_out:
+            current_out = m_out.group(1)
+            outputs[current_out] = {"modes": [], "current": None}
+            continue
+        if re.match(r"^\S+\s+(disconnected|unknown)\b", line):
+            current_out = None
+            continue
+        if current_out:
+            m_mode = re.match(r"^\s+(\d+x\d+)\s+(.*)$", line)
+            if m_mode:
+                mode = m_mode.group(1)
+                rest = m_mode.group(2)
+                if mode not in outputs[current_out]["modes"]:
+                    outputs[current_out]["modes"].append(mode)
+                if "*" in rest:
+                    outputs[current_out]["current"] = mode
+    return outputs
+
+
+class DisplayWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS Display Settings")
+        self.set_default_size(420, -1)
+        self.set_resizable(False)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_border_width(16)
+
+        provider = Gtk.CssProvider()
+        try:
+            provider.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        except Exception:
+            pass
+
+        self.outputs = parse_xrandr()
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(root)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        card.get_style_context().add_class("card")
+
+        t_lbl = Gtk.Label(label="Display & Resolution", xalign=0)
+        t_lbl.get_style_context().add_class("title-lbl")
+        s_lbl = Gtk.Label(label="Changes apply immediately and save for future logins.", xalign=0)
+        s_lbl.get_style_context().add_class("sub-lbl")
+        card.pack_start(t_lbl, False, False, 0)
+        card.pack_start(s_lbl, False, False, 0)
+
+        out_lbl = Gtk.Label(label="Display Output", xalign=0)
+        out_lbl.get_style_context().add_class("row-lbl")
+        self.out_combo = Gtk.ComboBoxText()
+        for name in self.outputs:
+            self.out_combo.append(name, name)
+        if self.outputs:
+            self.out_combo.set_active(0)
+        self.out_combo.connect("changed", self._populate_modes)
+        card.pack_start(out_lbl, False, False, 0)
+        card.pack_start(self.out_combo, False, False, 0)
+
+        res_lbl = Gtk.Label(label="Resolution", xalign=0)
+        res_lbl.get_style_context().add_class("row-lbl")
+        self.res_combo = Gtk.ComboBoxText()
+        card.pack_start(res_lbl, False, False, 0)
+        card.pack_start(self.res_combo, False, False, 0)
+
+        self.status_lbl = Gtk.Label(label="", xalign=0)
+        self.status_lbl.get_style_context().add_class("status-lbl")
+        card.pack_start(self.status_lbl, False, False, 2)
+        root.pack_start(card, False, False, 0)
+
+        btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        auto_btn = Gtk.Button(label="Auto / Reset")
+        auto_btn.get_style_context().add_class("ghost-btn")
+        auto_btn.connect("clicked", self.on_auto)
+
+        close_btn = Gtk.Button(label="Close")
+        close_btn.get_style_context().add_class("ghost-btn")
+        close_btn.connect("clicked", lambda *_: Gtk.main_quit())
+
+        apply_btn = Gtk.Button(label="Apply")
+        apply_btn.get_style_context().add_class("primary-btn")
+        apply_btn.connect("clicked", self.on_apply)
+
+        btns.pack_start(auto_btn, False, False, 0)
+        btns.pack_end(apply_btn, False, False, 0)
+        btns.pack_end(close_btn, False, False, 0)
+        root.pack_start(btns, False, False, 0)
+
+        self._populate_modes()
+
+    def _populate_modes(self, *_args):
+        self.res_combo.remove_all()
+        out_name = self.out_combo.get_active_id()
+        if not out_name or out_name not in self.outputs:
+            self.status_lbl.set_text("No connected display detected.")
+            return
+        info = self.outputs[out_name]
+        cur = info["current"]
+        active_idx = 0
+        for i, mode in enumerate(info["modes"]):
+            label = f"{mode} (Current)" if mode == cur else mode
+            self.res_combo.append(mode, label)
+            if mode == cur:
+                active_idx = i
+        if info["modes"]:
+            self.res_combo.set_active(active_idx)
+        self.status_lbl.set_text(f"Active mode: {cur or 'Auto'}")
+
+    def on_apply(self, *_args):
+        out_name = self.out_combo.get_active_id()
+        mode = self.res_combo.get_active_id()
+        if not out_name or not mode:
+            return
+        rc = subprocess.call(["xrandr", "--output", out_name, "--mode", mode])
+        if rc == 0:
+            os.makedirs(os.path.dirname(SAVE_SCRIPT), exist_ok=True)
+            with open(SAVE_SCRIPT, "w", encoding="utf-8") as f:
+                f.write(f"#!/bin/sh\nxrandr --output {out_name} --mode {mode} 2>/dev/null || true\n")
+            os.chmod(SAVE_SCRIPT, 0o755)
+            self.status_lbl.set_markup(f"<span foreground='#38bdf8'>Applied {mode} and saved for next login.</span>")
+        else:
+            self.status_lbl.set_markup("<span foreground='#f87171'>Could not apply selected resolution.</span>")
+
+    def on_auto(self, *_args):
+        subprocess.call(["xrandr", "--auto"])
+        if os.path.exists(SAVE_SCRIPT):
+            try:
+                os.remove(SAVE_SCRIPT)
+            except Exception:
+                pass
+        self.outputs = parse_xrandr()
+        self._populate_modes()
+        self.status_lbl.set_markup("<span foreground='#38bdf8'>Reset to automatic display resolution.</span>")
+
+
+def main():
+    win = DisplayWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

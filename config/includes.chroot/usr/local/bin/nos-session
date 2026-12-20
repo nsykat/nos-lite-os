@@ -30,6 +30,7 @@ SESSION_LOG="$LOG_DIR/nos-session.log"
 echo "=== NOS Session Start $(date '+%Y-%m-%d %H:%M:%S') UID=$UID_NUM ===" >> "$SESSION_LOG" 2>/dev/null || true
 
 # Paint cursor & custom NOS wallpaper immediately behind splash
+[ -x "$HOME/.config/nos-display.sh" ] && "$HOME/.config/nos-display.sh" >/dev/null 2>&1 || true
 xsetroot -cursor_name left_ptr 2>/dev/null || true
 feh --bg-fill /usr/share/backgrounds/nos-background.jpg >/dev/null 2>&1 &
 
