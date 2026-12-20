@@ -1,69 +1,461 @@
-#!/bin/sh
-# NOS 1.0 - Graphical Software Center (Curated App Store + .deb Installer + Synaptic)
-# Runs natively in user session so it opens instantaneously with zero pkexec X11 issues.
+#!/usr/bin/env python3
+# NOS 1.0 - Futuristic Dark-Glass Software Center
+# Live Installed/Available status badges with per-app 1-click Install & Uninstall.
+import os
+import threading
+import subprocess
+import gi
 
-pkg_status() {
-    if dpkg -s "$1" 2>/dev/null | grep -q "^Status: install ok installed"; then
-        echo "Installed"
-    else
-        echo "Available"
-    fi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
+
+APPS = [
+    ("wps-office", "WPS Office Suite", "Office", "Writer, Calc, Slides & PDF editor"),
+    ("google-chrome-stable", "Google Chrome", "Internet", "Fast modern web browser"),
+    ("code", "Visual Studio Code", "Development", "Lightweight code editor & IDE"),
+    ("vlc", "VLC Media Player", "Multimedia", "Play any video or audio format"),
+    ("firefox-esr", "Mozilla Firefox ESR", "Internet", "Privacy-focused web browser"),
+    ("telegram-desktop", "Telegram Desktop", "Internet", "Fast cloud messaging app"),
+    ("qbittorrent", "qBittorrent", "Internet", "Clean open-source torrent client"),
+    ("filezilla", "FileZilla", "Internet", "FTP, FTPS & SFTP file manager"),
+    ("libreoffice", "LibreOffice", "Office", "Full open-source office suite"),
+    ("gimp", "GIMP", "Graphics", "Photo editing & retouching"),
+    ("inkscape", "Inkscape", "Graphics", "Vector graphics & SVG studio"),
+    ("obs-studio", "OBS Studio", "Multimedia", "Streaming & screen recording"),
+    ("audacity", "Audacity", "Multimedia", "Audio recording & editing"),
+    ("git", "Git", "Development", "Distributed version control"),
+    ("python3-pip", "Python 3 Pip", "Development", "Python package manager"),
+    ("nodejs", "Node.js", "Development", "JavaScript runtime environment"),
+    ("build-essential", "Build Essential", "Development", "GCC / C++ compiler toolchain"),
+    ("bleachbit", "BleachBit", "System", "Disk space & privacy cleaner"),
+]
+
+CATEGORIES = ["All", "Installed", "Available", "Internet", "Office", "Development", "Multimedia", "Graphics", "System"]
+
+CSS = b"""
+window {
+    background-color: #0b1020;
+    color: #e6eef8;
+    font-family: "Inter", "Noto Sans", sans-serif;
 }
+.hdr-card {
+    background-color: rgba(14, 22, 42, 0.94);
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    border-radius: 16px;
+    padding: 14px 18px;
+}
+.title-lbl {
+    color: #f8fafc;
+    font-size: 16px;
+    font-weight: 700;
+}
+.sub-lbl {
+    color: #7dd3fc;
+    font-size: 11.5px;
+}
+.app-row {
+    background-color: rgba(18, 28, 52, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+    padding: 10px 14px;
+}
+.app-row:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+    background-color: rgba(24, 36, 64, 0.95);
+}
+.app-name {
+    color: #f8fafc;
+    font-size: 13px;
+    font-weight: 600;
+}
+.app-desc {
+    color: #94a3b8;
+    font-size: 11px;
+}
+.badge-installed {
+    background-color: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(52, 211, 153, 0.48);
+    color: #6ee7b7;
+    border-radius: 99px;
+    padding: 2px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.badge-available {
+    background-color: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    color: #7dd3fc;
+    border-radius: 99px;
+    padding: 2px 10px;
+    font-size: 10.5px;
+    font-weight: 600;
+}
+button.cat-btn {
+    background-image: none;
+    background-color: rgba(24, 34, 58, 0.78);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.20);
+    border-radius: 99px;
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: 600;
+}
+button.cat-active {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.70);
+    border-radius: 99px;
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+button.install-btn {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.65);
+    border-radius: 9px;
+    padding: 6px 16px;
+    font-size: 11.5px;
+    font-weight: 700;
+    min-width: 86px;
+}
+button.install-btn:hover {
+    background-image: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+}
+button.uninstall-btn {
+    background-image: none;
+    background-color: rgba(127, 29, 29, 0.34);
+    color: #fca5a5;
+    border: 1px solid rgba(248, 113, 113, 0.42);
+    border-radius: 9px;
+    padding: 6px 14px;
+    font-size: 11.5px;
+    font-weight: 600;
+    min-width: 86px;
+}
+button.uninstall-btn:hover {
+    background-image: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+    color: #ffffff;
+    border-color: rgba(252, 165, 165, 0.80);
+}
+button.ghost-btn {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.82);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 9px;
+    padding: 6px 14px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+button.ghost-btn:hover {
+    background-color: rgba(51, 65, 85, 0.95);
+    color: #ffffff;
+}
+entry {
+    background-image: none;
+    background-color: rgba(10, 18, 36, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    border-radius: 10px;
+    color: #f8fafc;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+textview, textview text {
+    background-color: #070b16;
+    color: #93c5fd;
+    font-family: monospace;
+    font-size: 10.5px;
+}
+"""
 
-while true; do
-    SELECTION=$(yad --list --checklist \
-        --title="NOS 1.0 Software Center" \
-        --window-icon="system-software-install" \
-        --width=720 --height=480 --center \
-        --text="<b><big>NOS 1.0 Software Center</big></b>\nSelect applications below to install or update, install a local <b>.deb</b> file, or launch Synaptic." \
-        --column="Select" --column="Package" --column="Application" --column="Category" --column="Status" \
-        --hide-column=2 --print-column=2 --separator=" " \
-        FALSE "wps-office" "WPS Office Suite (Writer, Calc, Slides, PDF)" "Office" "$(pkg_status wps-office)" \
-        FALSE "google-chrome-stable" "Google Chrome Web Browser" "Internet" "$(pkg_status google-chrome-stable)" \
-        FALSE "code" "Visual Studio Code IDE" "Development" "$(pkg_status code)" \
-        FALSE "vlc" "VLC Media Player" "Multimedia" "$(pkg_status vlc)" \
-        FALSE "firefox-esr" "Mozilla Firefox ESR Browser" "Internet" "$(pkg_status firefox-esr)" \
-        FALSE "telegram-desktop" "Telegram Desktop Messenger" "Internet" "$(pkg_status telegram-desktop)" \
-        FALSE "qbittorrent" "qBittorrent Client" "Internet" "$(pkg_status qbittorrent)" \
-        FALSE "filezilla" "FileZilla FTP and SFTP Client" "Internet" "$(pkg_status filezilla)" \
-        FALSE "libreoffice" "LibreOffice Full Suite" "Office" "$(pkg_status libreoffice)" \
-        FALSE "gimp" "GIMP Photo and Image Editor" "Graphics" "$(pkg_status gimp)" \
-        FALSE "inkscape" "Inkscape Vector Graphics Studio" "Graphics" "$(pkg_status inkscape)" \
-        FALSE "obs-studio" "OBS Studio Screen Recorder" "Multimedia" "$(pkg_status obs-studio)" \
-        FALSE "audacity" "Audacity Audio Studio" "Multimedia" "$(pkg_status audacity)" \
-        FALSE "git" "Git Version Control" "Development" "$(pkg_status git)" \
-        FALSE "python3-pip" "Python 3 and Pip Package Manager" "Development" "$(pkg_status python3-pip)" \
-        FALSE "nodejs" "Node.js JavaScript Runtime" "Development" "$(pkg_status nodejs)" \
-        FALSE "build-essential" "GCC / C++ Compiler Toolchain" "Development" "$(pkg_status build-essential)" \
-        FALSE "bleachbit" "BleachBit System Cleaner" "System" "$(pkg_status bleachbit)" \
-        --button="Advanced Synaptic Manager:4" \
-        --button="Install Local .deb File:6" \
-        --button="Close:2" \
-        --button="Install Checked Apps:0")
 
-    RET=$?
-    case "$RET" in
-        0)
-            PKGS=$(echo "$SELECTION" | tr '|' ' ' | xargs)
-            if [ -n "$PKGS" ]; then
-                lxterminal -t "NOS Software Center — Installing Apps" -e sh -c "echo 'Updating package lists and installing: $PKGS'; echo; sudo apt-get update && sudo apt-get install -y $PKGS; echo; read -p 'Done! Press Enter to return to Software Center...' _"
-            else
-                yad --info --title="No Apps Checked" --width=340 --center \
-                    --text="Please check one or more boxes in the <b>Select</b> column first."
-            fi
-            ;;
-        4)
-            /usr/local/bin/nos-synaptic &
-            exit 0
-            ;;
-        6)
-            DEB_FILE=$(yad --file --title="Select a .deb Package to Install" --width=640 --height=420 --center --file-filter="Debian Packages (*.deb) | *.deb")
-            if [ -n "$DEB_FILE" ] && [ -f "$DEB_FILE" ]; then
-                lxterminal -t "Installing $(basename "$DEB_FILE")" -e sh -c "echo 'Installing local package: $DEB_FILE'; echo; sudo apt-get update; sudo apt-get install -y \"$DEB_FILE\"; echo; read -p 'Finished! Press Enter to close...' _"
-            fi
-            ;;
-        *)
-            exit 0
-            ;;
-    esac
-done
+def get_installed_set():
+    installed = set()
+    try:
+        out = subprocess.check_output(
+            ["dpkg-query", "-W", "-f=${Package}\t${Status}\n"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        for line in out.splitlines():
+            parts = line.split("\t", 1)
+            if len(parts) == 2 and "install ok installed" in parts[1]:
+                installed.add(parts[0].strip())
+    except Exception:
+        pass
+    return installed
+
+
+class SoftwareCenter(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOS 1.0 Software Center")
+        self.set_default_size(760, 560)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_border_width(14)
+
+        provider = Gtk.CssProvider()
+        try:
+            provider.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        except Exception:
+            pass
+
+        self.active_cat = "All"
+        self.busy = False
+        self.installed = get_installed_set()
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(root)
+
+        # Header
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        hdr.get_style_context().add_class("hdr-card")
+        if os.path.isfile("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 38, 38, True)
+                hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            except Exception:
+                pass
+        h_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        t_lbl = Gtk.Label(label="NOS Software Center", xalign=0)
+        t_lbl.get_style_context().add_class("title-lbl")
+        self.status_lbl = Gtk.Label(label="Ready — browse, install, or uninstall apps with one click.", xalign=0)
+        self.status_lbl.get_style_context().add_class("sub-lbl")
+        h_txt.pack_start(t_lbl, False, False, 0)
+        h_txt.pack_start(self.status_lbl, False, False, 0)
+        hdr.pack_start(h_txt, True, True, 0)
+
+        self.search = Gtk.Entry()
+        self.search.set_placeholder_text("Search apps...")
+        self.search.set_width_chars(20)
+        self.search.connect("changed", lambda *_: self._render_apps())
+        hdr.pack_end(self.search, False, False, 0)
+        root.pack_start(hdr, False, False, 0)
+
+        # Category Filter Pills
+        cat_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.cat_btns = {}
+        for cat in CATEGORIES:
+            b = Gtk.Button(label=cat)
+            b.connect("clicked", lambda _b, c=cat: self._set_cat(c))
+            self.cat_btns[cat] = b
+            cat_bar.pack_start(b, False, False, 0)
+        self._refresh_cat_styles()
+        root.pack_start(cat_bar, False, False, 0)
+
+        # Scrollable App List
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_vexpand(True)
+        self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        self.list_box.set_border_width(2)
+        scroll.add(self.list_box)
+        root.pack_start(scroll, True, True, 0)
+
+        # Expandable Live Output Log
+        self.log_exp = Gtk.Expander(label="Activity Log")
+        log_scroll = Gtk.ScrolledWindow()
+        log_scroll.set_min_content_height(100)
+        self.log_view = Gtk.TextView()
+        self.log_view.set_editable(False)
+        self.log_view.set_cursor_visible(False)
+        self.log_buf = self.log_view.get_buffer()
+        log_scroll.add(self.log_view)
+        self.log_exp.add(log_scroll)
+        root.pack_start(self.log_exp, False, False, 0)
+
+        # Footer Buttons
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        deb_btn = Gtk.Button(label="Install Local .deb...")
+        deb_btn.get_style_context().add_class("ghost-btn")
+        deb_btn.connect("clicked", self._on_install_deb)
+
+        syn_btn = Gtk.Button(label="Advanced Synaptic")
+        syn_btn.get_style_context().add_class("ghost-btn")
+        syn_btn.connect("clicked", lambda *_: subprocess.Popen(["/usr/local/bin/nos-synaptic"]))
+
+        close_btn = Gtk.Button(label="Close")
+        close_btn.get_style_context().add_class("ghost-btn")
+        close_btn.connect("clicked", lambda *_: Gtk.main_quit())
+
+        footer.pack_start(deb_btn, False, False, 0)
+        footer.pack_start(syn_btn, False, False, 0)
+        footer.pack_end(close_btn, False, False, 0)
+        root.pack_start(footer, False, False, 0)
+
+        self._render_apps()
+
+    def _refresh_cat_styles(self):
+        for cat, btn in self.cat_btns.items():
+            ctx = btn.get_style_context()
+            ctx.remove_class("cat-btn")
+            ctx.remove_class("cat-active")
+            ctx.add_class("cat-active" if cat == self.active_cat else "cat-btn")
+
+    def _set_cat(self, cat):
+        self.active_cat = cat
+        self._refresh_cat_styles()
+        self._render_apps()
+
+    def _render_apps(self):
+        for child in self.list_box.get_children():
+            self.list_box.remove(child)
+
+        q = self.search.get_text().strip().lower()
+        shown = 0
+        for pkg, name, cat, desc in APPS:
+            is_inst = pkg in self.installed
+            if self.active_cat == "Installed" and not is_inst:
+                continue
+            if self.active_cat == "Available" and is_inst:
+                continue
+            if self.active_cat not in ("All", "Installed", "Available") and cat != self.active_cat:
+                continue
+            if q and q not in name.lower() and q not in desc.lower() and q not in cat.lower() and q not in pkg.lower():
+                continue
+
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.get_style_context().add_class("app-row")
+
+            info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            name_lbl = Gtk.Label(label=name, xalign=0)
+            name_lbl.get_style_context().add_class("app-name")
+            desc_lbl = Gtk.Label(label=f"{cat}  •  {desc}", xalign=0)
+            desc_lbl.get_style_context().add_class("app-desc")
+            info.pack_start(name_lbl, False, False, 0)
+            info.pack_start(desc_lbl, False, False, 0)
+            row.pack_start(info, True, True, 0)
+
+            badge = Gtk.Label(label="Installed" if is_inst else "Available")
+            badge.get_style_context().add_class("badge-installed" if is_inst else "badge-available")
+            badge.set_valign(Gtk.Align.CENTER)
+            row.pack_start(badge, False, False, 0)
+
+            if is_inst:
+                act_btn = Gtk.Button(label="Uninstall")
+                act_btn.get_style_context().add_class("uninstall-btn")
+                act_btn.set_sensitive(not self.busy)
+                act_btn.connect("clicked", lambda _b, p=pkg, n=name: self._confirm_uninstall(p, n))
+            else:
+                act_btn = Gtk.Button(label="Install")
+                act_btn.get_style_context().add_class("install-btn")
+                act_btn.set_sensitive(not self.busy)
+                act_btn.connect("clicked", lambda _b, p=pkg, n=name: self._run_pkg_action("install", p, n))
+            act_btn.set_valign(Gtk.Align.CENTER)
+            row.pack_start(act_btn, False, False, 0)
+
+            self.list_box.pack_start(row, False, False, 0)
+            shown += 1
+
+        if shown == 0:
+            empty = Gtk.Label(label="No matching applications found.", xalign=0.5)
+            empty.get_style_context().add_class("app-desc")
+            empty.set_margin_top(24)
+            self.list_box.pack_start(empty, False, False, 0)
+
+        self.list_box.show_all()
+
+    def _append_log(self, text):
+        end_it = self.log_buf.get_end_iter()
+        self.log_buf.insert(end_it, text)
+        return False
+
+    def _confirm_uninstall(self, pkg, name):
+        dlg = Gtk.MessageDialog(
+            transient_for=self,
+            flags=Gtk.DialogFlags.MODAL,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text=f"Uninstall {name}?",
+        )
+        dlg.format_secondary_text(f"This will remove the package '{pkg}' from your system.")
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        rm_btn = dlg.add_button("Uninstall", Gtk.ResponseType.OK)
+        rm_btn.get_style_context().add_class("uninstall-btn")
+        resp = dlg.run()
+        dlg.destroy()
+        if resp == Gtk.ResponseType.OK:
+            self._run_pkg_action("remove", pkg, name)
+
+    def _on_install_deb(self, _btn):
+        dlg = Gtk.Dialog(title="Select a .deb Package", transient_for=self, flags=Gtk.DialogFlags.MODAL)
+        dlg.set_default_size(700, 420)
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dlg.add_button("Install", Gtk.ResponseType.OK)
+        chooser = Gtk.FileChooserWidget(action=Gtk.FileChooserAction.OPEN)
+        flt = Gtk.FileFilter()
+        flt.set_name("Debian Packages (*.deb)")
+        flt.add_pattern("*.deb")
+        chooser.add_filter(flt)
+        dlg.get_content_area().pack_start(chooser, True, True, 0)
+        dlg.show_all()
+        resp = dlg.run()
+        path = chooser.get_filename()
+        dlg.destroy()
+        if resp == Gtk.ResponseType.OK and path and os.path.isfile(path):
+            self._run_pkg_action("deb", path, os.path.basename(path))
+
+    def _run_pkg_action(self, action, target, display_name):
+        if self.busy:
+            return
+        self.busy = True
+        self._render_apps()
+        self.log_exp.set_expanded(True)
+        self.log_buf.set_text("")
+
+        if action == "remove":
+            self.status_lbl.set_text(f"Uninstalling {display_name}...")
+            title = f"Uninstall {display_name}"
+            msg = f"Enter your password to uninstall {display_name}."
+            apt_cmd = ["/usr/bin/apt-get", "remove", "-y", target]
+        elif action == "deb":
+            self.status_lbl.set_text(f"Installing {display_name}...")
+            title = f"Install {display_name}"
+            msg = f"Enter your password to install {display_name}."
+            apt_cmd = ["/usr/bin/apt-get", "install", "-y", target]
+        else:
+            self.status_lbl.set_text(f"Installing {display_name}...")
+            title = f"Install {display_name}"
+            msg = f"Enter your password to install {display_name}."
+            apt_cmd = ["/usr/bin/apt-get", "install", "-y", target]
+
+        if os.path.isfile("/usr/local/bin/nos-auth-dialog") and os.access("/usr/local/bin/nos-auth-dialog", os.X_OK):
+            cmd = ["/usr/local/bin/nos-auth-dialog", "--title", title, "--message", msg, "--exec", "--"] + apt_cmd
+        else:
+            cmd = ["pkexec"] + apt_cmd
+
+        def worker():
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in proc.stdout:
+                GLib.idle_add(self._append_log, line)
+            rc = proc.wait()
+            GLib.idle_add(self._finish_action, action, display_name, rc)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_action(self, action, display_name, rc):
+        self.busy = False
+        self.installed = get_installed_set()
+        self._render_apps()
+        if rc == 0:
+            verb = "uninstalled" if action == "remove" else "installed"
+            self.status_lbl.set_text(f"{display_name} {verb} successfully.")
+        elif rc == 1:
+            self.status_lbl.set_text("Action cancelled.")
+        else:
+            self.status_lbl.set_text(f"Could not complete action for {display_name} (exit {rc}).")
+        return False
+
+
+def main():
+    win = SoftwareCenter()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
