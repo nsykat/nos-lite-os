@@ -115,6 +115,11 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
               "$HOME_DIR/Desktop/nos-installer.desktop" 2>/dev/null || true
     done
 fi
+# Refresh Plymouth boot splash in initramfs when upgrading existing installs (once)
+if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymouth-v2 ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    touch /var/lib/nos-plymouth-v2
+    plymouth-set-default-theme -R nos >/dev/null 2>&1 || true
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
