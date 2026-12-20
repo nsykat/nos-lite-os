@@ -67,7 +67,7 @@ if [ -d "$CAL_DIR" ] && [ -f "$BRANDING_FILE" ]; then
     sed -i -E 's/^([[:space:]]*)productIcon:.*/\1productIcon:         "nos-logo.png"/' "$BRANDING_FILE" || true
     sed -i -E 's/^([[:space:]]*)productWelcome:.*/\1productWelcome:      "nos-welcome.png"/' "$BRANDING_FILE" || true
     sed -i -E 's/^([[:space:]]*)sidebarBackground:.*/\1sidebarBackground:   "#0e1322"/' "$BRANDING_FILE" || true
-    sed -i -E 's/^([[:space:]]*)windowExpanding:.*/\1windowExpanding:     noexpand/' "$BRANDING_FILE" || true
+    sed -i -E 's/^([[:space:]]*)windowExpanding:.*/\1windowExpanding:     normal/' "$BRANDING_FILE" || true
     sed -i -E 's/^([[:space:]]*)windowSize:.*/\1windowSize:          880px,560px/' "$BRANDING_FILE" || true
 
     # Replace "Welcome to Debian GNU/Linux." and Debian references in Calamares slideshow QML
