@@ -92,7 +92,7 @@ button.unlock-btn:hover {
 
 
 class AuthDialog(Gtk.Window):
-    def __init__(self, title, message):
+    def __init__(self, title, message, action_label="Continue"):
         super().__init__(title=title)
         self.set_default_size(400, -1)
         self.set_resizable(False)
@@ -168,7 +168,7 @@ class AuthDialog(Gtk.Window):
         cancel_btn.get_style_context().add_class("ghost-btn")
         cancel_btn.connect("clicked", lambda *_: Gtk.main_quit())
 
-        unlock_btn = Gtk.Button(label="Unlock")
+        unlock_btn = Gtk.Button(label=action_label)
         unlock_btn.get_style_context().add_class("unlock-btn")
         unlock_btn.connect("clicked", self.on_unlock)
 
@@ -215,10 +215,11 @@ def main():
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--title", default="Authentication Required")
     parser.add_argument("--message", default="Enter your password to continue.")
+    parser.add_argument("--action", default="Continue")
     parser.add_argument("--exec", dest="exec_cmd", nargs=argparse.REMAINDER)
     args = parser.parse_args()
 
-    win = AuthDialog(args.title, args.message)
+    win = AuthDialog(args.title, args.message, args.action)
     destroy_hid = win.connect("destroy", Gtk.main_quit)
     win.show_all()
     win.pw_entry.grab_focus()
