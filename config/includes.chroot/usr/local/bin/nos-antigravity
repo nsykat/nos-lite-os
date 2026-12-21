@@ -1,7 +1,9 @@
 #!/bin/sh
 # NOS Google Antigravity Launcher & 1-Click Installer
-# Launches Antigravity with low-RAM Electron tuning on <= 2 GB RAM systems,
-# or guides 1-click setup if Antigravity.tar.gz was not pre-bundled at ISO build time.
+# Automatically installs from ~/Downloads/Antigravity*.tar.gz or downloads the official Linux x64 build.
+
+AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-hub/2.42.0-6194469217894400/linux-x64/Antigravity.tar.gz"
+INSTALL_DIR="$HOME/.local/opt/antigravity"
 
 TOTAL_RAM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
 TOTAL_RAM_MB=$((TOTAL_RAM_KB / 1024))
@@ -11,29 +13,64 @@ if [ "$TOTAL_RAM_MB" -le 2048 ]; then
     ELECTRON_FLAGS="--js-flags=--max-old-space-size=512 --disable-gpu-shader-disk-cache"
 fi
 
-# 1. Launch installed Antigravity binary if present
-for BIN in /opt/antigravity/Antigravity /opt/antigravity/antigravity /usr/bin/antigravity "$HOME/.local/opt/antigravity/Antigravity"; do
-    if [ -x "$BIN" ]; then
-        exec "$BIN" $ELECTRON_FLAGS "$@"
-    fi
-done
-
-# 2. Auto-detect downloaded Antigravity tarball in ~/Downloads and extract automatically
-DOWNLOADED_TAR=$(ls -t "$HOME"/Downloads/[Aa]ntigravity*.tar.gz 2>/dev/null | head -n 1 || true)
-if [ -n "$DOWNLOADED_TAR" ] && [ -f "$DOWNLOADED_TAR" ]; then
-    mkdir -p "$HOME/.local/opt/antigravity"
-    yad --info --title="Installing Google Antigravity" --width=380 --center \
-        --text="Extracting <b>$(basename "$DOWNLOADED_TAR")</b>...\nClick OK to unpack and launch Antigravity."
-    tar -xzf "$DOWNLOADED_TAR" -C "$HOME/.local/opt/antigravity" --strip-components=1
-    for BIN in "$HOME/.local/opt/antigravity/Antigravity" "$HOME/.local/opt/antigravity/antigravity"; do
+find_and_exec() {
+    for BIN in /opt/antigravity/Antigravity /opt/antigravity/antigravity /usr/bin/antigravity \
+        "$INSTALL_DIR/Antigravity" "$INSTALL_DIR/antigravity"; do
         if [ -x "$BIN" ]; then
             exec "$BIN" $ELECTRON_FLAGS "$@"
         fi
     done
+    # Also check one subdirectory deep inside INSTALL_DIR
+    for BIN in "$INSTALL_DIR"/*/Antigravity "$INSTALL_DIR"/*/antigravity; do
+        if [ -x "$BIN" ]; then
+            exec "$BIN" $ELECTRON_FLAGS "$@"
+        fi
+    done
+}
+
+install_from_tar() {
+    TAR_FILE="$1"
+    mkdir -p "$INSTALL_DIR"
+    rm -rf "$INSTALL_DIR"/*
+
+    # Detect whether archive has a single top-level directory or files at root
+    FIRST_TOP=$(tar -tzf "$TAR_FILE" 2>/dev/null | head -n 1 | cut -d/ -f1)
+    if [ -n "$FIRST_TOP" ] && [ "$FIRST_TOP" != "." ]; then
+        tar -xzf "$TAR_FILE" -C "$INSTALL_DIR" --strip-components=1 2>/tmp/nos-agy-install.log
+    else
+        tar -xzf "$TAR_FILE" -C "$INSTALL_DIR" 2>/tmp/nos-agy-install.log
+    fi
+    RC=$?
+    if [ "$RC" -ne 0 ]; then
+        ERR_MSG=$(tail -n 3 /tmp/nos-agy-install.log 2>/dev/null || echo "Archive extraction failed.")
+        yad --error --title="Antigravity Install Error" --width=420 --center \
+            --text="Could not extract <b>$(basename "$TAR_FILE")</b>.\n\n$ERR_MSG"
+        return 1
+    fi
+    chmod +x "$INSTALL_DIR/Antigravity" "$INSTALL_DIR/antigravity" "$INSTALL_DIR"/*/Antigravity "$INSTALL_DIR"/*/antigravity 2>/dev/null || true
+    return 0
+}
+
+# 1. Launch already-installed Antigravity binary
+find_and_exec "$@"
+
+# 2. Auto-detect downloaded Antigravity tarball in ~/Downloads (case-insensitive)
+DOWNLOADED_TAR=$(find "$HOME/Downloads" -maxdepth 1 -type f -iname "antigravity*.tar.gz" -printf "%T@ %p\n" 2>/dev/null | sort -nr | head -n 1 | cut -d' ' -f2-)
+if [ -n "$DOWNLOADED_TAR" ] && [ -f "$DOWNLOADED_TAR" ]; then
+    yad --info --title="Installing Google Antigravity" --width=380 --center \
+        --text="Found <b>$(basename "$DOWNLOADED_TAR")</b> in Downloads.\nClick OK to install and launch Antigravity."
+    if install_from_tar "$DOWNLOADED_TAR"; then
+        find_and_exec "$@"
+    fi
 fi
 
-# 3. Prompt user to download Linux x64 tarball from antigravity.google/download
-if yad --question --title="Setup Google Antigravity" --width=440 --center \
-    --text="<b>Google Antigravity IDE</b>\n\nDownload <b>Antigravity for Linux (x64 .tar.gz)</b> into your <b>Downloads</b> folder, then click the Antigravity icon again to install automatically.\n\nOpen <b>antigravity.google/download</b> in Google Chrome now?"; then
-    exec google-chrome-stable "https://antigravity.google/download"
+# 3. Offer 1-click automatic download & install from the official Linux x64 URL
+if yad --question --title="Install Google Antigravity" --width=440 --center \
+    --text="<b>Google Antigravity IDE</b> is not installed yet.\n\nDownload and install it automatically now?\n<i>(Saves to your Downloads folder and launches automatically.)</i>"; then
+    DEST="$HOME/Downloads/Antigravity.tar.gz"
+    mkdir -p "$HOME/Downloads"
+    lxterminal -t "Installing Google Antigravity" -e sh -c "echo 'Downloading Google Antigravity...'; echo; curl -fL --progress-bar '$AGY_URL' -o '$DEST' && echo && echo 'Download complete! Launching installer...' || { echo; echo 'Download failed.'; read -p 'Press Enter to close...' _; exit 1; }"
+    if [ -f "$DEST" ] && install_from_tar "$DEST"; then
+        find_and_exec "$@"
+    fi
 fi
