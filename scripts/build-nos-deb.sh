@@ -119,7 +119,8 @@ fi
 if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
     for HOME_DIR in /home/*; do
         [ -d "$HOME_DIR" ] || continue
-        rm -f "$HOME_DIR/.config/plank/dock1/launchers/12-installer.dockitem" \
+        rm -f "$HOME_DIR/.config/plank/dock1/launchers/04-antigravity.dockitem" \
+              "$HOME_DIR/.config/plank/dock1/launchers/12-installer.dockitem" \
               "$HOME_DIR/Desktop/install-debian.desktop" \
               "$HOME_DIR/Desktop/nos-installer.desktop" 2>/dev/null || true
         if [ -f "$HOME_DIR/.config/jgmenu/prepend.csv" ]; then

@@ -71,7 +71,6 @@ EOF
 create_dockitem "01-finder" "/usr/share/applications/pcmanfm.desktop"
 create_dockitem "02-launchpad" "/usr/share/applications/nos-launchpad.desktop"
 create_dockitem "03-chrome" "/usr/share/applications/google-chrome.desktop"
-create_dockitem "04-antigravity" "/usr/share/applications/antigravity.desktop"
 create_dockitem "05-vscode" "/usr/share/applications/code.desktop"
 for WPS_APP in /usr/share/applications/wps-office-prometheus.desktop /usr/share/applications/wps-office-wps.desktop; do
     if [ -f "$WPS_APP" ]; then

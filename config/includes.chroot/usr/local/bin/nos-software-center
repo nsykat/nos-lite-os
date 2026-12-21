@@ -11,6 +11,8 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
+AGY_URL = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.42.0-6194469217894400/linux-x64/Antigravity.tar.gz"
+
 APPS = [
     ("wps-office", "WPS Office Suite", "Office", "Writer, Calc, Slides & PDF editor"),
     ("google-chrome-stable", "Google Chrome", "Internet", "Fast modern web browser"),
@@ -342,9 +344,53 @@ class SoftwareCenter(Gtk.Window):
         q = self.search.get_text().strip().lower()
         shown = 0
 
-        # Show custom installed .tar.gz/.tgz/.tar.xz apps with 1-click Uninstall
+        # Show Google Antigravity IDE as a first-class 1-click Install / Uninstall entry
+        if self.active_cat in ("All", "Development", "Installed", "Available"):
+            agy_dir = os.path.expanduser("~/.local/opt/antigravity")
+            agy_inst = os.path.isfile("/opt/antigravity/Antigravity") or os.path.isfile("/opt/antigravity/antigravity") or os.path.isdir(agy_dir)
+            show_agy = (
+                (self.active_cat == "Installed" and agy_inst)
+                or (self.active_cat == "Available" and not agy_inst)
+                or (self.active_cat in ("All", "Development"))
+            )
+            if show_agy and (not q or q in "google antigravity ide development ai code"):
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                row.get_style_context().add_class("app-row")
+                info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                name_lbl = Gtk.Label(label="Google Antigravity IDE", xalign=0)
+                name_lbl.get_style_context().add_class("app-name")
+                desc_lbl = Gtk.Label(label="Development  •  Agentic AI coding IDE (official Linux x64)", xalign=0)
+                desc_lbl.get_style_context().add_class("app-desc")
+                info.pack_start(name_lbl, False, False, 0)
+                info.pack_start(desc_lbl, False, False, 0)
+                row.pack_start(info, True, True, 0)
+
+                badge = Gtk.Label(label="Installed" if agy_inst else "Available")
+                badge.get_style_context().add_class("badge-installed" if agy_inst else "badge-available")
+                badge.set_valign(Gtk.Align.CENTER)
+                row.pack_start(badge, False, False, 0)
+
+                if agy_inst:
+                    df = os.path.expanduser("~/.local/share/applications/nos-tar-antigravity.desktop")
+                    act_btn = Gtk.Button(label="Uninstall")
+                    act_btn.get_style_context().add_class("uninstall-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b, d=agy_dir, f=df: self._confirm_uninstall_tar("antigravity", "Google Antigravity IDE", d, f))
+                else:
+                    act_btn = Gtk.Button(label="Install")
+                    act_btn.get_style_context().add_class("install-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b: self._install_antigravity())
+                act_btn.set_valign(Gtk.Align.CENTER)
+                row.pack_start(act_btn, False, False, 0)
+                self.list_box.pack_start(row, False, False, 0)
+                shown += 1
+
+        # Show custom installed .tar.gz/.tgz/.tar.xz apps (excluding antigravity shown above)
         if self.active_cat in ("All", "Installed"):
             for slug, name, install_dir, desktop_file in get_tar_apps():
+                if slug == "antigravity":
+                    continue
                 if q and q not in name.lower() and q not in slug.lower() and q not in "archive":
                     continue
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -490,6 +536,43 @@ class SoftwareCenter(Gtk.Window):
         dlg.destroy()
         if resp == Gtk.ResponseType.OK and path and os.path.isfile(path):
             self._run_pkg_action("deb", path, os.path.basename(path))
+
+    def _install_antigravity(self):
+        if self.busy:
+            return
+        dest = os.path.expanduser("~/Downloads/Antigravity.tar.gz")
+        if os.path.isfile(dest):
+            self._run_tar_install(dest)
+            return
+        self.busy = True
+        self._render_apps()
+        self.log_exp.set_expanded(True)
+        self.log_buf.set_text(f"Downloading Google Antigravity IDE...\nURL: {AGY_URL}\n")
+        self.status_lbl.set_text("Downloading Google Antigravity IDE...")
+
+        def worker():
+            try:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                proc = subprocess.Popen(
+                    ["curl", "-fL", "--retry", "2", AGY_URL, "-o", dest],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                )
+                out, _ = proc.communicate()
+                if out:
+                    GLib.idle_add(self._append_log, out)
+                if proc.returncode != 0 or not os.path.isfile(dest):
+                    GLib.idle_add(self._finish_tar, "Google Antigravity IDE", None, f"Download failed (exit {proc.returncode}).")
+                    return
+                GLib.idle_add(self._start_tar_after_dl, dest)
+            except Exception as exc:
+                GLib.idle_add(self._finish_tar, "Google Antigravity IDE", None, str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _start_tar_after_dl(self, dest):
+        self.busy = False
+        self._run_tar_install(dest)
+        return False
 
     def _on_install_tar(self, _btn):
         dlg = Gtk.Dialog(title="Install App Archive (.tar.gz / .tgz / .tar.xz)", transient_for=self, flags=Gtk.DialogFlags.MODAL)
