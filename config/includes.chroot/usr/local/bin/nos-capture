@@ -198,6 +198,11 @@ class NOSCaptureStudio(Gtk.Window):
         btn_folder.connect("clicked", lambda *_: (subprocess.Popen(["pcmanfm", get_screenshot_dir()]), Gtk.main_quit()))
         bar.pack_start(btn_folder, False, False, 0)
 
+        btn_edit = Gtk.Button(label="Edit Image")
+        btn_edit.set_tooltip_text("Open NOS Snip & Edit to annotate any image")
+        btn_edit.connect("clicked", lambda *_: (subprocess.Popen(["/usr/local/bin/nos-snip-edit"]), Gtk.main_quit()))
+        bar.pack_start(btn_edit, False, False, 0)
+
         btn_close = Gtk.Button(label="✕")
         btn_close.connect("clicked", lambda *_: Gtk.main_quit())
         bar.pack_start(btn_close, False, False, 0)
@@ -237,6 +242,8 @@ class NOSCaptureStudio(Gtk.Window):
         if rc == 0 and os.path.exists(out):
             copy_image_clipboard(out)
             notify("Screenshot Saved", f"{os.path.basename(out)} saved to Pictures/Screenshot & Clipboard", "camera-photo")
+            if os.path.isfile("/usr/local/bin/nos-snip-edit") and os.access("/usr/local/bin/nos-snip-edit", os.X_OK):
+                subprocess.Popen(["/usr/local/bin/nos-snip-edit", out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         Gtk.main_quit()
 
     def start_record(self, *_args):

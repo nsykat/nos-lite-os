@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+# NOS 1.0 - Snip & Edit (Windows 11 Snipping Tool-style Screenshot & Image Editor)
+# Tools: Pen, Highlighter, Arrow, Box, Crop + Color Picker, Undo, Clear, Copy & Save.
+import os
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+import sys
+import math
+import time
+import shutil
+import subprocess
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf
+
+COLORS = [
+    ("#ef4444", (0.937, 0.267, 0.267), "Red"),
+    ("#38bdf8", (0.220, 0.741, 0.973), "Cyan"),
+    ("#facc15", (0.980, 0.800, 0.082), "Yellow"),
+    ("#22c55e", (0.133, 0.773, 0.369), "Green"),
+    ("#f8fafc", (0.973, 0.980, 0.988), "White"),
+]
+
+CSS = b"""
+window {
+    background-color: #0b1020;
+    color: #e6eef8;
+    font-family: "Inter", "Noto Sans", sans-serif;
+}
+.toolbar-box {
+    background-color: rgba(14, 22, 42, 0.96);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+    padding: 8px 12px;
+}
+button.tool-btn {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.78);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 9px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+button.tool-btn:hover {
+    background-color: rgba(51, 65, 85, 0.95);
+    color: #ffffff;
+}
+button.tool-active {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.75);
+    border-radius: 9px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+button.save-btn {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.70);
+    border-radius: 9px;
+    padding: 5px 14px;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+.status-bar {
+    background-color: rgba(10, 16, 30, 0.96);
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    padding: 4px 12px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+"""
+
+
+def get_screenshot_dir():
+    d = os.path.expanduser("~/Pictures/Screenshot")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def copy_png_to_clipboard(path):
+    if shutil.which("xclip") and os.path.isfile(path):
+        subprocess.Popen(
+            ["xclip", "-selection", "clipboard", "-t", "image/png", "-i", path],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+
+def draw_shape(cr, item, scale=1.0):
+    kind = item["kind"]
+    r, g, b = item["color"]
+    lw = item["width"] * scale
+    pts = [(x * scale, y * scale) for x, y in item["pts"]]
+    if not pts:
+        return
+
+    cr.save()
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+
+    if kind == "pen":
+        cr.set_source_rgba(r, g, b, 1.0)
+        cr.set_line_width(lw)
+        cr.move_to(*pts[0])
+        for p in pts[1:]:
+            cr.line_to(*p)
+        cr.stroke()
+    elif kind == "highlighter":
+        cr.set_source_rgba(r, g, b, 0.36)
+        cr.set_line_width(lw * 4.5)
+        cr.move_to(*pts[0])
+        for p in pts[1:]:
+            cr.line_to(*p)
+        cr.stroke()
+    elif kind == "box" and len(pts) >= 2:
+        x1, y1 = pts[0]
+        x2, y2 = pts[-1]
+        cr.set_source_rgba(r, g, b, 1.0)
+        cr.set_line_width(lw)
+        cr.rectangle(min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1))
+        cr.stroke()
+    elif kind == "arrow" and len(pts) >= 2:
+        x1, y1 = pts[0]
+        x2, y2 = pts[-1]
+        cr.set_source_rgba(r, g, b, 1.0)
+        cr.set_line_width(lw)
+        cr.move_to(x1, y1)
+        cr.line_to(x2, y2)
+        cr.stroke()
+        ang = math.atan2(y2 - y1, x2 - x1)
+        head_len = max(12.0 * scale, lw * 4.2)
+        for delta in (0.48, -0.48):
+            cr.move_to(x2, y2)
+            cr.line_to(x2 - head_len * math.cos(ang - delta), y2 - head_len * math.sin(ang - delta))
+            cr.stroke()
+    cr.restore()
+
+
+class SnipEditor(Gtk.Window):
+    def __init__(self, image_path=None):
+        super().__init__(title="NOS Snip & Edit")
+        self.set_default_size(1040, 680)
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+        provider = Gtk.CssProvider()
+        try:
+            provider.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        except Exception:
+            pass
+
+        self.image_path = image_path
+        self.base_pixbuf = None
+        self.annotations = []
+        self.active_item = None
+        self.crop_rect = None
+        self.tool = "arrow"
+        self.color = COLORS[0][1]
+        self.stroke_width = 3.5
+        self.scale = 1.0
+        self.offset_x = 0.0
+        self.offset_y = 0.0
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(root)
+
+        # Toolbar
+        tb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        tb.get_style_context().add_class("toolbar-box")
+
+        self.tool_btns = {}
+        for tid, label in (
+            ("pen", "Pen"),
+            ("highlighter", "Highlight"),
+            ("arrow", "Arrow"),
+            ("box", "Box"),
+            ("crop", "Crop"),
+        ):
+            b = Gtk.Button(label=label)
+            b.connect("clicked", lambda _b, t=tid: self._set_tool(t))
+            self.tool_btns[tid] = b
+            tb.pack_start(b, False, False, 0)
+        self._refresh_tool_styles()
+
+        tb.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 4)
+
+        self.color_combo = Gtk.ComboBoxText()
+        for idx, (_hx, _rgb, name) in enumerate(COLORS):
+            self.color_combo.append(str(idx), name)
+        self.color_combo.set_active(0)
+        self.color_combo.connect("changed", self._on_color_change)
+        tb.pack_start(self.color_combo, False, False, 0)
+
+        self.size_combo = Gtk.ComboBoxText()
+        for w, lbl in (("2", "Thin"), ("3.5", "Medium"), ("6", "Thick")):
+            self.size_combo.append(w, lbl)
+        self.size_combo.set_active(1)
+        self.size_combo.connect("changed", lambda c: setattr(self, "stroke_width", float(c.get_active_id() or 3.5)))
+        tb.pack_start(self.size_combo, False, False, 0)
+
+        tb.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 4)
+
+        undo_btn = Gtk.Button(label="Undo")
+        undo_btn.get_style_context().add_class("tool-btn")
+        undo_btn.connect("clicked", self._on_undo)
+        tb.pack_start(undo_btn, False, False, 0)
+
+        clr_btn = Gtk.Button(label="Clear")
+        clr_btn.get_style_context().add_class("tool-btn")
+        clr_btn.connect("clicked", self._on_clear)
+        tb.pack_start(clr_btn, False, False, 0)
+
+        open_btn = Gtk.Button(label="Open")
+        open_btn.get_style_context().add_class("tool-btn")
+        open_btn.connect("clicked", self._on_open)
+        tb.pack_end(open_btn, False, False, 0)
+
+        save_as_btn = Gtk.Button(label="Save As")
+        save_as_btn.get_style_context().add_class("tool-btn")
+        save_as_btn.connect("clicked", lambda *_: self._save(save_as=True))
+        tb.pack_end(save_as_btn, False, False, 0)
+
+        save_btn = Gtk.Button(label="Save")
+        save_btn.get_style_context().add_class("save-btn")
+        save_btn.connect("clicked", lambda *_: self._save(save_as=False))
+        tb.pack_end(save_btn, False, False, 0)
+
+        copy_btn = Gtk.Button(label="Copy")
+        copy_btn.get_style_context().add_class("tool-btn")
+        copy_btn.connect("clicked", self._on_copy)
+        tb.pack_end(copy_btn, False, False, 0)
+
+        root.pack_start(tb, False, False, 0)
+
+        # Canvas
+        self.area = Gtk.DrawingArea()
+        self.area.set_hexpand(True)
+        self.area.set_vexpand(True)
+        self.area.add_events(
+            Gdk.EventMask.BUTTON_PRESS_MASK
+            | Gdk.EventMask.BUTTON_RELEASE_MASK
+            | Gdk.EventMask.POINTER_MOTION_MASK
+        )
+        self.area.connect("draw", self._on_draw)
+        self.area.connect("button-press-event", self._on_press)
+        self.area.connect("motion-notify-event", self._on_motion)
+        self.area.connect("button-release-event", self._on_release)
+        root.pack_start(self.area, True, True, 0)
+
+        # Status bar
+        sb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        sb.get_style_context().add_class("status-bar")
+        self.status_lbl = Gtk.Label(label="Ready — draw annotations, Crop, Copy, or Save.", xalign=0)
+        sb.pack_start(self.status_lbl, True, True, 0)
+        root.pack_start(sb, False, False, 0)
+
+        self.connect("key-press-event", self._on_key)
+        if image_path and os.path.isfile(image_path):
+            self._load_image(image_path)
+
+    def _set_tool(self, tid):
+        self.tool = tid
+        self._refresh_tool_styles()
+
+    def _refresh_tool_styles(self):
+        for tid, btn in self.tool_btns.items():
+            ctx = btn.get_style_context()
+            ctx.remove_class("tool-btn")
+            ctx.remove_class("tool-active")
+            ctx.add_class("tool-active" if tid == self.tool else "tool-btn")
+
+    def _on_color_change(self, combo):
+        idx = int(combo.get_active_id() or 0)
+        self.color = COLORS[idx][1]
+
+    def _load_image(self, path):
+        try:
+            self.base_pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
+            self.image_path = path
+            self.annotations.clear()
+            self.set_title(f"NOS Snip & Edit — {os.path.basename(path)}")
+            self.status_lbl.set_text(
+                f"{os.path.basename(path)}  •  {self.base_pixbuf.get_width()}×{self.base_pixbuf.get_height()} px"
+            )
+            self.area.queue_draw()
+        except Exception as exc:
+            self.status_lbl.set_text(f"Could not open image: {exc}")
+
+    def _to_img_coords(self, x, y):
+        if not self.base_pixbuf or self.scale <= 0:
+            return 0.0, 0.0
+        ix = max(0.0, min(self.base_pixbuf.get_width(), (x - self.offset_x) / self.scale))
+        iy = max(0.0, min(self.base_pixbuf.get_height(), (y - self.offset_y) / self.scale))
+        return ix, iy
+
+    def _on_draw(self, widget, cr):
+        aw = widget.get_allocated_width()
+        ah = widget.get_allocated_height()
+        cr.set_source_rgb(0.043, 0.063, 0.125)
+        cr.paint()
+
+        if not self.base_pixbuf:
+            cr.set_source_rgb(0.58, 0.64, 0.72)
+            cr.set_font_size(14)
+            msg = "Click 'Open' to edit any image"
+            ext = cr.text_extents(msg)
+            cr.move_to((aw - ext.width) / 2, (ah - ext.height) / 2)
+            cr.show_text(msg)
+            return
+
+        iw = self.base_pixbuf.get_width()
+        ih = self.base_pixbuf.get_height()
+        pad = 24
+        self.scale = min((aw - pad) / max(iw, 1), (ah - pad) / max(ih, 1), 1.0)
+        dw = iw * self.scale
+        dh = ih * self.scale
+        self.offset_x = (aw - dw) / 2.0
+        self.offset_y = (ah - dh) / 2.0
+
+        cr.save()
+        cr.translate(self.offset_x, self.offset_y)
+        cr.scale(self.scale, self.scale)
+        Gdk.cairo_set_source_pixbuf(cr, self.base_pixbuf, 0, 0)
+        cr.paint()
+        cr.restore()
+
+        cr.save()
+        cr.translate(self.offset_x, self.offset_y)
+        for item in self.annotations:
+            draw_shape(cr, item, self.scale)
+        if self.active_item:
+            draw_shape(cr, self.active_item, self.scale)
+        if self.crop_rect:
+            x1, y1, x2, y2 = self.crop_rect
+            cr.set_source_rgba(0.22, 0.74, 0.97, 0.18)
+            cr.rectangle(min(x1, x2) * self.scale, min(y1, y2) * self.scale, abs(x2 - x1) * self.scale, abs(y2 - y1) * self.scale)
+            cr.fill_preserve()
+            cr.set_source_rgba(0.22, 0.74, 0.97, 0.95)
+            cr.set_line_width(2)
+            cr.set_dash([6, 4])
+            cr.stroke()
+        cr.restore()
+
+    def _on_press(self, _w, event):
+        if event.button != 1 or not self.base_pixbuf:
+            return
+        pt = self._to_img_coords(event.x, event.y)
+        if self.tool == "crop":
+            self.crop_rect = (pt[0], pt[1], pt[0], pt[1])
+        else:
+            self.active_item = {
+                "kind": self.tool,
+                "color": self.color,
+                "width": self.stroke_width,
+                "pts": [pt],
+            }
+        self.area.queue_draw()
+
+    def _on_motion(self, _w, event):
+        if not self.base_pixbuf:
+            return
+        pt = self._to_img_coords(event.x, event.y)
+        if self.crop_rect is not None:
+            x1, y1, _, _ = self.crop_rect
+            self.crop_rect = (x1, y1, pt[0], pt[1])
+            self.area.queue_draw()
+        elif self.active_item is not None:
+            if self.active_item["kind"] in ("pen", "highlighter"):
+                self.active_item["pts"].append(pt)
+            else:
+                self.active_item["pts"] = [self.active_item["pts"][0], pt]
+            self.area.queue_draw()
+
+    def _on_release(self, _w, event):
+        if event.button != 1 or not self.base_pixbuf:
+            return
+        if self.crop_rect is not None:
+            x1, y1, x2, y2 = self.crop_rect
+            self.crop_rect = None
+            rx, ry = int(min(x1, x2)), int(min(y1, y2))
+            rw, rh = int(abs(x2 - x1)), int(abs(y2 - y1))
+            if rw >= 20 and rh >= 20:
+                rendered = self._render_to_surface()
+                tmp = f"/tmp/nos-crop-{os.getuid()}.png"
+                rendered.write_to_png(tmp)
+                full_pb = GdkPixbuf.Pixbuf.new_from_file(tmp)
+                self.base_pixbuf = full_pb.new_subpixbuf(rx, ry, min(rw, full_pb.get_width() - rx), min(rh, full_pb.get_height() - ry)).copy()
+                self.annotations.clear()
+                self.status_lbl.set_text(f"Cropped to {self.base_pixbuf.get_width()}×{self.base_pixbuf.get_height()} px")
+                try:
+                    os.remove(tmp)
+                except Exception:
+                    pass
+            self.area.queue_draw()
+        elif self.active_item is not None:
+            self.annotations.append(self.active_item)
+            self.active_item = None
+            self.area.queue_draw()
+
+    def _render_to_surface(self):
+        iw = self.base_pixbuf.get_width()
+        ih = self.base_pixbuf.get_height()
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, iw, ih)
+        cr = cairo.Context(surf)
+        Gdk.cairo_set_source_pixbuf(cr, self.base_pixbuf, 0, 0)
+        cr.paint()
+        for item in self.annotations:
+            draw_shape(cr, item, 1.0)
+        return surf
+
+    def _on_undo(self, *_args):
+        if self.annotations:
+            self.annotations.pop()
+            self.area.queue_draw()
+
+    def _on_clear(self, *_args):
+        self.annotations.clear()
+        self.area.queue_draw()
+
+    def _on_copy(self, *_args):
+        if not self.base_pixbuf:
+            return
+        tmp = f"/tmp/nos-snip-copy-{os.getuid()}.png"
+        self._render_to_surface().write_to_png(tmp)
+        copy_png_to_clipboard(tmp)
+        self.status_lbl.set_text("Copied edited image to clipboard!")
+
+    def _save(self, save_as=False):
+        if not self.base_pixbuf:
+            return
+        target = self.image_path
+        if save_as or not target:
+            dlg = Gtk.Dialog(title="Save Edited Image", transient_for=self, flags=Gtk.DialogFlags.MODAL)
+            dlg.set_default_size(680, 400)
+            dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            dlg.add_button("Save", Gtk.ResponseType.OK)
+            chooser = Gtk.FileChooserWidget(action=Gtk.FileChooserAction.SAVE)
+            chooser.set_current_folder(get_screenshot_dir())
+            default_name = os.path.basename(target) if target else f"Screenshot_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
+            chooser.set_current_name(default_name)
+            dlg.get_content_area().pack_start(chooser, True, True, 0)
+            dlg.show_all()
+            resp = dlg.run()
+            chosen = chooser.get_filename()
+            dlg.destroy()
+            if resp != Gtk.ResponseType.OK or not chosen:
+                return
+            target = chosen if chosen.lower().endswith(".png") else f"{chosen}.png"
+
+        self._render_to_surface().write_to_png(target)
+        copy_png_to_clipboard(target)
+        self.image_path = target
+        self.set_title(f"NOS Snip & Edit — {os.path.basename(target)}")
+        self.status_lbl.set_text(f"Saved to {target} (also copied to clipboard!)")
+
+    def _on_open(self, *_args):
+        dlg = Gtk.Dialog(title="Open Image to Edit", transient_for=self, flags=Gtk.DialogFlags.MODAL)
+        dlg.set_default_size(700, 420)
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dlg.add_button("Open", Gtk.ResponseType.OK)
+        chooser = Gtk.FileChooserWidget(action=Gtk.FileChooserAction.OPEN)
+        chooser.set_current_folder(get_screenshot_dir())
+        flt = Gtk.FileFilter()
+        flt.set_name("Images (PNG, JPG, WebP)")
+        for pat in ("*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.webp"):
+            flt.add_pattern(pat)
+        chooser.add_filter(flt)
+        dlg.get_content_area().pack_start(chooser, True, True, 0)
+        dlg.show_all()
+        resp = dlg.run()
+        path = chooser.get_filename()
+        dlg.destroy()
+        if resp == Gtk.ResponseType.OK and path:
+            self._load_image(path)
+
+    def _on_key(self, _w, event):
+        if (event.state & Gdk.ModifierType.CONTROL_MASK) and event.keyval == Gdk.KEY_z:
+            self._on_undo()
+            return True
+        if (event.state & Gdk.ModifierType.CONTROL_MASK) and event.keyval == Gdk.KEY_s:
+            self._save(save_as=False)
+            return True
+        if (event.state & Gdk.ModifierType.CONTROL_MASK) and event.keyval == Gdk.KEY_c:
+            self._on_copy()
+            return True
+        return False
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else None
+    win = SnipEditor(path)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

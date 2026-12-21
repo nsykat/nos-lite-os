@@ -1,40 +1,42 @@
 #!/bin/sh
-# NOS 1.0 - Continuous Zero-Fork Live Upload/Download Network Speed Stream for Tint2 Top Bar
-# Outputs formatted live download & upload throughput every 2 seconds (< 0.05% CPU).
+# NOS 1.0 - Single-Shot Live Download/Upload Network Speed Meter for Tint2
+# Eliminates tint2 execp_continuous overlapping text & duplicate stream glitches.
 
-awk_read_net() {
-    awk 'NR>2 && $1 !~ /^lo:/ {rx+=$2; tx+=$10} END {printf "%.0f %.0f\n", rx+0, tx+0}' /proc/net/dev
+UID_NUM=$(id -u)
+STATE_FILE="/tmp/nos-netspeed-$UID_NUM.state"
+
+read_net() {
+    awk 'NR>2 && $1 !~ /^lo:/ {rx+=$2; tx+=$10} END {printf "%.0f %.0f %.0f\n", rx+0, tx+0, systime()}' /proc/net/dev
 }
 
 format_rate() {
-    BYTES_PER_SEC="$1"
-    KB=$((BYTES_PER_SEC / 1024))
+    B="$1"
+    KB=$((B / 1024))
     if [ "$KB" -ge 1024 ]; then
-        awk -v b="$BYTES_PER_SEC" 'BEGIN {printf "%.1fM", b/1048576}'
+        awk -v b="$B" 'BEGIN {printf "%.1fM", b/1048576}'
     else
         printf "%dK" "$KB"
     fi
 }
 
-set -- $(awk_read_net)
-PREV_RX="${1:-0}"
-PREV_TX="${2:-0}"
-echo "↓ 0K  ↑ 0K"
+set -- $(read_net)
+CUR_RX="${1:-0}"
+CUR_TX="${2:-0}"
+CUR_TS="${3:-0}"
 
-while sleep 2; do
-    set -- $(awk_read_net)
-    CUR_RX="${1:-0}"
-    CUR_TX="${2:-0}"
+DIFF_RX=0
+DIFF_TX=0
+if [ -f "$STATE_FILE" ]; then
+    read -r PREV_RX PREV_TX PREV_TS < "$STATE_FILE" 2>/dev/null || true
+    DT=$((CUR_TS - ${PREV_TS:-CUR_TS}))
+    if [ "$DT" -gt 0 ]; then
+        DIFF_RX=$(( (CUR_RX - ${PREV_RX:-CUR_RX}) / DT ))
+        DIFF_TX=$(( (CUR_TX - ${PREV_TX:-CUR_TX}) / DT ))
+    fi
+fi
 
-    DIFF_RX=$(( (CUR_RX - PREV_RX) / 2 ))
-    DIFF_TX=$(( (CUR_TX - PREV_TX) / 2 ))
-    [ "$DIFF_RX" -lt 0 ] && DIFF_RX=0
-    [ "$DIFF_TX" -lt 0 ] && DIFF_TX=0
+[ "$DIFF_RX" -lt 0 ] && DIFF_RX=0
+[ "$DIFF_TX" -lt 0 ] && DIFF_TX=0
 
-    PREV_RX="$CUR_RX"
-    PREV_TX="$CUR_TX"
-
-    DOWN_STR=$(format_rate "$DIFF_RX")
-    UP_STR=$(format_rate "$DIFF_TX")
-    echo "↓ ${DOWN_STR}  ↑ ${UP_STR}"
-done
+printf "%s %s %s\n" "$CUR_RX" "$CUR_TX" "$CUR_TS" > "$STATE_FILE"
+printf "↓ %s  ↑ %s\n" "$(format_rate "$DIFF_RX")" "$(format_rate "$DIFF_TX")"
