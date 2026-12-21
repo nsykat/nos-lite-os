@@ -386,6 +386,51 @@ class SoftwareCenter(Gtk.Window):
                 self.list_box.pack_start(row, False, False, 0)
                 shown += 1
 
+        # Show Google Antigravity CLI (agy) as a separate 1-click Install / Uninstall entry
+        if self.active_cat in ("All", "Development", "Installed", "Available"):
+            agy_cli_user = os.path.expanduser("~/.local/bin/agy")
+            agy_cli_inst = (
+                shutil.which("agy") is not None
+                or os.path.isfile("/usr/local/bin/agy")
+                or os.path.isfile(agy_cli_user)
+            )
+            show_cli = (
+                (self.active_cat == "Installed" and agy_cli_inst)
+                or (self.active_cat == "Available" and not agy_cli_inst)
+                or (self.active_cat in ("All", "Development"))
+            )
+            if show_cli and (not q or q in "google antigravity cli agy terminal ai development"):
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                row.get_style_context().add_class("app-row")
+                info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                name_lbl = Gtk.Label(label="Google Antigravity CLI (agy)", xalign=0)
+                name_lbl.get_style_context().add_class("app-name")
+                desc_lbl = Gtk.Label(label="Development  •  Command-line agentic AI tool (agy)", xalign=0)
+                desc_lbl.get_style_context().add_class("app-desc")
+                info.pack_start(name_lbl, False, False, 0)
+                info.pack_start(desc_lbl, False, False, 0)
+                row.pack_start(info, True, True, 0)
+
+                badge = Gtk.Label(label="Installed" if agy_cli_inst else "Available")
+                badge.get_style_context().add_class("badge-installed" if agy_cli_inst else "badge-available")
+                badge.set_valign(Gtk.Align.CENTER)
+                row.pack_start(badge, False, False, 0)
+
+                if agy_cli_inst:
+                    act_btn = Gtk.Button(label="Uninstall")
+                    act_btn.get_style_context().add_class("uninstall-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b: self._uninstall_antigravity_cli())
+                else:
+                    act_btn = Gtk.Button(label="Install")
+                    act_btn.get_style_context().add_class("install-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b: self._install_antigravity_cli())
+                act_btn.set_valign(Gtk.Align.CENTER)
+                row.pack_start(act_btn, False, False, 0)
+                self.list_box.pack_start(row, False, False, 0)
+                shown += 1
+
         # Show custom installed .tar.gz/.tgz/.tar.xz apps (excluding antigravity shown above)
         if self.active_cat in ("All", "Installed"):
             for slug, name, install_dir, desktop_file in get_tar_apps():
@@ -568,6 +613,57 @@ class SoftwareCenter(Gtk.Window):
                 GLib.idle_add(self._finish_tar, "Google Antigravity IDE", None, str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _install_antigravity_cli(self):
+        if self.busy:
+            return
+        self.busy = True
+        self._render_apps()
+        self.log_exp.set_expanded(True)
+        self.log_buf.set_text("Installing Google Antigravity CLI (agy)...\n")
+        self.status_lbl.set_text("Installing Google Antigravity CLI (agy)...")
+
+        def worker():
+            try:
+                proc = subprocess.Popen(
+                    ["sh", "-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash"],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                )
+                out, _ = proc.communicate()
+                if out:
+                    GLib.idle_add(self._append_log, out)
+                GLib.idle_add(self._finish_tar, "Google Antigravity CLI (agy)", None, None if proc.returncode == 0 else f"Installer exited with code {proc.returncode}.")
+            except Exception as exc:
+                GLib.idle_add(self._finish_tar, "Google Antigravity CLI (agy)", None, str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _uninstall_antigravity_cli(self):
+        dlg = Gtk.MessageDialog(
+            transient_for=self,
+            flags=Gtk.DialogFlags.MODAL,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text="Uninstall Google Antigravity CLI (agy)?",
+        )
+        dlg.format_secondary_text("This removes the agy binary from your system.")
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        rm_btn = dlg.add_button("Uninstall", Gtk.ResponseType.OK)
+        rm_btn.get_style_context().add_class("uninstall-btn")
+        resp = dlg.run()
+        dlg.destroy()
+        if resp != Gtk.ResponseType.OK:
+            return
+        for p in (os.path.expanduser("~/.local/bin/agy"), os.path.expanduser("~/.antigravity/bin/agy")):
+            if os.path.isfile(p):
+                try:
+                    os.remove(p)
+                except Exception:
+                    pass
+        if os.path.isfile("/usr/local/bin/agy"):
+            subprocess.call(["pkexec", "rm", "-f", "/usr/local/bin/agy"], stderr=subprocess.DEVNULL)
+        self.status_lbl.set_text("Google Antigravity CLI (agy) uninstalled.")
+        self._render_apps()
 
     def _start_tar_after_dl(self, dest):
         self.busy = False
