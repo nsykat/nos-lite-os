@@ -28,7 +28,8 @@
         <a href="#preview" data-i18n="nav_preview">Desktop UI</a>
         <a href="#apps" data-i18n="nav_apps">Apps</a>
         <a href="#architecture" data-i18n="nav_arch">1 GB Engine</a>
-        <a href="#specs" data-i18n="nav_specs">Specs &amp; Keys</a>
+        <a href="#guide" data-i18n="nav_guide">User Guide</a>
+        <a href="#community" data-i18n="nav_community">Community</a>
         <a href="#download" data-i18n="nav_download">Download</a>
       </nav>
 
@@ -507,6 +508,91 @@
       </div>
     </section>
 
+    <!-- User Guide Section -->
+    <section id="guide" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="guide_eyebrow">DOCUMENTATION &amp; QUICKSTART</span>
+          <h2 data-i18n="guide_title">User Guideline</h2>
+          <p data-i18n="guide_sub">Everything you need to install, customize, update, and get the best performance out of <strong>NOS 1.0</strong>.</p>
+        </div>
+
+        <div class="guide-grid">
+          <article class="glass-card guide-card">
+            <span class="guide-step">01</span>
+            <h3 data-i18n="g1_title">Install or Boot Live</h3>
+            <p data-i18n="g1_desc">Flash <code>nos-1.0-amd64.iso</code> with Rufus, Ventoy, or BalenaEtcher (or boot in VirtualBox/VMware). Launch <strong>Install NOS 1.0</strong> to install offline on BIOS or UEFI. Hold <code>Shift</code> or press <code>Esc</code> at boot if you ever need GRUB Recovery Mode.</p>
+          </article>
+
+          <article class="glass-card guide-card">
+            <span class="guide-step">02</span>
+            <h3 data-i18n="g2_title">Keep Updated (OTA)</h3>
+            <p data-i18n="g2_desc">NOS notifies you automatically in the top-right <strong>Notification Bell</strong> whenever a new release ships to <code>nos.nsykat.com/apt</code>. Click <strong>Update Now</strong> inside <strong>NOS System Updates</strong> or run:</p>
+            <div class="guide-cmd"><code>sudo apt update &amp;&amp; sudo apt upgrade -y</code></div>
+          </article>
+
+          <article class="glass-card guide-card">
+            <span class="guide-step">03</span>
+            <h3 data-i18n="g3_title">Apps &amp; .tar.gz Installer</h3>
+            <p data-i18n="g3_desc">Open <strong>NOS Software Center</strong> to install or uninstall curated apps (including <strong>Nemo</strong> &amp; <strong>Dolphin</strong> file managers), local <code>.deb</code> packages, and Linux <code>.tar.gz</code> / <code>.tgz</code> / <code>.tar.xz</code> archives with automatic Launchpad shortcuts and 1-click Uninstall.</p>
+          </article>
+
+          <article class="glass-card guide-card">
+            <span class="guide-step">04</span>
+            <h3 data-i18n="g4_title">Wallpapers, Display &amp; Language</h3>
+            <p data-i18n="g4_desc">Switch between 4 built-in wallpapers, dock sizes, animations, and default file manager inside <strong>Desktop &amp; Dock Settings</strong>. Change screen resolution with a 15-second Keep/Revert safety check in <strong>Display Settings</strong>, and toggle <strong>English / বাংলা</strong> clock &amp; calendar inside <strong>User Profile</strong>.</p>
+          </article>
+
+          <article class="glass-card guide-card">
+            <span class="guide-step">05</span>
+            <h3 data-i18n="g5_title">Screenshots &amp; Recording</h3>
+            <p data-i18n="g5_desc">Press <code>Super + Shift + 5</code> (or click the camera icon on the dock). Screenshots save to <code>~/Pictures/Screenshot</code> and copy to clipboard. 30fps MP4 screen recordings save to <code>~/Videos/Screen Record</code>.</p>
+          </article>
+
+          <article class="glass-card guide-card">
+            <span class="guide-step">06</span>
+            <h3 data-i18n="g6_title">VirtualBox Guest Additions</h3>
+            <p data-i18n="g6_desc">For seamless copy/paste, auto screen resize, and Shared Folders inside VirtualBox, mount Guest Additions and run:</p>
+            <div class="guide-cmd"><code>sudo apt install -y build-essential dkms linux-headers-$(uname -r) &amp;&amp; sudo sh /media/*/VBox_GAs_*/VBoxLinuxAdditions.run</code></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Community Section -->
+    <section id="community" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="comm_eyebrow">CONNECT &amp; CONTRIBUTE</span>
+          <h2 data-i18n="comm_title">NOS Community</h2>
+          <p data-i18n="comm_sub">Get help, report bugs, request new features, and build the future of lightweight macOS-styled Linux together.</p>
+        </div>
+
+        <div class="community-grid">
+          <a href="https://github.com/nsykat/nos-lite-os/issues" target="_blank" rel="noopener noreferrer" class="glass-card comm-card">
+            <span class="card-badge">SUPPORT</span>
+            <h3 data-i18n="c1_title">Report Bugs &amp; Request Features</h3>
+            <p data-i18n="c1_desc">Found an issue or have an idea for the next OTA update? Open a GitHub Issue and track fixes directly.</p>
+            <span class="comm-link" data-i18n="c1_cta">Open GitHub Issues &rarr;</span>
+          </a>
+
+          <a href="https://github.com/nsykat/nos-lite-os" target="_blank" rel="noopener noreferrer" class="glass-card comm-card">
+            <span class="card-badge">OPEN SOURCE</span>
+            <h3 data-i18n="c2_title">GitHub Repository &amp; Releases</h3>
+            <p data-i18n="c2_desc">Star the project, inspect build scripts and themes, follow release notes, or submit a pull request.</p>
+            <span class="comm-link" data-i18n="c2_cta">Visit Repository &rarr;</span>
+          </a>
+
+          <a href="https://nsykat.com" target="_blank" rel="noopener noreferrer" class="glass-card comm-card">
+            <span class="card-badge">SOFTOPARKBD</span>
+            <h3 data-i18n="c3_title">Official Developer Hub</h3>
+            <p data-i18n="c3_desc">Explore more tools, updates, announcements, and direct contact info from the SOFTOPARKBD team.</p>
+            <span class="comm-link" data-i18n="c3_cta">Visit nsykat.com &rarr;</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
     <!-- Download Section -->
     <section id="download" class="section">
       <div class="container">
@@ -549,6 +635,8 @@
       <div class="footer-links">
         <a href="https://nsykat.com" target="_blank" rel="noopener noreferrer">nsykat.com</a>
         <a href="https://github.com/nsykat/nos-lite-os/releases/tag/v1.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a href="#guide" data-i18n="nav_guide">User Guide</a>
+        <a href="#community" data-i18n="nav_community">Community</a>
         <a href="#preview" data-i18n="nav_preview">Desktop UI</a>
         <a href="#apps" data-i18n="nav_apps">Apps</a>
       </div>
