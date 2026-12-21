@@ -6,7 +6,7 @@ import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gtk, Gdk, GLib
 
 SAVE_SCRIPT = os.path.expanduser("~/.config/nos-display.sh")
 
@@ -91,7 +91,7 @@ def parse_xrandr():
         m_out = re.match(r"^(\S+)\s+connected\b", line)
         if m_out:
             current_out = m_out.group(1)
-            outputs[current_out] = {"modes": [], "current": None}
+            outputs[current_out] = {"modes": [], "current": None, "preferred": None}
             continue
         if re.match(r"^\S+\s+(disconnected|unknown)\b", line):
             current_out = None
@@ -105,6 +105,23 @@ def parse_xrandr():
                     outputs[current_out]["modes"].append(mode)
                 if "*" in rest:
                     outputs[current_out]["current"] = mode
+                if "+" in rest and outputs[current_out]["preferred"] is None:
+                    outputs[current_out]["preferred"] = mode
+
+    # Filter out tiny legacy modes (< 1024x720) except current/preferred, and sort highest -> lowest
+    for info in outputs.values():
+        cur = info["current"]
+        pref = info["preferred"]
+        filtered = []
+        for m in info["modes"]:
+            try:
+                w, h = [int(x) for x in m.split("x")]
+            except Exception:
+                continue
+            if (w >= 1024 and h >= 720) or m == cur or m == pref:
+                filtered.append((w, h, m))
+        filtered.sort(key=lambda t: (-t[0], -t[1]))
+        info["modes"] = [t[2] for t in filtered]
     return outputs
 
 
@@ -190,28 +207,77 @@ class DisplayWindow(Gtk.Window):
             return
         info = self.outputs[out_name]
         cur = info["current"]
+        pref = info.get("preferred")
         active_idx = 0
         for i, mode in enumerate(info["modes"]):
-            label = f"{mode} (Current)" if mode == cur else mode
+            tags = []
+            if mode == pref:
+                tags.append("Recommended")
+            if mode == cur:
+                tags.append("Current")
+            label = f"{mode}  ({', '.join(tags)})" if tags else mode
             self.res_combo.append(mode, label)
             if mode == cur:
                 active_idx = i
         if info["modes"]:
             self.res_combo.set_active(active_idx)
-        self.status_lbl.set_text(f"Active mode: {cur or 'Auto'}")
+        self.status_lbl.set_text(f"Active: {cur or 'Auto'}  •  {len(info['modes'])} supported mode(s)")
+
+    def _confirm_or_revert(self, out_name, old_mode, new_mode):
+        remaining = {"sec": 15}
+        dlg = Gtk.MessageDialog(
+            transient_for=self,
+            flags=Gtk.DialogFlags.MODAL,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.NONE,
+            text=f"Keep resolution {new_mode}?",
+        )
+        dlg.format_secondary_text(f"Reverting to {old_mode} automatically in {remaining['sec']} seconds...")
+        dlg.add_button("Revert", Gtk.ResponseType.CANCEL)
+        keep_btn = dlg.add_button("Keep Changes", Gtk.ResponseType.OK)
+        keep_btn.get_style_context().add_class("primary-btn")
+
+        def tick():
+            remaining["sec"] -= 1
+            if remaining["sec"] <= 0:
+                dlg.response(Gtk.ResponseType.CANCEL)
+                return False
+            dlg.format_secondary_text(f"Reverting to {old_mode} automatically in {remaining['sec']} seconds...")
+            return True
+
+        timer_id = GLib.timeout_add_seconds(1, tick)
+        resp = dlg.run()
+        GLib.source_remove(timer_id)
+        dlg.destroy()
+        return resp == Gtk.ResponseType.OK
 
     def on_apply(self, *_args):
         out_name = self.out_combo.get_active_id()
         mode = self.res_combo.get_active_id()
         if not out_name or not mode:
             return
+        old_mode = self.outputs.get(out_name, {}).get("current")
+        if old_mode == mode:
+            self.status_lbl.set_markup(f"<span foreground='#38bdf8'>{mode} is already active.</span>")
+            return
         rc = subprocess.call(["xrandr", "--output", out_name, "--mode", mode])
         if rc == 0:
-            os.makedirs(os.path.dirname(SAVE_SCRIPT), exist_ok=True)
-            with open(SAVE_SCRIPT, "w", encoding="utf-8") as f:
-                f.write(f"#!/bin/sh\nxrandr --output {out_name} --mode {mode} 2>/dev/null || true\n")
-            os.chmod(SAVE_SCRIPT, 0o755)
-            self.status_lbl.set_markup(f"<span foreground='#38bdf8'>Applied {mode} and saved for next login.</span>")
+            keep = True
+            if old_mode:
+                keep = self._confirm_or_revert(out_name, old_mode, mode)
+            if keep:
+                os.makedirs(os.path.dirname(SAVE_SCRIPT), exist_ok=True)
+                with open(SAVE_SCRIPT, "w", encoding="utf-8") as f:
+                    f.write(f"#!/bin/sh\nxrandr --output {out_name} --mode {mode} 2>/dev/null || true\n")
+                os.chmod(SAVE_SCRIPT, 0o755)
+                self.outputs = parse_xrandr()
+                self._populate_modes()
+                self.status_lbl.set_markup(f"<span foreground='#38bdf8'>Saved {mode} for this display.</span>")
+            else:
+                subprocess.call(["xrandr", "--output", out_name, "--mode", old_mode])
+                self.outputs = parse_xrandr()
+                self._populate_modes()
+                self.status_lbl.set_markup(f"<span foreground='#94a3b8'>Reverted to {old_mode}.</span>")
         else:
             self.status_lbl.set_markup("<span foreground='#f87171'>Could not apply selected resolution.</span>")
 
