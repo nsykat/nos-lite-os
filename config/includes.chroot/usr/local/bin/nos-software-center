@@ -2,6 +2,8 @@
 # NOS 1.0 - Futuristic Dark-Glass Software Center
 # Live Installed/Available status badges with per-app 1-click Install & Uninstall.
 import os
+import re
+import shutil
 import threading
 import subprocess
 import gi
@@ -269,9 +271,13 @@ class SoftwareCenter(Gtk.Window):
 
         # Footer Buttons
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        deb_btn = Gtk.Button(label="Install Local .deb...")
+        deb_btn = Gtk.Button(label="Install .deb...")
         deb_btn.get_style_context().add_class("ghost-btn")
         deb_btn.connect("clicked", self._on_install_deb)
+
+        tar_btn = Gtk.Button(label="Install .tar.gz...")
+        tar_btn.get_style_context().add_class("ghost-btn")
+        tar_btn.connect("clicked", self._on_install_tar)
 
         syn_btn = Gtk.Button(label="Advanced Synaptic")
         syn_btn.get_style_context().add_class("ghost-btn")
@@ -282,6 +288,7 @@ class SoftwareCenter(Gtk.Window):
         close_btn.connect("clicked", lambda *_: Gtk.main_quit())
 
         footer.pack_start(deb_btn, False, False, 0)
+        footer.pack_start(tar_btn, False, False, 0)
         footer.pack_start(syn_btn, False, False, 0)
         footer.pack_end(close_btn, False, False, 0)
         root.pack_start(footer, False, False, 0)
@@ -397,6 +404,163 @@ class SoftwareCenter(Gtk.Window):
         dlg.destroy()
         if resp == Gtk.ResponseType.OK and path and os.path.isfile(path):
             self._run_pkg_action("deb", path, os.path.basename(path))
+
+    def _on_install_tar(self, _btn):
+        dlg = Gtk.Dialog(title="Install App Archive (.tar.gz / .tgz / .tar.xz)", transient_for=self, flags=Gtk.DialogFlags.MODAL)
+        dlg.set_default_size(700, 420)
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dlg.add_button("Install App", Gtk.ResponseType.OK)
+        chooser = Gtk.FileChooserWidget(action=Gtk.FileChooserAction.OPEN)
+        flt = Gtk.FileFilter()
+        flt.set_name("Linux App Archives (*.tar.gz, *.tgz, *.tar.xz)")
+        for pat in ("*.tar.gz", "*.tgz", "*.tar.xz", "*.TAR.GZ", "*.TGZ", "*.TAR.XZ"):
+            flt.add_pattern(pat)
+        chooser.add_filter(flt)
+        dlg.get_content_area().pack_start(chooser, True, True, 0)
+        dlg.show_all()
+        resp = dlg.run()
+        path = chooser.get_filename()
+        dlg.destroy()
+        if resp == Gtk.ResponseType.OK and path and os.path.isfile(path):
+            self._run_tar_install(path)
+
+    def _run_tar_install(self, archive_path):
+        if self.busy:
+            return
+        fname = os.path.basename(archive_path)
+        raw_name = re.sub(r"\.(tar\.gz|tgz|tar\.xz)$", "", fname, flags=re.IGNORECASE)
+        slug = re.sub(r"[^a-z0-9]+", "-", raw_name.lower()).strip("-") or "custom-app"
+        app_title = re.sub(r"[-_]+", " ", raw_name).strip() or slug.title()
+        install_dir = os.path.expanduser(f"~/.local/opt/{slug}")
+
+        self.busy = True
+        self._render_apps()
+        self.log_exp.set_expanded(True)
+        self.log_buf.set_text(f"Installing {fname} into {install_dir}...\n")
+        self.status_lbl.set_text(f"Extracting {fname}...")
+
+        def worker():
+            try:
+                os.makedirs(install_dir, exist_ok=True)
+                for entry in os.listdir(install_dir):
+                    full = os.path.join(install_dir, entry)
+                    shutil.rmtree(full, ignore_errors=True) if os.path.isdir(full) else os.remove(full)
+
+                flag = "-xJf" if archive_path.lower().endswith(".tar.xz") else "-xzf"
+                list_flag = "-tJf" if archive_path.lower().endswith(".tar.xz") else "-tzf"
+                # Detect single top-level directory so we strip it cleanly
+                tops = set()
+                lst = subprocess.check_output(["tar", list_flag, archive_path], text=True, stderr=subprocess.DEVNULL)
+                for line in lst.splitlines()[:200]:
+                    p = line.strip().lstrip("./")
+                    if p:
+                        tops.add(p.split("/", 1)[0])
+                strip = ["--strip-components=1"] if len(tops) == 1 else []
+
+                proc = subprocess.Popen(
+                    ["tar", flag, archive_path, "-C", install_dir] + strip,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                )
+                out, _ = proc.communicate()
+                if out:
+                    GLib.idle_add(self._append_log, out)
+                if proc.returncode != 0:
+                    GLib.idle_add(self._finish_tar, app_title, None, f"Extraction failed (exit {proc.returncode}).")
+                    return
+
+                # Locate main executable (root or 1 level deep)
+                candidates = []
+                for root_d, dirs, files in os.walk(install_dir):
+                    depth = root_d[len(install_dir):].count(os.sep)
+                    if depth > 1:
+                        dirs[:] = []
+                        continue
+                    for fn in files:
+                        fp = os.path.join(root_d, fn)
+                        low = fn.lower()
+                        if low.endswith((".so", ".pak", ".bin", ".json", ".txt", ".md", ".png", ".svg", ".ico")):
+                            continue
+                        if os.access(fp, os.X_OK) or low in (slug, slug.replace("-", ""), "antigravity"):
+                            score = 0
+                            if low == slug or low == slug.replace("-", ""):
+                                score += 10
+                            if "antigravity" in low:
+                                score += 9
+                            if depth == 0:
+                                score += 5
+                            if not low.endswith(".sh"):
+                                score += 3
+                            candidates.append((score, fp))
+                candidates.sort(key=lambda x: -x[0])
+                exec_path = candidates[0][1] if candidates else None
+                if exec_path:
+                    os.chmod(exec_path, os.stat(exec_path).st_mode | 0o111)
+
+                # Locate best icon
+                icon_path = "application-x-executable"
+                best_icon_size = -1
+                for root_d, dirs, files in os.walk(install_dir):
+                    depth = root_d[len(install_dir):].count(os.sep)
+                    if depth > 3:
+                        dirs[:] = []
+                        continue
+                    for fn in files:
+                        if fn.lower().endswith((".png", ".svg")):
+                            fp = os.path.join(root_d, fn)
+                            sz = os.path.getsize(fp)
+                            if sz > best_icon_size:
+                                best_icon_size = sz
+                                icon_path = fp
+
+                # Create launcher in ~/.local/share/applications
+                apps_dir = os.path.expanduser("~/.local/share/applications")
+                os.makedirs(apps_dir, exist_ok=True)
+                desktop_file = os.path.join(apps_dir, f"nos-tar-{slug}.desktop")
+                if exec_path:
+                    with open(desktop_file, "w", encoding="utf-8") as df:
+                        df.write(
+                            f"[Desktop Entry]\n"
+                            f"Type=Application\n"
+                            f"Name={app_title}\n"
+                            f"Exec=\"{exec_path}\"\n"
+                            f"Icon={icon_path}\n"
+                            f"Terminal=false\n"
+                            f"Categories=Utility;\n"
+                        )
+                    subprocess.call(["update-desktop-database", apps_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    GLib.idle_add(self._append_log, f"Launcher created: {desktop_file}\nExecutable: {exec_path}\n")
+                GLib.idle_add(self._finish_tar, app_title, exec_path, None)
+            except Exception as exc:
+                GLib.idle_add(self._finish_tar, app_title, None, str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_tar(self, app_title, exec_path, err):
+        self.busy = False
+        self._render_apps()
+        if err:
+            self.status_lbl.set_text(f"Failed to install {app_title}.")
+            self._append_log(f"ERROR: {err}\n")
+            return False
+        if exec_path:
+            self.status_lbl.set_text(f"{app_title} installed! Added to Launchpad & menu.")
+            dlg = Gtk.MessageDialog(
+                transient_for=self,
+                flags=Gtk.DialogFlags.MODAL,
+                message_type=Gtk.MessageType.INFO,
+                buttons=Gtk.ButtonsType.NONE,
+                text=f"{app_title} Installed",
+            )
+            dlg.format_secondary_text("It has been added to your Launchpad and NOS menu. Launch it now?")
+            dlg.add_button("Later", Gtk.ResponseType.CANCEL)
+            dlg.add_button("Launch", Gtk.ResponseType.OK)
+            resp = dlg.run()
+            dlg.destroy()
+            if resp == Gtk.ResponseType.OK:
+                subprocess.Popen([exec_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            self.status_lbl.set_text(f"{app_title} extracted (no main executable detected).")
+        return False
 
     def _run_pkg_action(self, action, target, display_name):
         if self.busy:
