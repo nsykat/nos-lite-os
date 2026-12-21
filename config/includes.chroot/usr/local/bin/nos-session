@@ -32,7 +32,12 @@ echo "=== NOS Session Start $(date '+%Y-%m-%d %H:%M:%S') UID=$UID_NUM ===" >> "$
 # Paint cursor & custom NOS wallpaper immediately behind splash
 [ -x "$HOME/.config/nos-display.sh" ] && "$HOME/.config/nos-display.sh" >/dev/null 2>&1 || true
 xsetroot -cursor_name left_ptr 2>/dev/null || true
-feh --bg-fill /usr/share/backgrounds/nos-background.jpg >/dev/null 2>&1 &
+NOS_WP="/usr/share/backgrounds/nos-background.jpg"
+if [ -f "$HOME/.config/nos-wallpaper" ]; then
+    SAVED_WP=$(cat "$HOME/.config/nos-wallpaper" 2>/dev/null | tr -d '\r\n')
+    [ -f "$SAVED_WP" ] && NOS_WP="$SAVED_WP"
+fi
+feh --bg-fill "$NOS_WP" >/dev/null 2>&1 &
 
 # Propagate active X11 env & initialize user dirs/Trash in background
 (
