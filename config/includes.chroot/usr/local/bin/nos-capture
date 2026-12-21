@@ -127,9 +127,12 @@ def stop_recording():
 def quick_fullscreen_shot():
     ts = time.strftime("%Y-%m-%d_%H-%M-%S")
     out = os.path.join(get_screenshot_dir(), f"Screenshot_{ts}.png")
-    subprocess.call(["scrot", out])
-    copy_image_clipboard(out)
-    notify("Screenshot Captured", f"Saved {os.path.basename(out)} to Pictures/Screenshot & Clipboard", "camera-photo")
+    rc = subprocess.call(["scrot", out])
+    if rc == 0 and os.path.exists(out):
+        copy_image_clipboard(out)
+        notify("Screenshot Captured", f"Saved {os.path.basename(out)} to Pictures/Screenshot & Clipboard", "camera-photo")
+        if os.path.isfile("/usr/local/bin/nos-snip-edit") and os.access("/usr/local/bin/nos-snip-edit", os.X_OK):
+            subprocess.Popen(["/usr/local/bin/nos-snip-edit", out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class NOSCaptureStudio(Gtk.Window):
