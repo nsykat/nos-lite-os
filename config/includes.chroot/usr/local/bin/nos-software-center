@@ -172,6 +172,32 @@ textview, textview text {
 """
 
 
+def get_tar_apps():
+    apps = []
+    opt_dir = os.path.expanduser("~/.local/opt")
+    apps_dir = os.path.expanduser("~/.local/share/applications")
+    if not os.path.isdir(opt_dir):
+        return apps
+    for slug in sorted(os.listdir(opt_dir)):
+        install_dir = os.path.join(opt_dir, slug)
+        if not os.path.isdir(install_dir):
+            continue
+        desktop_file = os.path.join(apps_dir, f"nos-tar-{slug}.desktop")
+        name = slug.replace("-", " ").title()
+        if os.path.isfile(desktop_file):
+            try:
+                for line in open(desktop_file, "r", encoding="utf-8"):
+                    if line.startswith("Name="):
+                        val = line.split("=", 1)[1].strip()
+                        if val:
+                            name = val
+                        break
+            except Exception:
+                pass
+        apps.append((slug, name, install_dir, desktop_file))
+    return apps
+
+
 def get_installed_set():
     installed = set()
     try:
@@ -313,6 +339,37 @@ class SoftwareCenter(Gtk.Window):
 
         q = self.search.get_text().strip().lower()
         shown = 0
+
+        # Show custom installed .tar.gz/.tgz/.tar.xz apps with 1-click Uninstall
+        if self.active_cat in ("All", "Installed"):
+            for slug, name, install_dir, desktop_file in get_tar_apps():
+                if q and q not in name.lower() and q not in slug.lower() and q not in "archive":
+                    continue
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                row.get_style_context().add_class("app-row")
+                info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                name_lbl = Gtk.Label(label=name, xalign=0)
+                name_lbl.get_style_context().add_class("app-name")
+                desc_lbl = Gtk.Label(label=f"Archive App  •  Installed in ~/.local/opt/{slug}", xalign=0)
+                desc_lbl.get_style_context().add_class("app-desc")
+                info.pack_start(name_lbl, False, False, 0)
+                info.pack_start(desc_lbl, False, False, 0)
+                row.pack_start(info, True, True, 0)
+
+                badge = Gtk.Label(label="Installed")
+                badge.get_style_context().add_class("badge-installed")
+                badge.set_valign(Gtk.Align.CENTER)
+                row.pack_start(badge, False, False, 0)
+
+                rm_btn = Gtk.Button(label="Uninstall")
+                rm_btn.get_style_context().add_class("uninstall-btn")
+                rm_btn.set_sensitive(not self.busy)
+                rm_btn.connect("clicked", lambda _b, s=slug, n=name, d=install_dir, f=desktop_file: self._confirm_uninstall_tar(s, n, d, f))
+                rm_btn.set_valign(Gtk.Align.CENTER)
+                row.pack_start(rm_btn, False, False, 0)
+                self.list_box.pack_start(row, False, False, 0)
+                shown += 1
+
         for pkg, name, cat, desc in APPS:
             is_inst = pkg in self.installed
             if self.active_cat == "Installed" and not is_inst:
@@ -369,6 +426,33 @@ class SoftwareCenter(Gtk.Window):
         end_it = self.log_buf.get_end_iter()
         self.log_buf.insert(end_it, text)
         return False
+
+    def _confirm_uninstall_tar(self, slug, name, install_dir, desktop_file):
+        dlg = Gtk.MessageDialog(
+            transient_for=self,
+            flags=Gtk.DialogFlags.MODAL,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text=f"Uninstall {name}?",
+        )
+        dlg.format_secondary_text(f"This removes {install_dir} and its Launchpad/menu shortcut.")
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        rm_btn = dlg.add_button("Uninstall", Gtk.ResponseType.OK)
+        rm_btn.get_style_context().add_class("uninstall-btn")
+        resp = dlg.run()
+        dlg.destroy()
+        if resp != Gtk.ResponseType.OK:
+            return
+        shutil.rmtree(install_dir, ignore_errors=True)
+        if os.path.isfile(desktop_file):
+            try:
+                os.remove(desktop_file)
+            except Exception:
+                pass
+        apps_dir = os.path.expanduser("~/.local/share/applications")
+        subprocess.call(["update-desktop-database", apps_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.status_lbl.set_text(f"{name} uninstalled cleanly.")
+        self._render_apps()
 
     def _confirm_uninstall(self, pkg, name):
         dlg = Gtk.MessageDialog(
