@@ -13,11 +13,12 @@ rm -rf "${PKG_ROOT}" "${APT_DIR}"
 mkdir -p "${PKG_ROOT}/DEBIAN" "${APT_DIR}/pool/main/n/nos-desktop" "${APT_DIR}/dists/bookworm/main/binary-amd64"
 
 # Stage all NOS user-space files, themes, icons, WirePlumber rules & configs
-# Exclude files owned by upstream Debian packages (earlyoom, zram-tools) so dpkg never conflicts
+# Exclude static heavy backgrounds (shipped in nos-wallpapers) and Debian-owned configs
 rsync -a \
     --exclude='etc/apt/sources.list.d' \
     --exclude='etc/default/earlyoom' \
     --exclude='etc/default/zramswap' \
+    --exclude='usr/share/backgrounds' \
     --exclude='usr/share/keyrings/nos-archive-keyring.gpg' \
     config/includes.chroot/ "${PKG_ROOT}/"
 
@@ -41,6 +42,7 @@ Section: x11
 Priority: optional
 Architecture: amd64
 Installed-Size: ${INSTALLED_KB}
+Recommends: nos-wallpapers
 Maintainer: SOFTOPARKBD <support@nsykat.com>
 Homepage: https://nos.nsykat.com/
 Description: NOS 1.0 macOS-Edition Desktop Core, Themes, Widgets & OTA Updater
@@ -64,10 +66,11 @@ for HOME_DIR in /home/*; do
         fi
     done
     USER_UID=$(id -u "$USER_NAME" 2>/dev/null || true)
-    if [ -n "$USER_UID" ] && [ -S "/run/user/$USER_UID/bus" ]; then
+    if [ ! -f /var/lib/nos-audio-v3 ] && [ -n "$USER_UID" ] && [ -S "/run/user/$USER_UID/bus" ]; then
         su - "$USER_NAME" -c "XDG_RUNTIME_DIR=/run/user/$USER_UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$USER_UID/bus systemctl --user restart pipewire pipewire-pulse wireplumber" >/dev/null 2>&1 || true
     fi
 done
+touch /var/lib/nos-audio-v3 2>/dev/null || true
 dconf update >/dev/null 2>&1 || true
 # Fix spinning loading cursor when launching Finder/PCManFM from Plank dock
 if [ -f /usr/share/applications/pcmanfm.desktop ]; then
@@ -129,7 +132,9 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
         pkill -u "$(basename "$HOME_DIR")" -x jgmenu 2>/dev/null || true
     done
 fi
-# Automatically convert any existing square user avatars into crisp circular transparent PNGs
+# Automatically convert any existing square user avatars into crisp circular transparent PNGs (once)
+if [ ! -f /var/lib/nos-avatar-v1 ]; then
+touch /var/lib/nos-avatar-v1 2>/dev/null || true
 python3 - << 'PYEOF' || true
 import os, math, shutil
 try:
@@ -173,6 +178,7 @@ for user in os.listdir("/home"):
             shutil.copy2(face, as_icon)
             os.chmod(as_icon, 0o644)
 PYEOF
+fi
 
 # Refresh Plymouth boot splash in initramfs when upgrading existing installs (once)
 if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymouth-v3 ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
@@ -186,6 +192,28 @@ chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
 DEB_NAME="nos-desktop_${VERSION}_amd64.deb"
 dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${APT_DIR}/pool/main/n/nos-desktop/${DEB_NAME}"
 rm -rf "${PKG_ROOT}"
+
+# Build separate static nos-wallpapers_1.0.0_all.deb so script updates stay tiny & fast
+WP_ROOT="/tmp/nos-wallpapers-pkg"
+rm -rf "${WP_ROOT}"
+mkdir -p "${WP_ROOT}/DEBIAN" "${WP_ROOT}/usr/share/backgrounds" "${APT_DIR}/pool/main/n/nos-wallpapers"
+cp -f config/includes.chroot/usr/share/backgrounds/* "${WP_ROOT}/usr/share/backgrounds/" 2>/dev/null || true
+WP_KB=$(du -sk "${WP_ROOT}" | awk '{print $1}')
+cat << EOF > "${WP_ROOT}/DEBIAN/control"
+Package: nos-wallpapers
+Version: 1.0.0
+Section: x11
+Priority: optional
+Architecture: all
+Installed-Size: ${WP_KB}
+Maintainer: SOFTOPARKBD <support@nsykat.com>
+Homepage: https://nos.nsykat.com/
+Description: NOS 1.0 Official HD Desktop Wallpapers & Boot Artwork
+ Static wallpaper and branding image pack for NOS 1.0, separated from
+ nos-desktop so OTA system updates stay small and download quickly.
+EOF
+dpkg-deb --build --root-owner-group "${WP_ROOT}" "${APT_DIR}/pool/main/n/nos-wallpapers/nos-wallpapers_1.0.0_all.deb"
+rm -rf "${WP_ROOT}"
 
 # Copy public keyring for easy manual install by existing users
 if [ -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg ]; then
