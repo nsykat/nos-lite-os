@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# NOS 1.0 - Windows 11 / macOS-Style Top-Right Notification Center
-# Persistent history until cleared + pinned OTA update card + unread badge sync.
+# NOS 1.0 - Windows 11-Style Top-Right Notification Center
+# Persistent history until cleared + pinned OTA update card + clickable notification cards.
 import os
 os.environ.setdefault("NO_AT_BRIDGE", "1")
+import re
 import json
 import subprocess
 import gi
@@ -21,13 +22,13 @@ window {
     background-image: linear-gradient(160deg, rgba(16, 28, 56, 0.97) 0%, rgba(8, 14, 28, 0.97) 100%);
     border: 1.5px solid rgba(56, 189, 248, 0.48);
     border-radius: 18px;
-    padding: 16px;
+    padding: 14px 14px;
     box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
 }
 .nc-title {
     color: #f8fafc;
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 700;
 }
 .nc-sub {
@@ -38,36 +39,43 @@ window {
 .update-card {
     background-color: rgba(14, 165, 233, 0.16);
     border: 1.5px solid rgba(56, 189, 248, 0.65);
-    border-radius: 13px;
-    padding: 11px 12px;
+    border-radius: 12px;
+    padding: 10px 12px;
 }
 .update-tag {
     color: #38bdf8;
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 700;
 }
-.notif-card {
+button.notif-card {
+    background-image: none;
     background-color: rgba(24, 34, 58, 0.88);
     border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 12px;
-    padding: 10px 12px;
+    border-radius: 11px;
+    padding: 8px 11px;
+    box-shadow: none;
+}
+button.notif-card:hover {
+    background-color: rgba(30, 48, 82, 0.95);
+    border-color: rgba(56, 189, 248, 0.55);
 }
 .notif-summary {
     color: #f8fafc;
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-size: 12px;
+    font-size: 11.8px;
     font-weight: 600;
 }
 .notif-body {
     color: #cbd5e1;
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-size: 11px;
+    font-size: 10.6px;
 }
 .notif-app {
-    color: #64748b;
+    color: #7dd3fc;
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-size: 10px;
+    font-size: 9.5px;
+    font-weight: 600;
 }
 button.ghost-btn {
     background-image: none;
@@ -78,6 +86,7 @@ button.ghost-btn {
     padding: 5px 12px;
     font-size: 11px;
     font-weight: 600;
+    box-shadow: none;
 }
 button.ghost-btn:hover {
     background-color: rgba(51, 65, 85, 0.95);
@@ -120,6 +129,51 @@ def load_notif_state():
         return {"items": [], "pending_update": None}
 
 
+def friendly_app_label(raw_app, summary, body):
+    text = f"{summary} {body}".lower()
+    if "screenshot" in text:
+        return "NOS Capture • Click to Edit"
+    if "screen record" in text or "screenrecord" in text:
+        return "Screen Recorder • Click to Open"
+    if "update" in text:
+        return "System Updates • Click to Open"
+    if raw_app and raw_app != "notify-send":
+        return raw_app
+    return "System"
+
+
+def handle_notif_click(summary, body):
+    text = f"{summary} {body}"
+    low = text.lower()
+    # 1. Screenshot notification -> open image directly in NOS Snip & Edit
+    m_shot = re.search(r"(Screenshot_[^\s\"']+\.png)", text)
+    if m_shot:
+        shot_path = os.path.expanduser(f"~/Pictures/Screenshot/{m_shot.group(1)}")
+        if os.path.isfile(shot_path):
+            subprocess.Popen(["/usr/local/bin/nos-snip-edit", shot_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        shot_dir = os.path.expanduser("~/Pictures/Screenshot")
+        os.makedirs(shot_dir, exist_ok=True)
+        subprocess.Popen(["pcmanfm", shot_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+
+    # 2. Screen recording notification -> play in VLC or open folder
+    m_rec = re.search(r"(ScreenRecord_[^\s\"']+\.mp4)", text)
+    if m_rec:
+        rec_path = os.path.expanduser(f"~/Videos/Screen Record/{m_rec.group(1)}")
+        if os.path.isfile(rec_path):
+            subprocess.Popen(["vlc", rec_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        rec_dir = os.path.expanduser("~/Videos/Screen Record")
+        os.makedirs(rec_dir, exist_ok=True)
+        subprocess.Popen(["pcmanfm", rec_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+
+    # 3. Update notification -> open NOS System Updates
+    if "update" in low:
+        subprocess.Popen(["/usr/local/bin/nos-updater"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 class NotificationCenter(Gtk.Window):
     def __init__(self):
         super().__init__(title="Notifications")
@@ -128,7 +182,7 @@ class NotificationCenter(Gtk.Window):
         self.set_keep_above(True)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
-        self.set_default_size(356, 440)
+        self.set_default_size(382, 540)
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
@@ -145,7 +199,7 @@ class NotificationCenter(Gtk.Window):
         except Exception:
             pass
 
-        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         shell.get_style_context().add_class("nc-shell")
         self.add(shell)
 
@@ -170,7 +224,7 @@ class NotificationCenter(Gtk.Window):
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_vexpand(True)
-        self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         scroll.add(self.list_box)
         shell.pack_start(scroll, True, True, 0)
 
@@ -189,7 +243,6 @@ class NotificationCenter(Gtk.Window):
         shell.pack_start(footer, False, False, 2)
 
         self._render_list()
-        # Mark normal notifications as read when opened (items stay until Clear All)
         subprocess.Popen([STATE_BIN, "--mark-read"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         self.connect("realize", self.position_top_right)
@@ -215,9 +268,9 @@ class NotificationCenter(Gtk.Window):
         total = len(items) + (1 if isinstance(pu, dict) and pu.get("version") else 0)
         self.sub_lbl.set_text(f"{total} notification(s)" if total else "You're all caught up")
 
-        # Pinned OTA update card stays until the update is actually installed
+        # Pinned OTA update card stays until installed
         if isinstance(pu, dict) and pu.get("version"):
-            ucard = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            ucard = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             ucard.get_style_context().add_class("update-card")
             tag = Gtk.Label(label="SYSTEM UPDATE AVAILABLE", xalign=0)
             tag.get_style_context().add_class("update-tag")
@@ -225,7 +278,7 @@ class NotificationCenter(Gtk.Window):
             title.get_style_context().add_class("notif-summary")
             msg = Gtk.Label(label=str(pu.get("message", "New fixes and improvements are ready.")), xalign=0)
             msg.set_line_wrap(True)
-            msg.set_max_width_chars(38)
+            msg.set_max_width_chars(42)
             msg.get_style_context().add_class("notif-body")
             ubtn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
             ubtn = Gtk.Button(label="Update Now")
@@ -239,31 +292,44 @@ class NotificationCenter(Gtk.Window):
         if not items and not (isinstance(pu, dict) and pu.get("version")):
             empty = Gtk.Label(label="No new notifications.", xalign=0.5)
             empty.get_style_context().add_class("notif-body")
-            empty.set_margin_top(60)
+            empty.set_margin_top(80)
             self.list_box.pack_start(empty, False, False, 0)
         else:
             for entry in items:
-                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-                card.get_style_context().add_class("notif-card")
-                a_lbl = Gtk.Label(label=str(entry.get("app", "System")), xalign=0)
-                a_lbl.get_style_context().add_class("notif-app")
-                card.pack_start(a_lbl, False, False, 0)
                 summary = str(entry.get("summary", "")).strip()
                 body = str(entry.get("body", "")).strip()
+                app = friendly_app_label(str(entry.get("app", "System")).strip(), summary, body)
+
+                btn = Gtk.Button()
+                btn.get_style_context().add_class("notif-card")
+                btn.connect("clicked", lambda _b, s=summary, b=body: self._on_card_click(s, b))
+
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                a_lbl = Gtk.Label(label=app, xalign=0)
+                a_lbl.get_style_context().add_class("notif-app")
+                card.pack_start(a_lbl, False, False, 0)
                 if summary:
                     s_lbl = Gtk.Label(label=summary, xalign=0)
                     s_lbl.set_line_wrap(True)
-                    s_lbl.set_max_width_chars(36)
+                    s_lbl.set_max_width_chars(40)
                     s_lbl.get_style_context().add_class("notif-summary")
                     card.pack_start(s_lbl, False, False, 0)
                 if body:
                     b_lbl = Gtk.Label(label=body, xalign=0)
                     b_lbl.set_line_wrap(True)
-                    b_lbl.set_max_width_chars(38)
+                    b_lbl.set_max_width_chars(42)
                     b_lbl.get_style_context().add_class("notif-body")
                     card.pack_start(b_lbl, False, False, 0)
-                self.list_box.pack_start(card, False, False, 0)
+                btn.add(card)
+                self.list_box.pack_start(btn, False, False, 0)
         self.list_box.show_all()
+
+    def _on_card_click(self, summary, body):
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        handle_notif_click(summary, body)
+        Gtk.main_quit()
 
     def on_clear_all(self, *_args):
         subprocess.call([STATE_BIN, "--clear-all"], stderr=subprocess.DEVNULL)
@@ -277,7 +343,7 @@ class NotificationCenter(Gtk.Window):
         disp = Gdk.Display.get_default()
         mon = disp.get_primary_monitor() or disp.get_monitor(0)
         geom = mon.get_geometry()
-        self.move(geom.x + geom.width - 370, geom.y + 34)
+        self.move(geom.x + geom.width - 394, geom.y + 34)
 
     def on_key(self, _w, event):
         if event.keyval == Gdk.KEY_Escape:
