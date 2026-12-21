@@ -282,6 +282,11 @@ class SnipEditor(Gtk.Window):
         super().__init__(title="NOS Snip & Edit Studio")
         self.set_default_size(1120, 720)
         self.set_position(Gtk.WindowPosition.CENTER)
+        if os.path.isfile("/usr/share/pixmaps/nos-snip-edit.svg"):
+            try:
+                self.set_icon_from_file("/usr/share/pixmaps/nos-snip-edit.svg")
+            except Exception:
+                pass
 
         provider = Gtk.CssProvider()
         try:
