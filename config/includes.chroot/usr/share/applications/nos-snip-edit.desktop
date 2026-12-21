@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NOS Snip & Edit
+Comment=Edit and annotate screenshots or images (Pen, Highlight, Arrow, Box, Crop)
+Exec=/usr/local/bin/nos-snip-edit %f
+Icon=/usr/share/pixmaps/nos-capture.svg
+Terminal=false
+Categories=Graphics;Utility;
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;
+StartupNotify=false
