@@ -250,6 +250,31 @@ class NOSDockSettings(Gtk.Window):
         wp_row.pack_end(self.wp_combo, False, False, 0)
         c3.pack_start(wp_row, False, False, 2)
 
+        fm_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        fm_row.pack_start(Gtk.Label(label="Default File Manager:", xalign=0), True, True, 0)
+        self.fm_combo = Gtk.ComboBoxText()
+        fm_options = [
+            ("/usr/share/applications/pcmanfm.desktop", "PCManFM (Default Ultra-Lite)"),
+            ("/usr/share/applications/nemo.desktop", "Nemo (Grid/List & Dual Pane)"),
+            ("/usr/share/applications/org.kde.dolphin.desktop", "Dolphin (Tabs & Split View)"),
+        ]
+        fm_state = os.path.expanduser("~/.config/nos-filemanager")
+        cur_fm = "/usr/share/applications/pcmanfm.desktop"
+        if os.path.isfile(fm_state):
+            try:
+                saved = open(fm_state, "r", encoding="utf-8").read().strip()
+                if os.path.isfile(saved):
+                    cur_fm = saved
+            except Exception:
+                pass
+        for path, label in fm_options:
+            if os.path.isfile(path):
+                self.fm_combo.append(path, label)
+        self.fm_combo.set_active_id(cur_fm)
+        self.fm_combo.connect("changed", self.on_fm_changed)
+        fm_row.pack_end(self.fm_combo, False, False, 0)
+        c3.pack_start(fm_row, False, False, 2)
+
         tip = Gtk.Label(
             label="Tip: Press Ctrl + Right-Click on the Dock for advanced Plank items, or drag the Calendar+Weather widget anywhere on the Desktop.",
             xalign=0,
@@ -297,6 +322,25 @@ class NOSDockSettings(Gtk.Window):
             f.write(path + "\n")
         subprocess.Popen(["feh", "--bg-fill", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.Popen(["pcmanfm", "--set-wallpaper", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def on_fm_changed(self, combo):
+        desktop_path = combo.get_active_id()
+        if not desktop_path or not os.path.isfile(desktop_path):
+            return
+        fm_state = os.path.expanduser("~/.config/nos-filemanager")
+        os.makedirs(os.path.dirname(fm_state), exist_ok=True)
+        with open(fm_state, "w", encoding="utf-8") as f:
+            f.write(desktop_path + "\n")
+        # Update default folder handler
+        subprocess.Popen(
+            ["xdg-mime", "default", os.path.basename(desktop_path), "inode/directory"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        # Update Plank Finder dock launcher
+        dock_item = os.path.expanduser("~/.config/plank/dock1/launchers/01-finder.dockitem")
+        os.makedirs(os.path.dirname(dock_item), exist_ok=True)
+        with open(dock_item, "w", encoding="utf-8") as f:
+            f.write(f"[PlankDockItemPreferences]\nLauncher=file://{desktop_path}\n")
 
     def on_reset_widget(self, _btn):
         pos_file = os.path.expanduser("~/.config/nos-widgets.pos")

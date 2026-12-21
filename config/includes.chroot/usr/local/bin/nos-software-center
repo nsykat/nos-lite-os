@@ -29,6 +29,8 @@ APPS = [
     ("python3-pip", "Python 3 Pip", "Development", "Python package manager"),
     ("nodejs", "Node.js", "Development", "JavaScript runtime environment"),
     ("build-essential", "Build Essential", "Development", "GCC / C++ compiler toolchain"),
+    ("nemo", "Nemo File Manager", "System", "Modern file manager with Grid/List buttons & dual pane"),
+    ("dolphin", "Dolphin File Manager", "System", "Feature-rich file manager with tabs & split view"),
     ("bleachbit", "BleachBit", "System", "Disk space & privacy cleaner"),
 ]
 
