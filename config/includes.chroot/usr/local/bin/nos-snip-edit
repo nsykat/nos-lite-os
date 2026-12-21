@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# NOS 1.0 - Snip & Edit (Windows 11 Snipping Tool-style Screenshot & Image Editor)
-# Features: Visual color swatches, S/M/L stroke pills, Pen, Highlight, Arrow, Box, Crop, Undo, Clear, Copy & Save.
+# NOS 1.0 - Futuristic Snip & Edit Studio (Windows 11 Snipping Tool-grade Editor)
+# Tools: New Snip, Pen, Highlight, Arrow, Box, Circle, Text, Blur/Hide, Crop
+# Extras: Visual color swatches, S/M/L stroke pills, Undo/Redo, Clear, Copy, Save, Save As & Open.
 import os
 os.environ.setdefault("NO_AT_BRIDGE", "1")
 import sys
@@ -12,7 +13,7 @@ import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GdkPixbuf
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 
 COLORS = [
     ("#ef4444", (0.937, 0.267, 0.267), "Red"),
@@ -26,18 +27,38 @@ COLORS = [
 
 CSS = b"""
 window {
-    background-color: #070b14;
+    background-color: #060a14;
     color: #e6eef8;
     font-family: "Inter", "Noto Sans", sans-serif;
 }
+.header-bar {
+    background-color: #0b1224;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+    padding: 7px 14px;
+}
+.brand-title {
+    color: #f8fafc;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+.brand-badge {
+    background-color: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+    border-radius: 99px;
+    padding: 1px 8px;
+    font-size: 9.5px;
+    font-weight: 700;
+}
 .toolbar-outer {
-    background-color: #0c1426;
-    border-bottom: 1px solid rgba(56, 189, 248, 0.28);
-    padding: 8px 12px;
+    background-color: #0d162c;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.24);
+    padding: 7px 12px;
 }
 .tool-group {
-    background-color: rgba(20, 30, 54, 0.92);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    background-color: rgba(18, 28, 52, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.20);
     border-radius: 12px;
     padding: 3px;
 }
@@ -47,8 +68,8 @@ button.tool-btn {
     color: #cbd5e1;
     border: 1px solid transparent;
     border-radius: 9px;
-    padding: 5px 11px;
-    font-size: 11.5px;
+    padding: 5px 10px;
+    font-size: 11px;
     font-weight: 600;
     box-shadow: none;
 }
@@ -59,12 +80,26 @@ button.tool-btn:hover {
 button.tool-active {
     background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
     color: #ffffff;
-    border: 1px solid rgba(125, 211, 252, 0.75);
+    border: 1px solid rgba(125, 211, 252, 0.78);
     border-radius: 9px;
-    padding: 5px 11px;
-    font-size: 11.5px;
+    padding: 5px 10px;
+    font-size: 11px;
     font-weight: 700;
     box-shadow: none;
+}
+button.snip-btn {
+    background-image: linear-gradient(135deg, rgba(14, 165, 233, 0.26) 0%, rgba(37, 99, 235, 0.26) 100%);
+    color: #e0f2fe;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 10px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: none;
+}
+button.snip-btn:hover {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
 }
 button.ghost-btn {
     background-image: none;
@@ -72,8 +107,8 @@ button.ghost-btn {
     color: #cbd5e1;
     border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 10px;
-    padding: 6px 12px;
-    font-size: 11.5px;
+    padding: 5px 12px;
+    font-size: 11px;
     font-weight: 600;
     box-shadow: none;
 }
@@ -84,10 +119,10 @@ button.ghost-btn:hover {
 button.save-btn {
     background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
     color: #ffffff;
-    border: 1px solid rgba(125, 211, 252, 0.75);
+    border: 1px solid rgba(125, 211, 252, 0.78);
     border-radius: 10px;
-    padding: 6px 15px;
-    font-size: 11.5px;
+    padding: 5px 15px;
+    font-size: 11px;
     font-weight: 700;
     box-shadow: 0 3px 12px rgba(14, 165, 233, 0.35);
 }
@@ -96,7 +131,7 @@ button.save-btn:hover {
 }
 .status-bar {
     background-color: #09101f;
-    border-top: 1px solid rgba(56, 189, 248, 0.16);
+    border-top: 1px solid rgba(56, 189, 248, 0.18);
     padding: 5px 14px;
     color: #94a3b8;
     font-size: 11px;
@@ -142,8 +177,8 @@ def draw_shape(cr, item, scale=1.0):
             cr.line_to(*p)
         cr.stroke()
     elif kind == "highlighter":
-        cr.set_source_rgba(r, g, b, 0.36)
-        cr.set_line_width(lw * 4.6)
+        cr.set_source_rgba(r, g, b, 0.34)
+        cr.set_line_width(lw * 4.8)
         cr.move_to(*pts[0])
         for p in pts[1:]:
             cr.line_to(*p)
@@ -155,6 +190,19 @@ def draw_shape(cr, item, scale=1.0):
         cr.set_line_width(lw)
         cr.rectangle(min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1))
         cr.stroke()
+    elif kind == "circle" and len(pts) >= 2:
+        x1, y1 = pts[0]
+        x2, y2 = pts[-1]
+        cx = (x1 + x2) / 2.0
+        cy = (y1 + y2) / 2.0
+        rx = max(1.0, abs(x2 - x1) / 2.0)
+        ry = max(1.0, abs(y2 - y1) / 2.0)
+        cr.set_source_rgba(r, g, b, 1.0)
+        cr.set_line_width(lw)
+        cr.translate(cx, cy)
+        cr.scale(rx, ry)
+        cr.arc(0, 0, 1.0, 0, 2 * math.pi)
+        cr.stroke()
     elif kind == "arrow" and len(pts) >= 2:
         x1, y1 = pts[0]
         x2, y2 = pts[-1]
@@ -164,11 +212,38 @@ def draw_shape(cr, item, scale=1.0):
         cr.line_to(x2, y2)
         cr.stroke()
         ang = math.atan2(y2 - y1, x2 - x1)
-        head_len = max(13.0 * scale, lw * 4.3)
+        head_len = max(14.0 * scale, lw * 4.4)
         for delta in (0.48, -0.48):
             cr.move_to(x2, y2)
             cr.line_to(x2 - head_len * math.cos(ang - delta), y2 - head_len * math.sin(ang - delta))
             cr.stroke()
+    elif kind == "blur" and len(pts) >= 2:
+        # Solid privacy redact bar with subtle frosted diagonal lines
+        x1, y1 = pts[0]
+        x2, y2 = pts[-1]
+        rx, ry = min(x1, x2), min(y1, y2)
+        rw, rh = abs(x2 - x1), abs(y2 - y1)
+        cr.rectangle(rx, ry, rw, rh)
+        cr.set_source_rgba(0.06, 0.09, 0.16, 0.96)
+        cr.fill_preserve()
+        cr.set_source_rgba(0.22, 0.74, 0.97, 0.35)
+        cr.set_line_width(1.2 * scale)
+        cr.stroke()
+    elif kind == "text":
+        txt = item.get("text", "")
+        if txt:
+            x, y = pts[0]
+            fsize = max(14.0, lw * 5.2)
+            cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(fsize)
+            ext = cr.text_extents(txt)
+            pad = 6.0 * scale
+            cr.rectangle(x - pad, y - ext.height - pad, ext.width + pad * 2, ext.height + pad * 2)
+            cr.set_source_rgba(0.04, 0.07, 0.14, 0.78)
+            cr.fill()
+            cr.set_source_rgba(r, g, b, 1.0)
+            cr.move_to(x, y)
+            cr.show_text(txt)
     cr.restore()
 
 
@@ -193,19 +268,19 @@ class ColorSwatch(Gtk.DrawingArea):
             cr.set_line_width(2.0)
             cr.stroke()
         cr.set_source_rgba(r, g, b, 1.0)
-        cr.arc(12, 12, 7.2 if self.selected else 7.8, 0, 2 * math.pi)
+        cr.arc(12, 12, 7.0 if self.selected else 7.8, 0, 2 * math.pi)
         cr.fill()
         if r > 0.9 and g > 0.9 and b > 0.9:
             cr.set_source_rgba(0.58, 0.64, 0.72, 0.55)
-            cr.arc(12, 12, 7.2 if self.selected else 7.8, 0, 2 * math.pi)
+            cr.arc(12, 12, 7.0 if self.selected else 7.8, 0, 2 * math.pi)
             cr.set_line_width(1.0)
             cr.stroke()
 
 
 class SnipEditor(Gtk.Window):
     def __init__(self, image_path=None):
-        super().__init__(title="NOS Snip & Edit")
-        self.set_default_size(1060, 700)
+        super().__init__(title="NOS Snip & Edit Studio")
+        self.set_default_size(1120, 720)
         self.set_position(Gtk.WindowPosition.CENTER)
 
         provider = Gtk.CssProvider()
@@ -220,6 +295,7 @@ class SnipEditor(Gtk.Window):
         self.image_path = image_path
         self.base_pixbuf = None
         self.annotations = []
+        self.redo_stack = []
         self.active_item = None
         self.crop_rect = None
         self.tool = "arrow"
@@ -233,11 +309,58 @@ class SnipEditor(Gtk.Window):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(root)
 
-        # Toolbar
+        # Studio Header Bar
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        hdr.get_style_context().add_class("header-bar")
+        if os.path.isfile("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 22, 22, True)
+                hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            except Exception:
+                pass
+        btitle = Gtk.Label(label="NOS Snip & Edit")
+        btitle.get_style_context().add_class("brand-title")
+        badge = Gtk.Label(label="STUDIO")
+        badge.get_style_context().add_class("brand-badge")
+        hdr.pack_start(btitle, False, False, 0)
+        hdr.pack_start(badge, False, False, 0)
+
+        new_area_btn = Gtk.Button(label="+ Select Snip")
+        new_area_btn.get_style_context().add_class("snip-btn")
+        new_area_btn.connect("clicked", lambda *_: self._new_snip("area"))
+        new_full_btn = Gtk.Button(label="Full Screen")
+        new_full_btn.get_style_context().add_class("ghost-btn")
+        new_full_btn.connect("clicked", lambda *_: self._new_snip("full"))
+        open_btn = Gtk.Button(label="Open")
+        open_btn.get_style_context().add_class("ghost-btn")
+        open_btn.connect("clicked", self._on_open)
+
+        save_btn = Gtk.Button(label="Save")
+        save_btn.get_style_context().add_class("save-btn")
+        save_btn.set_tooltip_text("Save & copy to clipboard (Ctrl+S)")
+        save_btn.connect("clicked", lambda *_: self._save(save_as=False))
+
+        save_as_btn = Gtk.Button(label="Save As")
+        save_as_btn.get_style_context().add_class("ghost-btn")
+        save_as_btn.connect("clicked", lambda *_: self._save(save_as=True))
+
+        copy_btn = Gtk.Button(label="Copy")
+        copy_btn.get_style_context().add_class("ghost-btn")
+        copy_btn.set_tooltip_text("Copy edited image (Ctrl+C)")
+        copy_btn.connect("clicked", self._on_copy)
+
+        hdr.pack_start(new_area_btn, False, False, 6)
+        hdr.pack_start(new_full_btn, False, False, 0)
+        hdr.pack_end(save_btn, False, False, 0)
+        hdr.pack_end(save_as_btn, False, False, 0)
+        hdr.pack_end(copy_btn, False, False, 0)
+        hdr.pack_end(open_btn, False, False, 4)
+        root.pack_start(hdr, False, False, 0)
+
+        # Tool Bar
         tb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         tb.get_style_context().add_class("toolbar-outer")
 
-        # Group 1: Drawing Tools
         tgroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         tgroup.get_style_context().add_class("tool-group")
         self.tool_btns = {}
@@ -246,6 +369,9 @@ class SnipEditor(Gtk.Window):
             ("highlighter", "Highlight"),
             ("arrow", "Arrow"),
             ("box", "Box"),
+            ("circle", "Circle"),
+            ("text", "Text"),
+            ("blur", "Hide"),
             ("crop", "Crop"),
         ):
             b = Gtk.Button(label=label)
@@ -255,7 +381,6 @@ class SnipEditor(Gtk.Window):
         self._refresh_tool_styles()
         tb.pack_start(tgroup, False, False, 0)
 
-        # Group 2: Visual Color Swatches
         cgroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         cgroup.get_style_context().add_class("tool-group")
         cgroup.set_valign(Gtk.Align.CENTER)
@@ -266,7 +391,6 @@ class SnipEditor(Gtk.Window):
             cgroup.pack_start(sw, False, False, 1)
         tb.pack_start(cgroup, False, False, 0)
 
-        # Group 3: Stroke Width Pills (S / M / L)
         sgroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         sgroup.get_style_context().add_class("tool-group")
         self.size_btns = {}
@@ -279,43 +403,21 @@ class SnipEditor(Gtk.Window):
         self._refresh_size_styles()
         tb.pack_start(sgroup, False, False, 0)
 
-        # Group 4: Undo / Clear
         egroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         egroup.get_style_context().add_class("tool-group")
         undo_btn = Gtk.Button(label="Undo")
         undo_btn.get_style_context().add_class("tool-btn")
-        undo_btn.set_tooltip_text("Undo last mark (Ctrl+Z)")
         undo_btn.connect("clicked", self._on_undo)
+        redo_btn = Gtk.Button(label="Redo")
+        redo_btn.get_style_context().add_class("tool-btn")
+        redo_btn.connect("clicked", self._on_redo)
         clr_btn = Gtk.Button(label="Clear")
         clr_btn.get_style_context().add_class("tool-btn")
         clr_btn.connect("clicked", self._on_clear)
         egroup.pack_start(undo_btn, False, False, 0)
+        egroup.pack_start(redo_btn, False, False, 0)
         egroup.pack_start(clr_btn, False, False, 0)
-        tb.pack_start(egroup, False, False, 0)
-
-        # Right Actions: Open / Copy / Save As / Save
-        open_btn = Gtk.Button(label="Open")
-        open_btn.get_style_context().add_class("ghost-btn")
-        open_btn.connect("clicked", self._on_open)
-        tb.pack_end(open_btn, False, False, 0)
-
-        save_btn = Gtk.Button(label="Save")
-        save_btn.get_style_context().add_class("save-btn")
-        save_btn.set_tooltip_text("Save & copy to clipboard (Ctrl+S)")
-        save_btn.connect("clicked", lambda *_: self._save(save_as=False))
-        tb.pack_end(save_btn, False, False, 0)
-
-        save_as_btn = Gtk.Button(label="Save As")
-        save_as_btn.get_style_context().add_class("ghost-btn")
-        save_as_btn.connect("clicked", lambda *_: self._save(save_as=True))
-        tb.pack_end(save_as_btn, False, False, 0)
-
-        copy_btn = Gtk.Button(label="Copy")
-        copy_btn.get_style_context().add_class("ghost-btn")
-        copy_btn.set_tooltip_text("Copy edited image (Ctrl+C)")
-        copy_btn.connect("clicked", self._on_copy)
-        tb.pack_end(copy_btn, False, False, 0)
-
+        tb.pack_end(egroup, False, False, 0)
         root.pack_start(tb, False, False, 0)
 
         # Canvas
@@ -336,8 +438,8 @@ class SnipEditor(Gtk.Window):
         # Status bar
         sb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         sb.get_style_context().add_class("status-bar")
-        self.status_lbl = Gtk.Label(label="Ready — draw annotations, Crop, Copy, or Save.", xalign=0)
-        self.hint_lbl = Gtk.Label(label="Ctrl+Z Undo   •   Ctrl+C Copy   •   Ctrl+S Save", xalign=1)
+        self.status_lbl = Gtk.Label(label="Ready — select a tool to annotate, redact, or crop.", xalign=0)
+        self.hint_lbl = Gtk.Label(label="Ctrl+Z Undo  •  Ctrl+Y Redo  •  Ctrl+C Copy  •  Ctrl+S Save", xalign=1)
         self.hint_lbl.get_style_context().add_class("status-accent")
         sb.pack_start(self.status_lbl, True, True, 0)
         sb.pack_end(self.hint_lbl, False, False, 0)
@@ -346,6 +448,20 @@ class SnipEditor(Gtk.Window):
         self.connect("key-press-event", self._on_key)
         if image_path and os.path.isfile(image_path):
             self._load_image(image_path)
+
+    def _new_snip(self, mode):
+        self.hide()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        time.sleep(0.28)
+        ts = time.strftime("%Y-%m-%d_%H-%M-%S")
+        out = os.path.join(get_screenshot_dir(), f"Screenshot_{ts}.png")
+        cmd = ["scrot", "-s", "-f", out] if mode == "area" else ["scrot", out]
+        rc = subprocess.call(cmd)
+        self.show_all()
+        if rc == 0 and os.path.isfile(out):
+            copy_png_to_clipboard(out)
+            self._load_image(out)
 
     def _set_tool(self, tid):
         self.tool = tid
@@ -381,6 +497,7 @@ class SnipEditor(Gtk.Window):
             self.base_pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
             self.image_path = path
             self.annotations.clear()
+            self.redo_stack.clear()
             self.set_title(f"NOS Snip & Edit — {os.path.basename(path)}")
             self.status_lbl.set_text(
                 f"{os.path.basename(path)}   •   {self.base_pixbuf.get_width()}×{self.base_pixbuf.get_height()} px"
@@ -399,13 +516,20 @@ class SnipEditor(Gtk.Window):
     def _on_draw(self, widget, cr):
         aw = widget.get_allocated_width()
         ah = widget.get_allocated_height()
-        cr.set_source_rgb(0.028, 0.043, 0.078)
+        cr.set_source_rgb(0.024, 0.039, 0.078)
         cr.paint()
+
+        # Subtle studio dot grid
+        cr.set_source_rgba(0.22, 0.74, 0.97, 0.06)
+        for gx in range(20, aw, 28):
+            for gy in range(20, ah, 28):
+                cr.rectangle(gx, gy, 1.5, 1.5)
+        cr.fill()
 
         if not self.base_pixbuf:
             cr.set_source_rgb(0.58, 0.64, 0.72)
             cr.set_font_size(14)
-            msg = "Click 'Open' to edit any image"
+            msg = "Click '+ Select Snip', 'Full Screen', or 'Open' to start editing"
             ext = cr.text_extents(msg)
             cr.move_to((aw - ext.width) / 2, (ah - ext.height) / 2)
             cr.show_text(msg)
@@ -413,16 +537,16 @@ class SnipEditor(Gtk.Window):
 
         iw = self.base_pixbuf.get_width()
         ih = self.base_pixbuf.get_height()
-        pad = 36
+        pad = 38
         self.scale = min((aw - pad) / max(iw, 1), (ah - pad) / max(ih, 1), 1.0)
         dw = iw * self.scale
         dh = ih * self.scale
         self.offset_x = (aw - dw) / 2.0
         self.offset_y = (ah - dh) / 2.0
 
-        # Subtle glowing frame around image canvas
-        cr.set_source_rgba(0.22, 0.74, 0.97, 0.25)
-        cr.rectangle(self.offset_x - 1, self.offset_y - 1, dw + 2, dh + 2)
+        # Glowing studio border around screenshot
+        cr.set_source_rgba(0.22, 0.74, 0.97, 0.30)
+        cr.rectangle(self.offset_x - 1.5, self.offset_y - 1.5, dw + 3, dh + 3)
         cr.set_line_width(2)
         cr.stroke()
 
@@ -441,7 +565,7 @@ class SnipEditor(Gtk.Window):
             draw_shape(cr, self.active_item, self.scale)
         if self.crop_rect:
             x1, y1, x2, y2 = self.crop_rect
-            cr.set_source_rgba(0.22, 0.74, 0.97, 0.18)
+            cr.set_source_rgba(0.22, 0.74, 0.97, 0.16)
             cr.rectangle(min(x1, x2) * self.scale, min(y1, y2) * self.scale, abs(x2 - x1) * self.scale, abs(y2 - y1) * self.scale)
             cr.fill_preserve()
             cr.set_source_rgba(0.22, 0.74, 0.97, 0.95)
@@ -454,6 +578,33 @@ class SnipEditor(Gtk.Window):
         if event.button != 1 or not self.base_pixbuf:
             return
         pt = self._to_img_coords(event.x, event.y)
+        if self.tool == "text":
+            dlg = Gtk.Dialog(title="Add Text Label", transient_for=self, flags=Gtk.DialogFlags.MODAL)
+            dlg.set_default_size(340, -1)
+            dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            dlg.add_button("Add", Gtk.ResponseType.OK)
+            dlg.set_default_response(Gtk.ResponseType.OK)
+            entry = Gtk.Entry()
+            entry.set_placeholder_text("Type label text...")
+            entry.set_activates_default(True)
+            box = dlg.get_content_area()
+            box.set_border_width(14)
+            box.add(entry)
+            dlg.show_all()
+            resp = dlg.run()
+            txt = entry.get_text().strip()
+            dlg.destroy()
+            if resp == Gtk.ResponseType.OK and txt:
+                self.annotations.append({
+                    "kind": "text",
+                    "color": self.color,
+                    "width": self.stroke_width,
+                    "pts": [pt],
+                    "text": txt,
+                })
+                self.redo_stack.clear()
+                self.area.queue_draw()
+            return
         if self.tool == "crop":
             self.crop_rect = (pt[0], pt[1], pt[0], pt[1])
         else:
@@ -495,6 +646,7 @@ class SnipEditor(Gtk.Window):
                 full_pb = GdkPixbuf.Pixbuf.new_from_file(tmp)
                 self.base_pixbuf = full_pb.new_subpixbuf(rx, ry, min(rw, full_pb.get_width() - rx), min(rh, full_pb.get_height() - ry)).copy()
                 self.annotations.clear()
+                self.redo_stack.clear()
                 self.status_lbl.set_text(f"Cropped to {self.base_pixbuf.get_width()}×{self.base_pixbuf.get_height()} px")
                 try:
                     os.remove(tmp)
@@ -503,6 +655,7 @@ class SnipEditor(Gtk.Window):
             self.area.queue_draw()
         elif self.active_item is not None:
             self.annotations.append(self.active_item)
+            self.redo_stack.clear()
             self.active_item = None
             self.area.queue_draw()
 
@@ -519,11 +672,17 @@ class SnipEditor(Gtk.Window):
 
     def _on_undo(self, *_args):
         if self.annotations:
-            self.annotations.pop()
+            self.redo_stack.append(self.annotations.pop())
+            self.area.queue_draw()
+
+    def _on_redo(self, *_args):
+        if self.redo_stack:
+            self.annotations.append(self.redo_stack.pop())
             self.area.queue_draw()
 
     def _on_clear(self, *_args):
         self.annotations.clear()
+        self.redo_stack.clear()
         self.area.queue_draw()
 
     def _on_copy(self, *_args):
@@ -585,6 +744,9 @@ class SnipEditor(Gtk.Window):
     def _on_key(self, _w, event):
         if (event.state & Gdk.ModifierType.CONTROL_MASK) and event.keyval == Gdk.KEY_z:
             self._on_undo()
+            return True
+        if (event.state & Gdk.ModifierType.CONTROL_MASK) and event.keyval == Gdk.KEY_y:
+            self._on_redo()
             return True
         if (event.state & Gdk.ModifierType.CONTROL_MASK) and event.keyval == Gdk.KEY_s:
             self._save(save_as=False)
