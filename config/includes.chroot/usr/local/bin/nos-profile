@@ -232,6 +232,8 @@ class ProfileWindow(Gtk.Window):
         actions = [
             ("Change Account Password", self.on_change_password),
             (f"Open Home Folder ({pw.pw_dir})", lambda *_: subprocess.Popen(["pcmanfm", pw.pw_dir])),
+            ("Desktop & Dock Settings", lambda *_: subprocess.Popen(["/usr/local/bin/nos-dock-settings"])),
+            ("Display & Resolution Settings", lambda *_: subprocess.Popen(["/usr/local/bin/nos-display"])),
             ("Appearance & Theme Settings", lambda *_: subprocess.Popen(["lxappearance"])),
             ("Lock / Switch User", lambda *_: subprocess.Popen(["dm-tool", "switch-to-greeter"])),
         ]
