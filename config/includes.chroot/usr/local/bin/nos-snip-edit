@@ -109,12 +109,12 @@ button.icon-btn:hover {
     color: #ffffff;
 }
 button.icon-active {
-    background-image: linear-gradient(135deg, rgba(14, 165, 233, 0.28) 0%, rgba(37, 99, 235, 0.30) 100%);
+    background-image: none;
+    background-color: rgba(15, 25, 46, 0.94);
     color: #ffffff;
-    border: 1px solid rgba(56, 189, 248, 0.72);
-    border-bottom: 2.5px solid #38bdf8;
-    border-radius: 9px;
-    padding: 7px 9px;
+    border: 1.5px solid #38bdf8;
+    border-radius: 10px;
+    padding: 6px 9px;
     box-shadow: none;
 }
 button.menu-item-btn {
@@ -375,11 +375,13 @@ class ColorSwatch(Gtk.DrawingArea):
 
 class ToolIcon(Gtk.DrawingArea):
     """Crisp vector Cairo icon drawn directly so toolbars look sharp on every DPI & icon theme."""
-    def __init__(self, kind, active=False, size=16):
+    def __init__(self, kind, active=False, size=16, get_color=None, has_chevron=False):
         super().__init__()
         self.kind = kind
         self.active = active
-        self.set_size_request(size, size)
+        self.get_color = get_color
+        self.has_chevron = has_chevron
+        self.set_size_request(size, size + (6 if has_chevron else 0))
         self.set_valign(Gtk.Align.CENTER)
         self.connect("draw", self._draw)
 
@@ -388,11 +390,16 @@ class ToolIcon(Gtk.DrawingArea):
         self.queue_draw()
 
     def _draw(self, w, cr):
-        sz = min(w.get_allocated_width(), w.get_allocated_height())
+        aw = w.get_allocated_width()
+        ah = w.get_allocated_height()
+        icon_h = ah - 5 if self.has_chevron else ah
+        sz = min(aw, icon_h)
         if sz <= 0:
             return
         s = sz / 18.0
+        ox = (aw - sz) / 2.0
         cr.save()
+        cr.translate(ox, 0)
         cr.scale(s, s)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
         cr.set_line_join(cairo.LINE_JOIN_ROUND)
@@ -404,6 +411,17 @@ class ToolIcon(Gtk.DrawingArea):
 
         k = self.kind
         if k == "pen":
+            # Live ink color band & nib dot on the pen
+            if self.get_color is not None:
+                r, g, b = self.get_color()
+                cr.set_source_rgba(r, g, b, 1.0)
+                cr.move_to(4.2, 11.2)
+                cr.line_to(10.5, 4.9)
+                cr.line_to(13.1, 7.5)
+                cr.line_to(6.8, 13.8)
+                cr.close_path()
+                cr.fill()
+                cr.set_source_rgba(1.0, 1.0, 1.0, 1.0 if self.active else 0.92)
             cr.move_to(3.0, 15.0)
             cr.line_to(4.2, 11.2)
             cr.line_to(12.2, 3.2)
@@ -415,18 +433,22 @@ class ToolIcon(Gtk.DrawingArea):
             cr.line_to(13.1, 7.5)
             cr.stroke()
         elif k == "highlighter":
-            cr.move_to(3.2, 14.8)
-            cr.line_to(7.5, 14.8)
+            cr.move_to(3.2, 14.2)
+            cr.line_to(7.5, 14.2)
             cr.stroke()
-            cr.move_to(5.0, 12.6)
-            cr.line_to(11.8, 3.2)
-            cr.line_to(15.2, 5.8)
-            cr.line_to(8.4, 15.0)
+            cr.move_to(5.0, 12.2)
+            cr.line_to(11.8, 3.0)
+            cr.line_to(15.2, 5.6)
+            cr.line_to(8.4, 14.6)
             cr.stroke()
-            cr.set_source_rgba(1.0, 0.82, 0.25, 0.95 if not self.active else 1.0)
-            cr.set_line_width(2.2)
-            cr.move_to(3.0, 15.6)
-            cr.line_to(12.0, 15.6)
+            if self.get_color is not None:
+                r, g, b = self.get_color()
+                cr.set_source_rgba(r, g, b, 1.0)
+            else:
+                cr.set_source_rgba(1.0, 0.82, 0.25, 0.95 if not self.active else 1.0)
+            cr.set_line_width(2.4)
+            cr.move_to(3.0, 15.8)
+            cr.line_to(12.8, 15.8)
             cr.stroke()
         elif k == "arrow":
             cr.move_to(3.5, 14.5)
@@ -573,10 +595,25 @@ class ToolIcon(Gtk.DrawingArea):
             cr.stroke()
         cr.restore()
 
+        # Subtle downward chevron beneath the active colorable tool (hints popover on click)
+        if self.has_chevron and self.active:
+            cr.save()
+            cr.set_source_rgba(0.88, 0.93, 0.98, 0.92)
+            cr.set_line_width(1.5)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.set_line_join(cairo.LINE_JOIN_ROUND)
+            cx = aw / 2.0
+            cy = ah - 2.2
+            cr.move_to(cx - 3.6, cy - 2.4)
+            cr.line_to(cx, cy + 0.8)
+            cr.line_to(cx + 3.6, cy - 2.4)
+            cr.stroke()
+            cr.restore()
 
-def make_icon_button(kind, tooltip=None, size=18, active=False):
+
+def make_icon_button(kind, tooltip=None, size=18, active=False, get_color=None, has_chevron=False):
     btn = Gtk.Button()
-    ico = ToolIcon(kind, active=active, size=size)
+    ico = ToolIcon(kind, active=active, size=size, get_color=get_color, has_chevron=has_chevron)
     ico.set_halign(Gtk.Align.CENTER)
     ico.set_valign(Gtk.Align.CENTER)
     btn.add(ico)
@@ -725,7 +762,12 @@ class SnipEditor(Gtk.Window):
             ("blur", "Hide / Redact sensitive area"),
             ("crop", "Crop Image"),
         ):
-            b, ico = make_icon_button(tid, tooltip=tip, size=19, active=(tid == self.tool))
+            has_chev = tid in self.tool_pop_tools
+            color_fn = (lambda: self.color) if tid in ("pen", "highlighter") else None
+            b, ico = make_icon_button(
+                tid, tooltip=tip, size=19, active=(tid == self.tool),
+                get_color=color_fn, has_chevron=has_chev,
+            )
             b.connect("clicked", lambda _b, t=tid: self._on_tool_click(t))
             self.tool_btns[tid] = b
             self.tool_icons[tid] = ico
@@ -911,6 +953,8 @@ class SnipEditor(Gtk.Window):
             self.size_val_lbl.set_text(f"{self.stroke_width:.1f} px")
         if hasattr(self, "stroke_preview"):
             self.stroke_preview.queue_draw()
+        for ico in getattr(self, "tool_icons", {}).values():
+            ico.queue_draw()
 
     def _refresh_tool_styles(self):
         for tid, btn in self.tool_btns.items():
@@ -932,6 +976,8 @@ class SnipEditor(Gtk.Window):
             self.style_dot.queue_draw()
         if hasattr(self, "stroke_preview"):
             self.stroke_preview.queue_draw()
+        for ico in getattr(self, "tool_icons", {}).values():
+            ico.queue_draw()
 
     def _set_size(self, val):
         self.stroke_width = val
@@ -939,6 +985,8 @@ class SnipEditor(Gtk.Window):
             self.size_scale.set_value(val)
         if hasattr(self, "stroke_preview"):
             self.stroke_preview.queue_draw()
+        for ico in getattr(self, "tool_icons", {}).values():
+            ico.queue_draw()
 
     def _refresh_size_styles(self):
         pass
