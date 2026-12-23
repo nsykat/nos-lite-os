@@ -148,11 +148,30 @@ code, kbd {
   border: 1px solid rgba(56, 189, 248, 0.35);
 }
 
+.brand-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
 .brand-org {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--text-muted);
   letter-spacing: 0.05em;
+}
+
+.brand-org a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.brand-org a:hover {
+  color: #38bdf8;
+  text-decoration: underline;
 }
 
 .nav-actions {
