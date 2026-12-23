@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # NOS 1.0 - Minimal macOS-Style Login Transition Splash
-# Clean dark surface, circular avatar, user name, and smooth thin progress bar.
-# Covers X11 session initialization completely so no black gap or raw wallpaper flashes.
+# Stays above Compiz/pcmanfm/wallpaper until top bar & dock windows are ACTUALLY mapped.
 import os
 os.environ.setdefault("NO_AT_BRIDGE", "1")
 import pwd
@@ -17,7 +16,7 @@ window {
 }
 .avatar-ring {
     background-color: rgba(14, 24, 46, 0.90);
-    border: 2px solid rgba(255, 255, 255, 0.18);
+    border: 2px solid rgba(255, 255, 255, 0.20);
     border-radius: 60px;
     padding: 3px;
 }
@@ -52,8 +51,8 @@ class LoginSplash(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.SPLASHSCREEN)
 
-        # Size directly to full primary monitor geometry (faster & more reliable than fullscreen() under X11)
         display = Gdk.Display.get_default()
         if display is not None:
             mon = display.get_primary_monitor() or display.get_monitor(0)
@@ -117,15 +116,25 @@ class LoginSplash(Gtk.Window):
 
     def _tick(self):
         self.elapsed_ms += 40
-        # Smooth asymptotic ease-out progress bar (never stalls visibly)
-        frac = min(0.94, 0.08 + 0.86 * (1.0 - (0.86 ** (self.elapsed_ms / 420.0))))
-        if os.path.exists(self.ready_flag) and self.elapsed_ms >= 500:
+
+        # Keep splash raised above Compiz/pcmanfm/wallpaper during WM handoff
+        if self.elapsed_ms % 240 == 0:
+            gw = self.get_window()
+            if gw is not None:
+                try:
+                    gw.raise_()
+                except Exception:
+                    pass
+
+        # Smooth macOS-like ease-out progress over ~8-12s
+        frac = min(0.95, 0.08 + 0.87 * (1.0 - (0.88 ** (self.elapsed_ms / 520.0))))
+        if os.path.exists(self.ready_flag) and self.elapsed_ms >= 900:
             self.bar.set_fraction(1.0)
-            GLib.timeout_add(180, lambda: (Gtk.main_quit(), False)[1])
+            GLib.timeout_add(220, lambda: (Gtk.main_quit(), False)[1])
             return False
 
         self.bar.set_fraction(frac)
-        if self.elapsed_ms >= 15000:
+        if self.elapsed_ms >= 18000:
             Gtk.main_quit()
             return False
         return True

@@ -81,17 +81,24 @@ plank >> "$SESSION_LOG" 2>&1 &
 pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
 log_ts "shell processes launched"
 
-# Signal login splash only after wallpaper, top bar, dock, and desktop icons are all alive
+# Signal login splash only after top bar & dock windows are ACTUALLY mapped on X11
+# (pgrep returns true ~10s before tint2/plank finish painting under VirtualBox!)
 (
-    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-        sleep 0.25
-        if pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && \
-           pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1 && \
-           pgrep -u "$UID_NUM" -x pcmanfm >/dev/null 2>&1; then
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+        sleep 0.4
+        if command -v xwininfo >/dev/null 2>&1; then
+            TREE=$(xwininfo -root -tree 2>/dev/null || true)
+            if printf "%s" "$TREE" | grep -qi '"tint2"' && printf "%s" "$TREE" | grep -qi '"plank"'; then
+                break
+            fi
+        elif pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && \
+             pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1 && \
+             pgrep -u "$UID_NUM" -x pcmanfm >/dev/null 2>&1; then
+            sleep 2.0
             break
         fi
     done
-    sleep 0.35
+    sleep 0.6
     touch "$READY_FLAG"
     log_ts "session ready flag set"
 ) &
