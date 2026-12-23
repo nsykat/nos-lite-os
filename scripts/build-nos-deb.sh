@@ -42,7 +42,7 @@ Section: x11
 Priority: optional
 Architecture: amd64
 Installed-Size: ${INSTALLED_KB}
-Recommends: nos-wallpapers
+Depends: nos-wallpapers
 Maintainer: SOFTOPARKBD <support@nsykat.com>
 Homepage: https://nos.nsykat.com/
 Description: NOS 1.0 macOS-Edition Desktop Core, Themes, Widgets & OTA Updater
@@ -206,6 +206,7 @@ Section: x11
 Priority: optional
 Architecture: all
 Installed-Size: ${WP_KB}
+Replaces: nos-desktop (<< 1.0.58)
 Maintainer: SOFTOPARKBD <support@nsykat.com>
 Homepage: https://nos.nsykat.com/
 Description: NOS 1.0 Official HD Desktop Wallpapers & Boot Artwork
