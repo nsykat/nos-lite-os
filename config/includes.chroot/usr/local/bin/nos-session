@@ -15,7 +15,9 @@ SESSION_LOG="$LOG_DIR/nos-session.log"
 log_ts() {
     echo "[$(date '+%H:%M:%S.%3N')] $1" >> "$SESSION_LOG" 2>/dev/null || true
 }
-echo "=== NOS Session Start $(date '+%Y-%m-%d %H:%M:%S') UID=$UID_NUM ===" >> "$SESSION_LOG" 2>/dev/null || true
+echo "=== NOS Session Start $(date '+%Y-%m-%d %H:%M:%S') UID=$UID_NUM ===" > "$SESSION_LOG" 2>/dev/null || true
+
+export NO_AT_BRIDGE=1
 
 # Paint dark solid background immediately so X root never flashes raw greeter/black
 xsetroot -solid "#050914" -cursor_name left_ptr 2>/dev/null || true

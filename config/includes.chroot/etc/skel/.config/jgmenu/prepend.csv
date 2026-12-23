@@ -4,9 +4,9 @@ Install NOS to Hard Drive...,/usr/local/bin/nos-installer,/usr/share/pixmaps/nos
 ^sep()
 Control Center...,/usr/local/bin/nos-control-center,preferences-system
 Display Settings...,/usr/local/bin/nos-display,video-display
-Desktop & Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
+Desktop &amp; Dock Settings...,/usr/local/bin/nos-dock-settings,preferences-desktop
 User Profile...,/usr/local/bin/nos-profile,/usr/share/pixmaps/nos-user.svg
-Screenshot & Recorder...,/usr/local/bin/nos-capture,/usr/share/pixmaps/nos-capture.svg
+Screenshot &amp; Recorder...,/usr/local/bin/nos-capture,/usr/share/pixmaps/nos-capture.svg
 Clipboard History...,/usr/local/bin/nos-clipboard,/usr/share/pixmaps/nos-clipboard.svg
 System Monitor...,/usr/local/bin/nos-monitor,utilities-system-monitor
 Software Center...,/usr/local/bin/nos-software-center,system-software-install
