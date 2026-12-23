@@ -74,19 +74,8 @@ if [ ! -d /usr/share/themes/WhiteSur-Dark ] && [ -d /usr/share/themes/Arc-Dark ]
 fi
 rm -rf /tmp/whitesur-gtk
 
-# 3. Google Antigravity CLI (agy) & Desktop IDE Integration
-echo "[NOS] Setting up Google Antigravity CLI & IDE..."
-if curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh; then
-    HOME=/root bash /tmp/agy-install.sh || true
-    for AGY_BIN in /root/.antigravity/bin/agy /root/.local/bin/agy; do
-        if [ -f "$AGY_BIN" ]; then
-            cp -f "$AGY_BIN" /usr/local/bin/agy
-            chmod 755 /usr/local/bin/agy
-            break
-        fi
-    done
-    rm -f /tmp/agy-install.sh
-fi
+# 3. Google Antigravity App, IDE, and CLI (agy) are installed on-demand via NOS Software Center
+# (keeps SquashFS safely under GitHub Releases' 2.00 GiB limit while providing 1-click latest installs)
 
 # Bundle offline Antigravity tarball or custom .debs if placed in local-packages/
 if [ -d /opt/nos-local-packages ]; then

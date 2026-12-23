@@ -46,10 +46,10 @@ lb config noauto \
     --apt-recommends false \
     --apt-indices false \
     --memtest none \
-    --iso-application "NOS 1.0" \
-    --iso-publisher "NOS Project" \
-    --iso-volume "NOS_1_0" \
-    --bootappend-live "boot=live components quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 hostname=nos username=nos user-fullname=NOS-User swap=true"
+    --iso-application "NOS" \
+    --iso-publisher "SOFTOPARKBD" \
+    --iso-volume "NOS" \
+    --bootappend-live "boot=live components quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.ignore-serial-consoles hostname=nos username=nos user-fullname=NOS-User swap=true"
 
 # 4. Overlay NOS custom package lists, hooks, and macOS desktop files
 echo "[4/5] Copying NOS custom configurations & fixing line endings/permissions..."

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "[NOS] Customizing BIOS (ISOLINUX) & UEFI (GRUB) boot menus and applying custom NOS 1.0 splash..."
+echo "[NOS] Customizing BIOS (ISOLINUX) & UEFI (GRUB) boot menus and applying custom NOS splash..."
 
 if [ -d "live" ]; then
     BIN_ROOT="."
@@ -19,46 +19,46 @@ INITRD_PATH=$(ls "$BIN_ROOT"/live/initrd* 2>/dev/null | sort -V | tail -n 1 || t
 if [ -n "$VMLINUZ_PATH" ] && [ -n "$INITRD_PATH" ]; then
     VMLINUZ_FILE="/live/$(basename "$VMLINUZ_PATH")"
     INITRD_FILE="/live/$(basename "$INITRD_PATH")"
-    BOOT_ARGS="boot=live components quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 hostname=nos username=nos user-fullname=NOS-User swap=true"
+    BOOT_ARGS="boot=live components quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.ignore-serial-consoles hostname=nos username=nos user-fullname=NOS-User swap=true"
 
     # 1. Update BIOS / ISOLINUX Boot Menu (isolinux/live.cfg)
     if [ -d "$BIN_ROOT/isolinux" ]; then
         cat << EOF > "$BIN_ROOT/isolinux/live.cfg"
 label live-nos
-	menu label ^Try NOS 1.0 (Live Desktop)
+	menu label ^Try NOS (Live Desktop)
 	menu default
 	linux $VMLINUZ_FILE
 	initrd $INITRD_FILE
 	append $BOOT_ARGS
 
 label install-nos
-	menu label ^Install NOS 1.0 to Hard Drive
+	menu label ^Install NOS to Hard Drive
 	linux $VMLINUZ_FILE
 	initrd $INITRD_FILE
 	append $BOOT_ARGS nos_install=1
 
 label live-nos-failsafe
-	menu label NOS 1.0 (^Fail-Safe Mode)
+	menu label NOS (^Fail-Safe Mode)
 	linux $VMLINUZ_FILE
 	initrd $INITRD_FILE
 	append boot=live components memtest noapic noapm nodma nomce nolapic nosmp nosplash vga=788 hostname=nos username=nos
 EOF
         for CFG in "$BIN_ROOT"/isolinux/*.cfg; do
-            [ -f "$CFG" ] && sed -i 's/Debian GNU\/Linux/NOS 1.0/g' "$CFG" || true
+            [ -f "$CFG" ] && sed -i 's/Debian GNU\/Linux/NOS/g' "$CFG" || true
             [ -f "$CFG" ] && sed -i -E 's/^timeout[[:space:]]+[0-9]+/timeout 25/' "$CFG" || true
         done
     fi
 
     # 2. Update UEFI / GRUB Boot Menu (boot/grub/grub.cfg)
     if [ -f "$BIN_ROOT/boot/grub/grub.cfg" ]; then
-        sed -i 's/Debian GNU\/Linux/NOS 1.0/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Debian GNU\/Linux/NOS/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
         sed -i -E 's/set timeout=[0-9]+/set timeout=2/' "$BIN_ROOT/boot/grub/grub.cfg" || true
-        sed -i 's/Live system (amd64)/Try NOS 1.0 (Live Desktop)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
-        sed -i 's/Live system (amd64 fail-safe mode)/NOS 1.0 (Fail-Safe Mode)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Live system (amd64)/Try NOS (Live Desktop)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
+        sed -i 's/Live system (amd64 fail-safe mode)/NOS (Fail-Safe Mode)/g' "$BIN_ROOT/boot/grub/grub.cfg" || true
 
         cat << EOF >> "$BIN_ROOT/boot/grub/grub.cfg"
 
-menuentry "Install NOS 1.0 to Hard Drive" --hotkey=i {
+menuentry "Install NOS to Hard Drive" --hotkey=i {
 	linux	$VMLINUZ_FILE $BOOT_ARGS nos_install=1
 	initrd	$INITRD_FILE
 }
