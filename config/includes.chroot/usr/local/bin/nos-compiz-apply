@@ -82,7 +82,7 @@ for p in candidate_plugins:
 
 os.makedirs(TARGET_DIR, exist_ok=True)
 with open(os.path.join(TARGET_DIR, "config"), "w", encoding="utf-8") as f:
-    f.write("[general]\nbackend = ini\nintegration = true\nprofile = Default\n")
+    f.write("[general]\nbackend = ini\nintegration = false\nprofile = Default\n")
 
 shell_excl = "!(type=Dock | type=Desktop | class=Plank | class=Tint2 | class=Jgmenu | class=Rofi | name=nos-topbar | title=NOS Desktop Widgets | title=NOS Control Center | title=NOS Capture Studio)"
 win_match = f"(type=Normal | type=Dialog | type=ModalDialog | type=Unknown) & {shell_excl}"

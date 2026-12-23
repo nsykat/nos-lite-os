@@ -60,6 +60,23 @@ def write_clipboard(text):
         pass
 
 
+def _record_clip_text(cur, state):
+    if not cur or cur == state["last"] or len(cur) > 20000:
+        return
+    state["last"] = cur
+    items = load_history()
+    pinned = False
+    kept = []
+    for it in items:
+        if it.get("text") == cur:
+            pinned = bool(it.get("pinned", False))
+        else:
+            kept.append(it)
+    kept.insert(0, {"text": cur, "pinned": pinned, "ts": int(time.time())})
+    kept.sort(key=lambda x: (0 if x.get("pinned") else 1, -int(x.get("ts", 0))))
+    save_history(kept)
+
+
 def run_daemon():
     lock_file = f"/tmp/nos-clip-daemon-{os.getuid()}.pid"
     if os.path.isfile(lock_file):
@@ -72,26 +89,23 @@ def run_daemon():
     with open(lock_file, "w") as f:
         f.write(str(os.getpid()))
 
-    last = read_clipboard()
-    while True:
-        time.sleep(1.0)
-        cur = read_clipboard()
-        if not cur or cur == last or len(cur) > 20000:
-            continue
-        last = cur
-        items = load_history()
-        # Deduplicate while preserving pinned status
-        pinned = False
-        kept = []
-        for it in items:
-            if it.get("text") == cur:
-                pinned = bool(it.get("pinned", False))
-            else:
-                kept.append(it)
-        kept.insert(0, {"text": cur, "pinned": pinned, "ts": int(time.time())})
-        # Keep pinned entries at top
-        kept.sort(key=lambda x: (0 if x.get("pinned") else 1, -int(x.get("ts", 0))))
-        save_history(kept)
+    # Event-driven GTK owner-change listener (0% idle CPU, zero VirtualBox SHCLX11 log spam)
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk
+
+    clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    state = {"last": ""}
+
+    def on_text(_cb, text, _data):
+        if text:
+            _record_clip_text(text, state)
+
+    def on_owner_change(_cb, _event):
+        clip.request_text(on_text, None)
+
+    clip.connect("owner-change", on_owner_change)
+    Gtk.main()
 
 
 def open_ui():

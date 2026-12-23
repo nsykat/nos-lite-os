@@ -195,22 +195,25 @@ class NOSDockSettings(Gtk.Window):
         anim_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         anim_row.pack_start(Gtk.Label(label="Minimize Effect", xalign=0), True, True, 0)
         self.anim_combo = Gtk.ComboBoxText()
-        self.anim_combo.append("magic-lamp", "Magic Lamp (macOS Genie — Default)")
-        self.anim_combo.append("zoom", "macOS Scale / Zoom into Dock")
-        self.anim_combo.append("curved-fold", "Curved Fold (3D Fold)")
-        self.anim_combo.append("sidekick", "Sidekick (Spin and Dive)")
-        self.anim_combo.append("glide", "Glide 2 (3D Slide)")
-        self.anim_combo.append("off", "1 GB Ultra-Lite (Openbox + Picom)")
-        cur_anim = "magic-lamp"
+        self.anim_combo.append("auto", "Auto (Fast macOS Scale on VM / Magic Lamp on GPU)")
+        self.anim_combo.append("force:magic-lamp", "Magic Lamp (macOS Genie — Force 3D)")
+        self.anim_combo.append("force:zoom", "macOS Scale / Zoom into Dock (3D)")
+        self.anim_combo.append("force:curved-fold", "Curved Fold (3D Fold)")
+        self.anim_combo.append("force:sidekick", "Sidekick (Spin and Dive)")
+        self.anim_combo.append("force:glide", "Glide 2 (3D Slide)")
+        self.anim_combo.append("off", "macOS Scale-Into-Dock (Fast XRender / 1-2 GB RAM)")
+        cur_anim = "auto"
         if os.path.exists(ANIM_STATE):
             try:
-                cur_anim = open(ANIM_STATE, "r", encoding="utf-8").read().strip() or "magic-lamp"
+                cur_anim = open(ANIM_STATE, "r", encoding="utf-8").read().strip() or "auto"
             except Exception:
                 pass
-        if cur_anim == "macos":
-            cur_anim = "magic-lamp"
-        valid_anims = ("magic-lamp", "zoom", "curved-fold", "sidekick", "glide", "off")
-        self.anim_combo.set_active_id(cur_anim if cur_anim in valid_anims else "magic-lamp")
+        if cur_anim in ("macos", "magic-lamp"):
+            cur_anim = "auto"
+        elif cur_anim in ("zoom", "curved-fold", "sidekick", "glide"):
+            cur_anim = f"force:{cur_anim}"
+        valid_anims = ("auto", "force:magic-lamp", "force:zoom", "force:curved-fold", "force:sidekick", "force:glide", "off")
+        self.anim_combo.set_active_id(cur_anim if cur_anim in valid_anims else "auto")
         self.anim_combo.connect("changed", self.on_anim_changed)
         anim_row.pack_end(self.anim_combo, False, False, 0)
         c3.pack_start(anim_row, False, False, 0)
@@ -306,11 +309,13 @@ class NOSDockSettings(Gtk.Window):
         gset("zoom-percent", val)
 
     def on_anim_changed(self, combo):
-        mode = combo.get_active_id() or "magic-lamp"
+        mode = combo.get_active_id() or "auto"
         os.makedirs(os.path.dirname(ANIM_STATE), exist_ok=True)
         with open(ANIM_STATE, "w", encoding="utf-8") as f:
             f.write(mode)
-        subprocess.Popen(["/usr/local/bin/nos-hw-tune"])
+        env = dict(os.environ)
+        env["NOS_SESSION_ACTIVE"] = "1"
+        subprocess.Popen(["/usr/local/bin/nos-hw-tune"], env=env)
 
     def on_wallpaper_changed(self, combo):
         path = combo.get_active_id()

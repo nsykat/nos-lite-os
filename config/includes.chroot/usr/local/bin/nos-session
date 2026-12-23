@@ -88,7 +88,9 @@ log_ts "shell processes launched"
         sleep 0.4
         if command -v xwininfo >/dev/null 2>&1; then
             TREE=$(xwininfo -root -tree 2>/dev/null || true)
-            if printf "%s" "$TREE" | grep -qi '"tint2"' && printf "%s" "$TREE" | grep -qi '"plank"'; then
+            if printf "%s" "$TREE" | grep -qi '"tint2"' && \
+               printf "%s" "$TREE" | grep -qi '"plank"' && \
+               printf "%s" "$TREE" | grep -qi '"pcmanfm"'; then
                 break
             fi
         elif pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && \

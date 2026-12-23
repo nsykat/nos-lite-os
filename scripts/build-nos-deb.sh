@@ -57,7 +57,7 @@ set -e
 for HOME_DIR in /home/*; do
     [ -d "$HOME_DIR" ] || continue
     USER_NAME=$(basename "$HOME_DIR")
-    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart .config/wireplumber/main.lua.d/51-nos-vm-audio.lua .config/jgmenu/jgmenurc .config/jgmenu/prepend.csv .config/jgmenu/append.csv .config/lxterminal/lxterminal.conf; do
+    for REL in .config/tint2/tint2rc .config/vlc/vlcrc .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/openbox/autostart .config/openbox/rc.xml .config/picom/picom-v12.conf .config/picom/picom.conf .config/wireplumber/main.lua.d/51-nos-vm-audio.lua .config/jgmenu/jgmenurc .config/jgmenu/prepend.csv .config/jgmenu/append.csv .config/lxterminal/lxterminal.conf; do
         if [ -f "/etc/skel/$REL" ]; then
             mkdir -p "$HOME_DIR/$(dirname "$REL")"
             cp -f "/etc/skel/$REL" "$HOME_DIR/$REL"
@@ -185,16 +185,32 @@ if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymo
     touch /var/lib/nos-plymouth-v3
     plymouth-set-default-theme -R nos >/dev/null 2>&1 || true
 fi
-# Smooth boot handoff (keep Plymouth frame until LightDM draws greeter; hide extra GRUB text)
-if [ ! -f /var/lib/nos-smooth-boot-v1 ]; then
-    touch /var/lib/nos-smooth-boot-v1 2>/dev/null || true
+# Smooth boot handoff v2 (preserve Plymouth framebuffer into Xorg; silence GRUB Loading Linux messages; switch VMs to auto fast XRender)
+if [ ! -f /var/lib/nos-smooth-boot-v2 ]; then
+    touch /var/lib/nos-smooth-boot-v2 2>/dev/null || true
     if [ -f /etc/default/grub.d/99-nos-branding.cfg ]; then
         grep -q '^GRUB_HIDDEN_TIMEOUT_QUIET=' /etc/default/grub.d/99-nos-branding.cfg || echo 'GRUB_HIDDEN_TIMEOUT_QUIET=true' >> /etc/default/grub.d/99-nos-branding.cfg
+        grep -q '^GRUB_GFXPAYLOAD_LINUX=' /etc/default/grub.d/99-nos-branding.cfg || echo 'GRUB_GFXPAYLOAD_LINUX=keep' >> /etc/default/grub.d/99-nos-branding.cfg
         if ! grep -q 'plymouth.ignore-serial-consoles' /etc/default/grub.d/99-nos-branding.cfg; then
             sed -i 's/vt.global_cursor_default=0/vt.global_cursor_default=0 plymouth.ignore-serial-consoles/' /etc/default/grub.d/99-nos-branding.cfg || true
         fi
         command -v update-grub >/dev/null 2>&1 && update-grub >/dev/null 2>&1 || true
     fi
+    if [ -f /boot/grub/grub.cfg ]; then
+        sed -i "/echo[[:space:]]*'Loading Linux/d; /echo[[:space:]]*'Loading initial ramdisk/d" /boot/grub/grub.cfg 2>/dev/null || true
+    fi
+    for HOME_DIR in /home/*; do
+        [ -d "$HOME_DIR" ] || continue
+        if [ -f "$HOME_DIR/.config/nos-anim-mode" ]; then
+            CUR_A=$(cat "$HOME_DIR/.config/nos-anim-mode" 2>/dev/null | tr -d '\r\n')
+            if [ "$CUR_A" = "magic-lamp" ] || [ "$CUR_A" = "macos" ]; then
+                echo "auto" > "$HOME_DIR/.config/nos-anim-mode"
+                chown "$(basename "$HOME_DIR"):$(basename "$HOME_DIR")" "$HOME_DIR/.config/nos-anim-mode" 2>/dev/null || true
+            fi
+        fi
+    done
+    pkill -f "nos-clipboard --daemon" 2>/dev/null || true
+    rm -f /tmp/nos-clip-daemon-*.pid 2>/dev/null || true
     command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 exit 0

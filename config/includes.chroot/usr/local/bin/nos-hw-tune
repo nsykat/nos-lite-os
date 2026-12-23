@@ -1,18 +1,55 @@
 #!/bin/sh
 # NOS 1.0 - Compositor & macOS Window Animation Engine (nos-hw-tune)
-# Fast-pathed for instant 1st-boot startup using pre-baked /etc/skel Compiz & dconf profiles.
+# Automatically selects hardware-accelerated Compiz Magic Lamp on real GPUs, and
+# ultra-fast Openbox + Picom v12 (macOS Scale-Into-Dock via XRender) on software
+# OpenGL VMs (llvmpipe/VirtualBox) so login is instant (~1.5s) instead of stalling 14s.
 
-ANIM_MODE="magic-lamp"
+RAW_MODE="auto"
 if [ -f "$HOME/.config/nos-anim-mode" ]; then
-    ANIM_MODE=$(cat "$HOME/.config/nos-anim-mode" 2>/dev/null | tr -d '\r\n' || echo "magic-lamp")
+    RAW_MODE=$(cat "$HOME/.config/nos-anim-mode" 2>/dev/null | tr -d '\r\n' || echo "auto")
 fi
-[ -z "$ANIM_MODE" ] && ANIM_MODE="magic-lamp"
-[ "$ANIM_MODE" = "macos" ] && ANIM_MODE="magic-lamp"
+[ -z "$RAW_MODE" ] && RAW_MODE="auto"
+[ "$RAW_MODE" = "macos" ] && RAW_MODE="auto"
+
+FORCED_3D=0
+case "$RAW_MODE" in
+    force:*)
+        FORCED_3D=1
+        ANIM_MODE="${RAW_MODE#force:}"
+        ;;
+    auto)
+        ANIM_MODE="magic-lamp"
+        ;;
+    *)
+        ANIM_MODE="$RAW_MODE"
+        ;;
+esac
+
 [ "${NOS_FORCE_OPENBOX:-0}" = "1" ] && ANIM_MODE="off"
-# Never replace Openbox with Compiz when Openbox itself is the X session leader
-# (e.g. if LightDM started openbox-session instead of nos-session), otherwise replacing
-# Openbox exits the entire X session and kicks the user back to LightDM.
 if [ "${NOS_SESSION_ACTIVE:-0}" != "1" ] && [ "$ANIM_MODE" != "off" ]; then
+    ANIM_MODE="off"
+fi
+
+# Detect hardware GPU vs CPU software OpenGL (llvmpipe / softpipe in VirtualBox/QEMU)
+BACKEND="xrender"
+IS_SW_GL=1
+if command -v glxinfo >/dev/null 2>&1; then
+    RENDERER=$(glxinfo -B 2>/dev/null | awk -F': ' '/OpenGL renderer string/ {print $2; exit}')
+    case "$RENDERER" in
+        ""|*llvmpipe*|*softpipe*|*Software*|*kms_swrast*|*swrast*)
+            BACKEND="xrender"
+            IS_SW_GL=1
+            ;;
+        *)
+            BACKEND="glx"
+            IS_SW_GL=0
+            ;;
+    esac
+fi
+
+# On software OpenGL (VirtualBox without 3D GPU), Compiz stalls XComposite for 12-14s on login.
+# Use instant Openbox + Picom v12 (macOS Dock-Dive animations via fast 2D XRender) unless explicitly forced.
+if [ "$IS_SW_GL" = "1" ] && [ "$FORCED_3D" != "1" ]; then
     ANIM_MODE="off"
 fi
 
@@ -23,24 +60,18 @@ start_openbox_picom() {
     pkill -x gtk-window-decorator 2>/dev/null || true
     if pgrep -x compiz >/dev/null 2>&1 || ! pgrep -x openbox >/dev/null 2>&1; then
         openbox --replace >/dev/null 2>&1 &
-        sleep 0.4
+        for _ in 1 2 3 4 5 6; do
+            sleep 0.08
+            pgrep -x openbox >/dev/null 2>&1 && break
+        done
     fi
     pkill -x picom-v12 2>/dev/null || true
     pkill -x picom 2>/dev/null || true
 
-    BACKEND="xrender"
-    if command -v glxinfo >/dev/null 2>&1; then
-        RENDERER=$(glxinfo -B 2>/dev/null | awk -F': ' '/OpenGL renderer string/ {print $2; exit}')
-        case "$RENDERER" in
-            ""|*llvmpipe*|*softpipe*|*Software*) BACKEND="xrender" ;;
-            *) BACKEND="glx" ;;
-        esac
-    fi
-
     if [ -x /usr/local/bin/picom-v12 ] && [ -f "$CFG_V12" ]; then
         /usr/local/bin/picom-v12 --config "$CFG_V12" --backend "$BACKEND" -b 2>/dev/null || \
         /usr/local/bin/picom-v12 --config "$CFG_V12" --backend xrender -b 2>/dev/null || true
-        sleep 0.2
+        sleep 0.1
     fi
     if ! pgrep -x picom-v12 >/dev/null 2>&1 && ! pgrep -f "/usr/local/bin/picom-v12" >/dev/null 2>&1; then
         picom --config "$CFG_STOCK" -b 2>/dev/null || true
@@ -52,7 +83,6 @@ if [ "$ANIM_MODE" = "off" ] || ! command -v compiz >/dev/null 2>&1; then
     exit 0
 fi
 
-# Fast path: skip cold-loading Python3 + XML parsing on 1st boot if pre-baked Default.ini already matches ANIM_MODE
 COMPIZ_DIR="$HOME/.config/compiz/compizconfig"
 CUR_PRESET=""
 [ -f "$COMPIZ_DIR/.preset" ] && CUR_PRESET=$(cat "$COMPIZ_DIR/.preset" 2>/dev/null | tr -d '\r\n')
@@ -62,7 +92,6 @@ if [ ! -f "$COMPIZ_DIR/Default.ini" ] || [ "$CUR_PRESET" != "$ANIM_MODE" ]; then
     fi
 fi
 
-# Sync user gsettings asynchronously in background (/etc/dconf/db/local already provides compiled defaults immediately)
 (
     gsettings set org.compiz-0.gwd use-marco-theme true 2>/dev/null || true
     gsettings set org.compiz-0.gwd blur-type 'none' 2>/dev/null || true
@@ -77,7 +106,6 @@ pkill -x picom 2>/dev/null || true
 
 compiz --replace ccp >/tmp/nos-compiz.log 2>&1 &
 
-# Poll briefly for Compiz startup instead of fixed 1.4s sleep so fast systems paint desktop immediately
 WAIT_TICKS=0
 while [ "$WAIT_TICKS" -lt 8 ]; do
     sleep 0.15
@@ -86,15 +114,9 @@ while [ "$WAIT_TICKS" -lt 8 ]; do
     fi
     WAIT_TICKS=$((WAIT_TICKS + 1))
 done
-sleep 0.25
+sleep 0.2
 
 if ! pgrep -x compiz >/dev/null 2>&1; then
     start_openbox_picom
     exit 0
-fi
-
-GWD_BIN="/usr/local/bin/gtk-window-decorator"
-[ -x "$GWD_BIN" ] || GWD_BIN="$(command -v gtk-window-decorator 2>/dev/null || true)"
-if [ -n "$GWD_BIN" ] && ! pgrep -x gtk-window-decorator >/dev/null 2>&1; then
-    "$GWD_BIN" --replace --blur none --marco-theme NOS-Dark --button-layout "close,minimize,maximize:" >/dev/null 2>&1 &
 fi
