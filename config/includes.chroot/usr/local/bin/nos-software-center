@@ -26,6 +26,7 @@ APPS = [
     ("libreoffice", "LibreOffice", "Office", "Full open-source office suite"),
     ("gimp", "GIMP", "Graphics", "Photo editing & retouching"),
     ("inkscape", "Inkscape", "Graphics", "Vector graphics & SVG studio"),
+    ("kdenlive", "Kdenlive", "Multimedia", "Professional multi-track video editor"),
     ("obs-studio", "OBS Studio", "Multimedia", "Streaming & screen recording"),
     ("audacity", "Audacity", "Multimedia", "Audio recording & editing"),
     ("git", "Git", "Development", "Distributed version control"),
