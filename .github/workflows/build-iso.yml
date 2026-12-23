@@ -1,4 +1,4 @@
-name: Build NOS 1.0 ISO
+name: Build NOS ISO
 
 on:
   workflow_dispatch:
@@ -51,8 +51,8 @@ jobs:
             gh release create "$TAG" \
               output/nos-1.0-amd64.iso \
               output/nos-1.0-amd64.iso.sha256 \
-              --title "NOS 1.0 (64-bit Debian macOS Edition)" \
-              --notes "Bootable 64-bit Debian Bookworm macOS-Edition Live & Installable ISO optimized for 1 GB RAM minimum (includes Google Chrome, VS Code, Google Antigravity CLI/launcher, VLC, and offline BIOS/UEFI Calamares installer)."
+              --title "NOS (64-bit Debian macOS Edition)" \
+              --notes "Bootable 64-bit Debian Bookworm macOS-Edition Live & Installable ISO built for 2 GB RAM minimum (4 GB+ recommended). Includes Google Chrome, VS Code, WPS Office, VLC, NOS Snip & Edit Studio, Clipboard History, Notification Center, Bangla IBus support, NOS Software Center (Google Antigravity App/IDE/CLI, Kdenlive, Nemo, Dolphin), slim OTA updates via https://nos.nsykat.com/apt/, and offline BIOS/UEFI Calamares installer."
           fi
 
       - name: Auto-Sync Website Checksum & Release Metadata
