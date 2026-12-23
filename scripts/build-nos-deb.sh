@@ -219,6 +219,17 @@ if [ ! -f /var/lib/nos-fonts-v1 ]; then
     touch /var/lib/nos-fonts-v1 2>/dev/null || true
     command -v fc-cache >/dev/null 2>&1 && fc-cache -f >/dev/null 2>&1 || true
 fi
+# Clean OS display name ("NOS") across /etc/os-release, /etc/lsb-release, /etc/issue, and GRUB (once)
+if [ ! -f /var/lib/nos-brand-v1 ]; then
+    touch /var/lib/nos-brand-v1 2>/dev/null || true
+    [ -f /etc/os-release ] && sed -i 's/^PRETTY_NAME="NOS 1\.0"/PRETTY_NAME="NOS"/' /etc/os-release || true
+    [ -f /etc/lsb-release ] && sed -i 's/^DISTRIB_DESCRIPTION="NOS 1\.0 (64-bit)"/DISTRIB_DESCRIPTION="NOS (64-bit)"/' /etc/lsb-release || true
+    [ -f /etc/issue ] && sed -i 's/^NOS 1\.0 /NOS /' /etc/issue || true
+    if [ -f /etc/default/grub.d/99-nos-branding.cfg ]; then
+        sed -i 's/^GRUB_DISTRIBUTOR="NOS 1\.0"/GRUB_DISTRIBUTOR="NOS"/' /etc/default/grub.d/99-nos-branding.cfg || true
+        command -v update-grub >/dev/null 2>&1 && update-grub >/dev/null 2>&1 || true
+    fi
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"

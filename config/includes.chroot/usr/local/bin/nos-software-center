@@ -223,7 +223,7 @@ def get_installed_set():
 
 class SoftwareCenter(Gtk.Window):
     def __init__(self):
-        super().__init__(title="NOS 1.0 Software Center")
+        super().__init__(title="NOS Software Center")
         self.set_default_size(760, 560)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_border_width(14)

@@ -315,7 +315,7 @@ class NOSUpdaterWindow(Gtk.Window):
         self._set_busy(False)
         self._clear_pkgs()
         if not pkgs:
-            self.status_lbl.set_text("Your NOS 1.0 system is up to date.")
+            self.status_lbl.set_text("Your NOS system is up to date.")
             lbl = Gtk.Label(label="No pending updates found.", xalign=0)
             lbl.get_style_context().add_class("sub")
             self.pkg_box.pack_start(lbl, False, False, 4)

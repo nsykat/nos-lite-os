@@ -103,7 +103,7 @@ button.cancel-btn:hover, button.cancel-btn:focus {
 
 ACTIONS = [
     ("Shut Down", "Power off your computer completely", "system-shutdown", "systemctl poweroff -i || loginctl poweroff || sudo poweroff", True),
-    ("Restart", "Reboot into NOS 1.0", "system-reboot", "systemctl reboot -i || loginctl reboot || sudo reboot", False),
+    ("Restart", "Reboot into NOS", "system-reboot", "systemctl reboot -i || loginctl reboot || sudo reboot", False),
     ("Sleep / Suspend", "Save session in low-power state", "system-suspend", "systemctl suspend -i || loginctl suspend", False),
     ("Lock / Switch User", "Lock screen and switch account", "system-lock-screen", "dm-tool switch-to-greeter || xset dpms force off", False),
     ("Log Out", "End current desktop session", "system-log-out", "/usr/local/bin/nos-logout", False),

@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=NOS 1.0 (macOS Desktop)
-Comment=NOS 1.0 macOS-styled Debian 12 Session
+Name=NOS (macOS Desktop)
+Comment=NOS macOS-styled Debian 12 Session
 Exec=/usr/local/bin/nos-session
 TryExec=/usr/local/bin/nos-session
 Type=Application

@@ -156,7 +156,7 @@ class SparklineChart(Gtk.DrawingArea):
 
 class NOSSystemMonitor(Gtk.Window):
     def __init__(self):
-        super().__init__(title="NOS 1.0 System Monitor")
+        super().__init__(title="NOS System Monitor")
         self.set_default_size(880, 600)
         self.set_position(Gtk.WindowPosition.CENTER)
         if os.path.exists("/usr/share/pixmaps/nos-logo.png"):

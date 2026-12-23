@@ -10,7 +10,7 @@ if [ -z "$(ls -A /var/lib/apt/lists 2>/dev/null | grep -v 'lock\|partial')" ]; t
 fi
 
 if [ "$NEED_UPDATE" -eq 1 ]; then
-    lxterminal -t "Refreshing NOS Package Catalog..." -e sh -c 'echo "Refreshing NOS 1.0 software catalog (first-time setup)..."; sudo apt-get update || pkexec apt-get update'
+    lxterminal -t "Refreshing NOS Package Catalog..." -e sh -c 'echo "Refreshing NOS software catalog (first-time setup)..."; sudo apt-get update || pkexec apt-get update'
 fi
 
 if [ "$(id -u)" -eq 0 ]; then

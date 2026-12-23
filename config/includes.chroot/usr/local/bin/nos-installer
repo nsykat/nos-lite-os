@@ -2,14 +2,14 @@
 # NOS 1.0 - X11-Authorized Graphical OS Installer Wrapper (Calamares)
 
 if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
-    yad --info --title="NOS 1.0 Already Installed" --width=380 --center \
-        --text="<b>NOS 1.0</b> is already running from an installed disk."
+    yad --info --title="NOS Already Installed" --width=380 --center \
+        --text="<b>NOS</b> is already running from an installed disk."
     exit 0
 fi
 
 # Prevent duplicate Calamares instances
 if pgrep -x calamares >/dev/null 2>&1; then
-    wmctrl -a "Calamares" 2>/dev/null || wmctrl -a "NOS 1.0 Installer" 2>/dev/null || true
+    wmctrl -a "Calamares" 2>/dev/null || wmctrl -a "NOS Installer" 2>/dev/null || wmctrl -a "NOS 1.0 Installer" 2>/dev/null || true
     exit 0
 fi
 
@@ -28,8 +28,8 @@ rm -f "$LOG_FILE"
 (
     for _ in 1 2 3 4 5 6; do
         sleep 0.5
-        if wmctrl -l 2>/dev/null | grep -q "NOS 1.0 Installer"; then
-            wmctrl -r "NOS 1.0 Installer" -b add,maximized_vert,maximized_horz 2>/dev/null || true
+        if wmctrl -l 2>/dev/null | grep -qE "NOS( 1\.0)? Installer"; then
+            wmctrl -r "NOS Installer" -b add,maximized_vert,maximized_horz 2>/dev/null || wmctrl -r "NOS 1.0 Installer" -b add,maximized_vert,maximized_horz 2>/dev/null || true
             break
         fi
     done
@@ -56,7 +56,7 @@ else
 fi
 
 if [ "$RC" -ne 0 ] && [ -s "$LOG_FILE" ]; then
-    yad --text-info --title="NOS 1.0 Installer Diagnostic Log (Exit $RC)" \
+    yad --text-info --title="NOS Installer Diagnostic Log (Exit $RC)" \
         --width=640 --height=420 --center --filename="$LOG_FILE" \
         --button="Close:0" 2>/dev/null || true
 fi
