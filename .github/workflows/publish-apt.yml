@@ -80,4 +80,4 @@ jobs:
             echo "FTP deploy secrets not configured — skipping FTP upload."
             exit 0
           fi
-          lftp -d -u "$FTP_USER","$FTP_PASS" "$FTP_SERVER" -e "set net:timeout 15; set net:max-retries 2; set net:reconnect-interval-base 3; set ftp:ssl-allow true; set ssl:verify-certificate no; mirror -R --delete output/apt ${FTP_PATH:-.}; bye"
+          lftp -d -u "$FTP_USER","$FTP_PASS" "$FTP_SERVER" -e "set net:timeout 15; set net:max-retries 2; set net:reconnect-interval-base 3; set ftp:ssl-allow true; set ssl:verify-certificate no; mirror -R --no-perms --delete output/apt ${FTP_PATH:-.}; bye"

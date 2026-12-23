@@ -43,6 +43,7 @@ for BIN_FILE in "${PKG_ROOT}/usr/local/bin/"*; do
         *bash*) bash -n "$BIN_FILE" ;;
     esac
 done
+rm -rf "${PKG_ROOT}/usr/local/bin/__pycache__"
 
 INSTALLED_KB=$(du -sk "${PKG_ROOT}" | awk '{print $1}')
 
