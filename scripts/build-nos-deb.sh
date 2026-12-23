@@ -33,6 +33,17 @@ echo "${VERSION}" > "${PKG_ROOT}/etc/nos-version"
 chmod 755 "${PKG_ROOT}/usr/local/bin/"* 2>/dev/null || true
 [ -f "${PKG_ROOT}/etc/sudoers.d/nos-updater" ] && chmod 0440 "${PKG_ROOT}/etc/sudoers.d/nos-updater"
 
+# Syntax-check every Python3 and POSIX sh script in /usr/local/bin before packaging
+for BIN_FILE in "${PKG_ROOT}/usr/local/bin/"*; do
+    [ -f "$BIN_FILE" ] || continue
+    FIRST_LINE=$(head -n 1 "$BIN_FILE" 2>/dev/null || true)
+    case "$FIRST_LINE" in
+        *python3*) python3 -m py_compile "$BIN_FILE" ;;
+        *"/bin/sh"*) sh -n "$BIN_FILE" ;;
+        *bash*) bash -n "$BIN_FILE" ;;
+    esac
+done
+
 INSTALLED_KB=$(du -sk "${PKG_ROOT}" | awk '{print $1}')
 
 cat << EOF > "${PKG_ROOT}/DEBIAN/control"
