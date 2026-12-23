@@ -352,22 +352,36 @@ class NotificationCenter(Gtk.Window):
 
 
 if __name__ == "__main__":
-    # Toggle close if Notifications is already open
-    my_pid = str(os.getpid())
+    pid_file = f"/tmp/nos-notifications-{os.getuid()}.pid"
+    if os.path.isfile(pid_file):
+        try:
+            old_pid = int(open(pid_file).read().strip())
+            if old_pid != os.getpid():
+                os.kill(old_pid, 15)
+                try:
+                    os.remove(pid_file)
+                except OSError:
+                    pass
+                raise SystemExit(0)
+        except ProcessLookupError:
+            pass
+        except SystemExit:
+            raise
+        except Exception:
+            pass
+    with open(pid_file, "w") as f:
+        f.write(str(os.getpid()))
+
     try:
-        pids = subprocess.check_output(["pgrep", "-f", "/usr/local/bin/nos-notifications"], text=True).split()
-        others = [p for p in pids if p != my_pid]
-        if others:
-            for p in others:
-                subprocess.call(["kill", p])
-            raise SystemExit(0)
-    except SystemExit:
-        raise
-    except Exception:
-        pass
-    win = NotificationCenter()
-    win.connect("destroy", Gtk.main_quit)
-    win.position_top_right()
-    win.show_all()
-    win.position_top_right()
-    Gtk.main()
+        win = NotificationCenter()
+        win.connect("destroy", Gtk.main_quit)
+        win.position_top_right()
+        win.show_all()
+        win.position_top_right()
+        Gtk.main()
+    finally:
+        try:
+            if os.path.isfile(pid_file) and open(pid_file).read().strip() == str(os.getpid()):
+                os.remove(pid_file)
+        except Exception:
+            pass
