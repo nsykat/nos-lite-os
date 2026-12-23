@@ -31,7 +31,8 @@ GRUB_DISTRIBUTOR="NOS 1.0"
 GRUB_BACKGROUND="/usr/share/backgrounds/nos-grub.png"
 GRUB_TIMEOUT_STYLE=hidden
 GRUB_TIMEOUT=0
-GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0"
+GRUB_HIDDEN_TIMEOUT_QUIET=true
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.ignore-serial-consoles"
 EOF
 
 # Activate custom NOS 1.0 Plymouth graphical boot splash inside initramfs

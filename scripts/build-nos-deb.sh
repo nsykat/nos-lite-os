@@ -185,6 +185,18 @@ if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymo
     touch /var/lib/nos-plymouth-v3
     plymouth-set-default-theme -R nos >/dev/null 2>&1 || true
 fi
+# Smooth boot handoff (keep Plymouth frame until LightDM draws greeter; hide extra GRUB text)
+if [ ! -f /var/lib/nos-smooth-boot-v1 ]; then
+    touch /var/lib/nos-smooth-boot-v1 2>/dev/null || true
+    if [ -f /etc/default/grub.d/99-nos-branding.cfg ]; then
+        grep -q '^GRUB_HIDDEN_TIMEOUT_QUIET=' /etc/default/grub.d/99-nos-branding.cfg || echo 'GRUB_HIDDEN_TIMEOUT_QUIET=true' >> /etc/default/grub.d/99-nos-branding.cfg
+        if ! grep -q 'plymouth.ignore-serial-consoles' /etc/default/grub.d/99-nos-branding.cfg; then
+            sed -i 's/vt.global_cursor_default=0/vt.global_cursor_default=0 plymouth.ignore-serial-consoles/' /etc/default/grub.d/99-nos-branding.cfg || true
+        fi
+        command -v update-grub >/dev/null 2>&1 && update-grub >/dev/null 2>&1 || true
+    fi
+    command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload >/dev/null 2>&1 || true
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"

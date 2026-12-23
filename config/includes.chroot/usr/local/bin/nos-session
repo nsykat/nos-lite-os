@@ -1,17 +1,30 @@
 #!/bin/sh
-# NOS 1.0 - Unified X11 Session Manager (Staggered Fast-Boot Startup)
-# Renders Wallpaper & Loading Splash immediately on login (no raw black screen),
-# logs diagnostics cleanly, and supervises the active WM until logout.
-
-# Launch frosted animated login splash FIRST (0ms delay before anything else runs)
-if [ -x /usr/local/bin/nos-login-splash ]; then
-    /usr/local/bin/nos-login-splash >/dev/null 2>&1 &
-fi
+# NOS 1.0 - Unified X11 Session Manager (Smooth macOS-Style Startup)
+# Immediately covers X11 handoff with the minimal login splash, logs exact
+# startup timestamps, paints wallpaper & shell cleanly, and supervises the WM.
 
 UID_NUM=$(id -u)
 LOGOUT_FLAG="/tmp/nos-logout-$UID_NUM"
 READY_FLAG="/tmp/nos-session-ready-$UID_NUM"
+SPLASH_LOG="/tmp/nos-login-splash-$UID_NUM.log"
 rm -f "$LOGOUT_FLAG" "$READY_FLAG"
+
+LOG_DIR="$HOME/.local/state"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+SESSION_LOG="$LOG_DIR/nos-session.log"
+log_ts() {
+    echo "[$(date '+%H:%M:%S.%3N')] $1" >> "$SESSION_LOG" 2>/dev/null || true
+}
+echo "=== NOS Session Start $(date '+%Y-%m-%d %H:%M:%S') UID=$UID_NUM ===" >> "$SESSION_LOG" 2>/dev/null || true
+
+# Paint dark solid background immediately so X root never flashes raw greeter/black
+xsetroot -solid "#050914" -cursor_name left_ptr 2>/dev/null || true
+
+# Launch minimal macOS-style login splash FIRST (log errors instead of hiding them)
+if [ -x /usr/local/bin/nos-login-splash ]; then
+    /usr/local/bin/nos-login-splash >"$SPLASH_LOG" 2>&1 &
+    log_ts "splash launched pid=$!"
+fi
 
 export NOS_SESSION_ACTIVE=1
 export QT_QPA_PLATFORM=xcb
@@ -23,21 +36,19 @@ else
     export LC_TIME="en_US.UTF-8"
 fi
 
-# Ensure session diagnostic log exists so login issues are always inspectable
-LOG_DIR="$HOME/.local/state"
-mkdir -p "$LOG_DIR" 2>/dev/null || true
-SESSION_LOG="$LOG_DIR/nos-session.log"
-echo "=== NOS Session Start $(date '+%Y-%m-%d %H:%M:%S') UID=$UID_NUM ===" >> "$SESSION_LOG" 2>/dev/null || true
+# Restore display mode asynchronously so slow xrandr never stalls splash/login
+if [ -x "$HOME/.config/nos-display.sh" ]; then
+    (sleep 0.05 && "$HOME/.config/nos-display.sh" >/dev/null 2>&1) &
+fi
 
-# Paint cursor & custom NOS wallpaper immediately behind splash
-[ -x "$HOME/.config/nos-display.sh" ] && "$HOME/.config/nos-display.sh" >/dev/null 2>&1 || true
-xsetroot -cursor_name left_ptr 2>/dev/null || true
+# Paint saved wallpaper immediately behind splash
 NOS_WP="/usr/share/backgrounds/nos-background.jpg"
 if [ -f "$HOME/.config/nos-wallpaper" ]; then
     SAVED_WP=$(cat "$HOME/.config/nos-wallpaper" 2>/dev/null | tr -d '\r\n')
     [ -f "$SAVED_WP" ] && NOS_WP="$SAVED_WP"
 fi
 feh --bg-fill "$NOS_WP" >/dev/null 2>&1 &
+log_ts "wallpaper requested: $NOS_WP"
 
 # Propagate active X11 env & initialize user dirs/Trash in background
 (
@@ -50,9 +61,9 @@ feh --bg-fill "$NOS_WP" >/dev/null 2>&1 &
 
 # Start active Window Manager + Compositor
 /usr/local/bin/nos-hw-tune >> "$SESSION_LOG" 2>&1 || true
+log_ts "nos-hw-tune done"
 
-# Paint macOS Top Menu Bar & Bottom Dock immediately
-# Remove the Live OS installer shortcut from dock, desktop & NOS menu on already-installed systems
+# Remove Live OS installer shortcut from dock, desktop & NOS menu on already-installed systems
 if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
     rm -f "$HOME/.config/plank/dock1/launchers/12-installer.dockitem" \
           "$HOME/Desktop/install-debian.desktop" \
@@ -61,23 +72,29 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
         sed -i '/Install NOS to Hard Drive/d' "$HOME/.config/jgmenu/prepend.csv" 2>/dev/null || true
     fi
 fi
+
+# Launch macOS Top Bar, Dock, and Desktop Icons together
 tint2 >> "$SESSION_LOG" 2>&1 &
 plank >> "$SESSION_LOG" 2>&1 &
 pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
+log_ts "shell processes launched"
 
-# Signal login splash only after core shell processes are actually alive
+# Signal login splash only after wallpaper, top bar, dock, and desktop icons are all alive
 (
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
         sleep 0.25
-        if pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1; then
+        if pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && \
+           pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1 && \
+           pgrep -u "$UID_NUM" -x pcmanfm >/dev/null 2>&1; then
             break
         fi
     done
-    sleep 0.25
+    sleep 0.35
     touch "$READY_FLAG"
+    log_ts "session ready flag set"
 ) &
 
-# Stagger secondary background services so 1-CPU systems never bottleneck at login
+# Stagger secondary background services so 1-CPU VMs stay snappy at login
 (
     sleep 0.8
     lxpolkit >/dev/null 2>&1 &
@@ -91,7 +108,6 @@ pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
     nm-applet >/dev/null 2>&1 &
     /usr/local/bin/nos-update-check >/dev/null 2>&1 &
     /usr/local/bin/nos-clipboard --daemon >/dev/null 2>&1 &
-    # Only spawn Bluetooth & Battery applets when physical hardware actually exists
     if ls /sys/class/bluetooth/hci* >/dev/null 2>&1 && command -v blueman-applet >/dev/null 2>&1; then
         blueman-applet >/dev/null 2>&1 &
     fi
