@@ -334,9 +334,11 @@ def draw_shape(cr, item, scale=1.0):
             cr.set_font_size(fsize)
             ext = cr.text_extents(txt)
             pad = 6.0 * scale
-            cr.rectangle(x - pad, y - ext.height - pad, ext.width + pad * 2, ext.height + pad * 2)
-            cr.set_source_rgba(0.04, 0.07, 0.14, 0.78)
-            cr.fill()
+            bg = item.get("bg", (0.04, 0.07, 0.14, 0.78))
+            if bg is not None:
+                cr.rectangle(x - pad, y - ext.height - pad, ext.width + pad * 2, ext.height + pad * 2)
+                cr.set_source_rgba(*bg)
+                cr.fill()
             cr.set_source_rgba(r, g, b, 1.0)
             cr.move_to(x, y)
             cr.show_text(txt)
@@ -1110,24 +1112,94 @@ class SnipEditor(Gtk.Window):
                 return item
         return None
 
-    def _edit_text_dialog(self, initial="", title="Add Text Label"):
+    def _edit_text_dialog(self, initial="", title="Add Text Label", font_rgb=None, bg_rgba=(0.04, 0.07, 0.14, 0.78)):
+        bg_presets = [
+            ("transparent", "Transparent (No Background)", None),
+            ("dark", "Dark Glass", (0.04, 0.07, 0.14, 0.78)),
+            ("black", "Solid Black", (0.00, 0.00, 0.00, 0.92)),
+            ("white", "Solid White", (1.00, 1.00, 1.00, 0.92)),
+            ("red", "Red", (0.86, 0.15, 0.15, 0.88)),
+            ("blue", "Blue", (0.15, 0.39, 0.92, 0.88)),
+            ("yellow", "Yellow", (0.98, 0.80, 0.08, 0.90)),
+            ("custom", "Custom Color...", "custom"),
+        ]
+        if font_rgb is None:
+            font_rgb = self.color
+
         dlg = Gtk.Dialog(title=title, transient_for=self, flags=Gtk.DialogFlags.MODAL)
-        dlg.set_default_size(340, -1)
+        dlg.set_default_size(380, -1)
         dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
         dlg.add_button("Save" if initial else "Add", Gtk.ResponseType.OK)
         dlg.set_default_response(Gtk.ResponseType.OK)
+
+        box = dlg.get_content_area()
+        box.set_border_width(14)
+        box.set_spacing(10)
+
         entry = Gtk.Entry()
         entry.set_text(initial)
         entry.set_placeholder_text("Type label text...")
         entry.set_activates_default(True)
-        box = dlg.get_content_area()
-        box.set_border_width(14)
-        box.add(entry)
+        box.pack_start(entry, False, False, 0)
+
+        # Font Color Row
+        fg_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        fg_row.pack_start(Gtk.Label(label="Font Color:", xalign=0), True, True, 0)
+        fg_btn = Gtk.ColorButton()
+        fg_btn.set_rgba(Gdk.RGBA(font_rgb[0], font_rgb[1], font_rgb[2], 1.0))
+        fg_row.pack_end(fg_btn, False, False, 0)
+        box.pack_start(fg_row, False, False, 0)
+
+        # Background Mode Row (includes Transparent!)
+        bg_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        bg_row.pack_start(Gtk.Label(label="Background:", xalign=0), True, True, 0)
+        bg_combo = Gtk.ComboBoxText()
+        active_id = "dark"
+        for pid, plbl, pval in bg_presets:
+            bg_combo.append(pid, plbl)
+            if pval == bg_rgba:
+                active_id = pid
+        if bg_rgba is None:
+            active_id = "transparent"
+        elif active_id == "dark" and bg_rgba != (0.04, 0.07, 0.14, 0.78):
+            active_id = "custom"
+        bg_combo.set_active_id(active_id)
+        bg_row.pack_end(bg_combo, False, False, 0)
+        box.pack_start(bg_row, False, False, 0)
+
+        # Custom Background Color Row
+        cb_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        cb_row.pack_start(Gtk.Label(label="Custom BG Color:", xalign=0), True, True, 0)
+        bg_btn = Gtk.ColorButton()
+        bg_btn.set_use_alpha(True)
+        init_bg = bg_rgba if isinstance(bg_rgba, tuple) else (0.04, 0.07, 0.14, 0.78)
+        bg_btn.set_rgba(Gdk.RGBA(*init_bg))
+        cb_row.pack_end(bg_btn, False, False, 0)
+        box.pack_start(cb_row, False, False, 0)
+
+        def _sync_cb(*_a):
+            cb_row.set_visible(bg_combo.get_active_id() == "custom")
+
+        bg_combo.connect("changed", _sync_cb)
+
         dlg.show_all()
+        _sync_cb()
         resp = dlg.run()
         txt = entry.get_text().strip()
+        fr = fg_btn.get_rgba()
+        sel_fg = (fr.red, fr.green, fr.blue)
+        bid = bg_combo.get_active_id() or "dark"
+        sel_bg = (0.04, 0.07, 0.14, 0.78)
+        for pid, _plbl, pval in bg_presets:
+            if pid == bid:
+                if pval == "custom":
+                    br = bg_btn.get_rgba()
+                    sel_bg = (br.red, br.green, br.blue, br.alpha)
+                else:
+                    sel_bg = pval
+                break
         dlg.destroy()
-        return (resp == Gtk.ResponseType.OK), txt
+        return (resp == Gtk.ResponseType.OK), txt, sel_fg, sel_bg
 
     def _on_press(self, _w, event):
         if event.button != 1 or not self.base_pixbuf:
@@ -1138,10 +1210,17 @@ class SnipEditor(Gtk.Window):
         hit = self._find_text_at(pt)
         if hit is not None and self.tool == "text":
             if event.type == Gdk.EventType._2BUTTON_PRESS:
-                ok, txt = self._edit_text_dialog(initial=hit.get("text", ""), title="Edit Text Label")
+                ok, txt, sel_fg, sel_bg = self._edit_text_dialog(
+                    initial=hit.get("text", ""),
+                    title="Edit Text Label",
+                    font_rgb=hit.get("color", self.color),
+                    bg_rgba=hit.get("bg", (0.04, 0.07, 0.14, 0.78)),
+                )
                 if ok:
                     if txt:
                         hit["text"] = txt
+                        hit["color"] = sel_fg
+                        hit["bg"] = sel_bg
                     else:
                         self.annotations.remove(hit)
                     self.area.queue_draw()
@@ -1160,17 +1239,23 @@ class SnipEditor(Gtk.Window):
             return
 
         if self.tool == "text":
-            ok, txt = self._edit_text_dialog(initial="", title="Add Text Label")
+            ok, txt, sel_fg, sel_bg = self._edit_text_dialog(
+                initial="",
+                title="Add Text Label",
+                font_rgb=self.color,
+                bg_rgba=None,
+            )
             if ok and txt:
                 self.annotations.append({
                     "kind": "text",
-                    "color": self.color,
+                    "color": sel_fg,
+                    "bg": sel_bg,
                     "width": self.stroke_width,
                     "pts": [pt],
                     "text": txt,
                 })
                 self.redo_stack.clear()
-                self.status_lbl.set_text("Tip: drag any text label to move it  •  double-click to edit")
+                self.status_lbl.set_text("Tip: drag any text label to move it  •  double-click to edit colors/text")
                 self.area.queue_draw()
             return
         if self.tool == "crop":
