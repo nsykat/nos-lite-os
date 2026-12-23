@@ -214,6 +214,11 @@ if [ ! -f /var/lib/nos-smooth-boot-v2 ]; then
     rm -f /tmp/nos-clip-daemon-*.pid 2>/dev/null || true
     command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload >/dev/null 2>&1 || true
 fi
+# Refresh fontconfig cache once for Bangla fallback (Noto Sans Bengali / Lohit Bengali)
+if [ ! -f /var/lib/nos-fonts-v1 ]; then
+    touch /var/lib/nos-fonts-v1 2>/dev/null || true
+    command -v fc-cache >/dev/null 2>&1 && fc-cache -f >/dev/null 2>&1 || true
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
