@@ -548,6 +548,15 @@ class ToolIcon(Gtk.DrawingArea):
             cr.line_to(3.0, 15.0)
             cr.line_to(3.0, 11.5)
             cr.stroke()
+        elif k == "video":
+            cr.rectangle(2.5, 4.8, 9.8, 8.4)
+            cr.stroke()
+            cr.move_to(12.3, 7.6)
+            cr.line_to(15.6, 5.6)
+            cr.line_to(15.6, 12.4)
+            cr.line_to(12.3, 10.4)
+            cr.close_path()
+            cr.stroke()
         elif k == "saveas":
             cr.move_to(3.5, 3.5)
             cr.line_to(12.0, 3.5)
@@ -667,11 +676,14 @@ class SnipEditor(Gtk.Window):
         new_btn.set_tooltip_text("Capture a new screenshot or open an image")
 
         new_pop = Gtk.Popover()
+        new_pop.set_relative_to(new_btn)
+        new_pop.set_position(Gtk.PositionType.BOTTOM)
         np_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         np_box.get_style_context().add_class("pop-shell")
         for ico_k, lbl_t, cb in (
             ("crop", "Select Area Snip", lambda: self._new_snip("area")),
             ("full", "Full Screen Capture", lambda: self._new_snip("full")),
+            ("video", "Record Screen Video", lambda: subprocess.Popen(["/usr/local/bin/nos-capture"])),
             ("open", "Open Image File...", self._on_open),
         ):
             mb = Gtk.Button()
@@ -702,51 +714,41 @@ class SnipEditor(Gtk.Window):
 
         self.tool_btns = {}
         self.tool_icons = {}
+        self.tool_pop_tools = {"pen", "highlighter", "arrow", "box", "circle", "text"}
         for tid, tip in (
-            ("pen", "Pen (Freehand draw)"),
-            ("highlighter", "Highlighter (Translucent marker)"),
-            ("arrow", "Arrow"),
-            ("box", "Rectangle / Box"),
-            ("circle", "Circle / Ellipse"),
-            ("text", "Text Label"),
+            ("pen", "Pen (click again for color & size)"),
+            ("highlighter", "Highlighter (click again for color & size)"),
+            ("arrow", "Arrow (click again for color & size)"),
+            ("box", "Rectangle / Box (click again for color & size)"),
+            ("circle", "Circle / Ellipse (click again for color & size)"),
+            ("text", "Text Label (click again for color & size)"),
             ("blur", "Hide / Redact sensitive area"),
             ("crop", "Crop Image"),
         ):
             b, ico = make_icon_button(tid, tooltip=tip, size=19, active=(tid == self.tool))
-            b.connect("clicked", lambda _b, t=tid: self._set_tool(t))
+            b.connect("clicked", lambda _b, t=tid: self._on_tool_click(t))
             self.tool_btns[tid] = b
             self.tool_icons[tid] = ico
             center_box.pack_start(b, False, False, 0)
 
-        center_box.pack_start(make_sep(), False, False, 0)
-
-        # Color & Stroke Size Popover Button (shows live color dot)
-        style_btn = Gtk.MenuButton()
-        style_btn.get_style_context().add_class("icon-btn")
-        style_btn.set_tooltip_text("Color & stroke size")
-        self.style_dot = Gtk.DrawingArea()
-        self.style_dot.set_size_request(20, 20)
-        self.style_dot.connect("draw", self._draw_style_dot)
-        style_btn.add(self.style_dot)
-
-        style_pop = Gtk.Popover()
-        style_pop.set_relative_to(style_btn)
-        style_pop.set_position(Gtk.PositionType.BOTTOM)
-        style_pop.set_constrain_to(Gtk.PopoverConstraint.WINDOW)
+        # Shared Color & Size Popover anchored directly beneath whichever tool the user clicked
+        self.style_pop = Gtk.Popover()
+        self.style_pop.set_position(Gtk.PositionType.BOTTOM)
+        self.style_pop.set_constrain_to(Gtk.PopoverConstraint.WINDOW)
         sp_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         sp_box.get_style_context().add_class("pop-shell")
-        c_lbl = Gtk.Label(label="Colors", xalign=0)
-        c_lbl.get_style_context().add_class("pop-title")
-        sp_box.pack_start(c_lbl, False, False, 0)
+        self.pop_hdr_lbl = Gtk.Label(label="Colors", xalign=0)
+        self.pop_hdr_lbl.get_style_context().add_class("pop-title")
+        sp_box.pack_start(self.pop_hdr_lbl, False, False, 0)
 
-        cgrid = Gtk.Grid(column_spacing=6, row_spacing=6)
+        self.cgrid = Gtk.Grid(column_spacing=6, row_spacing=6)
         self.swatches = []
         for idx, (_hx, rgb, name) in enumerate(COLORS):
             sw = ColorSwatch(idx, rgb, name, self._set_color)
             sw.selected = (idx == self.color_idx)
             self.swatches.append(sw)
-            cgrid.attach(sw, idx % 6, idx // 6, 1, 1)
-        sp_box.pack_start(cgrid, False, False, 0)
+            self.cgrid.attach(sw, idx % 6, idx // 6, 1, 1)
+        sp_box.pack_start(self.cgrid, False, False, 0)
 
         s_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         s_lbl = Gtk.Label(label="Size", xalign=0)
@@ -776,9 +778,7 @@ class SnipEditor(Gtk.Window):
         sp_box.pack_start(qrow, False, False, 0)
 
         sp_box.show_all()
-        style_pop.add(sp_box)
-        style_btn.set_popover(style_pop)
-        center_box.pack_start(style_btn, False, False, 0)
+        self.style_pop.add(sp_box)
 
         center_box.pack_start(make_sep(), False, False, 0)
 
@@ -874,6 +874,22 @@ class SnipEditor(Gtk.Window):
         if rc == 0 and os.path.isfile(out):
             copy_png_to_clipboard(out)
             self._load_image(out)
+
+    def _on_tool_click(self, tid):
+        already = (self.tool == tid)
+        self._set_tool(tid)
+        if already and tid in self.tool_pop_tools:
+            pretty = {
+                "pen": "Pen Color & Size",
+                "highlighter": "Highlighter Color & Size",
+                "arrow": "Arrow Color & Size",
+                "box": "Box Color & Size",
+                "circle": "Circle Color & Size",
+                "text": "Text Color & Size",
+            }.get(tid, "Colors")
+            self.pop_hdr_lbl.set_text(pretty)
+            self.style_pop.set_relative_to(self.tool_btns[tid])
+            self.style_pop.popup()
 
     def _set_tool(self, tid):
         self.tool = tid
