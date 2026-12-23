@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-# NOS 1.0 - Futuristic Dark-Glass Power & Session Dialog
-# Matches NOS-Greeter, NOS Authentication, and NOS System Updates.
+# NOS 1.0 - Futuristic Dark-Glass Power & Session Popover
+# Drops down cleanly beneath the top-right Power icon (or centers with --center for Ctrl+Alt+Del).
 
 import os
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+import sys
 import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gtk, Gdk, GLib
 
 CSS = b"""
 window {
@@ -17,20 +19,19 @@ window {
     background-color: rgba(10, 16, 32, 0.95);
     background-image: linear-gradient(160deg, rgba(16, 28, 56, 0.96) 0%, rgba(8, 14, 28, 0.96) 100%);
     border: 1.5px solid rgba(56, 189, 248, 0.45);
-    border-radius: 22px;
-    padding: 18px 20px;
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+    border-radius: 20px;
+    padding: 16px 18px;
 }
 .power-title {
     color: #f8fafc;
     font-family: "Inter", "Noto Sans", sans-serif;
     font-weight: 700;
-    font-size: 13pt;
+    font-size: 12.5pt;
 }
 .power-sub {
     color: #7dd3fc;
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-size: 8.8pt;
+    font-size: 8.6pt;
     font-weight: 500;
 }
 button.act-btn {
@@ -38,13 +39,12 @@ button.act-btn {
     background-color: rgba(24, 34, 58, 0.86);
     border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 13px;
-    padding: 10px 13px;
+    padding: 9px 12px;
     box-shadow: none;
 }
 button.act-btn:hover {
     background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
     border-color: rgba(125, 211, 252, 0.72);
-    box-shadow: 0 4px 16px rgba(14, 165, 233, 0.35);
 }
 button.act-btn:focus {
     border-color: rgba(56, 189, 248, 0.70);
@@ -56,7 +56,6 @@ button.act-danger {
 button.act-danger:hover {
     background-image: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
     border-color: rgba(252, 165, 165, 0.78);
-    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.38);
 }
 button.act-danger:focus {
     border-color: rgba(248, 113, 113, 0.75);
@@ -65,12 +64,12 @@ button.act-danger:focus {
     color: #f8fafc;
     font-family: "Inter", "Noto Sans", sans-serif;
     font-weight: 600;
-    font-size: 10.2pt;
+    font-size: 10pt;
 }
 .act-hint {
     color: #94a3b8;
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-size: 8.4pt;
+    font-size: 8.2pt;
 }
 button.act-btn:hover .act-hint {
     color: #e0f2fe;
@@ -84,10 +83,10 @@ button.cancel-btn {
     color: #cbd5e1;
     border: 1px solid rgba(148, 163, 184, 0.28);
     border-radius: 10px;
-    padding: 7px 18px;
+    padding: 6px 16px;
     font-family: "Inter", "Noto Sans", sans-serif;
     font-weight: 600;
-    font-size: 9.2pt;
+    font-size: 9pt;
     box-shadow: none;
 }
 button.cancel-btn:hover, button.cancel-btn:focus {
@@ -112,14 +111,18 @@ ACTIONS = [
 
 
 class NOSPowerDialog(Gtk.Window):
-    def __init__(self):
+    def __init__(self, centered=False):
         super().__init__(title="Power & Session")
+        self.centered = centered
         self.set_decorated(False)
         self.set_resizable(False)
-        self.set_default_size(360, -1)
-        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_default_size(336, -1)
         self.set_keep_above(True)
         self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        if self.centered:
+            self.set_position(Gtk.WindowPosition.CENTER)
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
@@ -136,16 +139,17 @@ class NOSPowerDialog(Gtk.Window):
         except Exception:
             pass
 
-        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        shell.set_size_request(336, -1)
         shell.get_style_context().add_class("power-shell")
         self.add(shell)
 
         # Header
-        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         if os.path.exists("/usr/share/pixmaps/nos-logo.png"):
             try:
                 from gi.repository import GdkPixbuf
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 32, 32, True)
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 28, 28, True)
                 hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
             except Exception:
                 pass
@@ -157,7 +161,7 @@ class NOSPowerDialog(Gtk.Window):
         hdr_txt.pack_start(t_lbl, False, False, 0)
         hdr_txt.pack_start(s_lbl, False, False, 0)
         hdr.pack_start(hdr_txt, True, True, 0)
-        shell.pack_start(hdr, False, False, 4)
+        shell.pack_start(hdr, False, False, 2)
 
         theme = Gtk.IconTheme.get_default()
         for title, hint, icon_name, cmd, is_danger in ACTIONS:
@@ -165,7 +169,7 @@ class NOSPowerDialog(Gtk.Window):
             btn.get_style_context().add_class("act-btn")
             if is_danger:
                 btn.get_style_context().add_class("act-danger")
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11)
             if theme.has_icon(icon_name):
                 badge = Gtk.Box()
                 badge.get_style_context().add_class("icon-badge")
@@ -189,10 +193,25 @@ class NOSPowerDialog(Gtk.Window):
         self.cancel_btn.get_style_context().add_class("cancel-btn")
         self.cancel_btn.connect("clicked", lambda *_: Gtk.main_quit())
         footer.pack_end(self.cancel_btn, False, False, 0)
-        shell.pack_start(footer, False, False, 4)
+        shell.pack_start(footer, False, False, 2)
 
+        if not self.centered:
+            self.connect("realize", self.position_top_right)
         self.connect("key-press-event", self.on_key_press)
         self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+
+    def position_top_right(self, *_args):
+        disp = Gdk.Display.get_default()
+        if disp is None:
+            return False
+        mon = disp.get_primary_monitor() or (disp.get_monitor(0) if disp.get_n_monitors() > 0 else None)
+        if mon is None:
+            return False
+        geom = mon.get_geometry()
+        req = self.get_preferred_size()[1]
+        win_w = max(req.width, 336)
+        self.move(geom.x + geom.width - win_w - 10, geom.y + 34)
+        return False
 
     def on_key_press(self, _w, event):
         if event.keyval == Gdk.KEY_Escape:
@@ -209,8 +228,27 @@ class NOSPowerDialog(Gtk.Window):
 
 
 if __name__ == "__main__":
-    win = NOSPowerDialog()
+    # Toggle close if Power popover is already open
+    my_pid = str(os.getpid())
+    try:
+        pids = subprocess.check_output(["pgrep", "-f", "/usr/local/bin/nos-power"], text=True).split()
+        others = [p for p in pids if p != my_pid]
+        if others:
+            for p in others:
+                subprocess.call(["kill", p])
+            raise SystemExit(0)
+    except SystemExit:
+        raise
+    except Exception:
+        pass
+
+    centered = "--center" in sys.argv
+    win = NOSPowerDialog(centered=centered)
     win.connect("destroy", Gtk.main_quit)
+    if not centered:
+        win.position_top_right()
     win.show_all()
+    if not centered:
+        GLib.idle_add(win.position_top_right)
     win.cancel_btn.grab_focus()
     Gtk.main()

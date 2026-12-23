@@ -23,7 +23,6 @@ window {
     border: 1.5px solid rgba(56, 189, 248, 0.48);
     border-radius: 18px;
     padding: 14px 14px;
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
 }
 .nc-title {
     color: #f8fafc;
@@ -353,7 +352,22 @@ class NotificationCenter(Gtk.Window):
 
 
 if __name__ == "__main__":
+    # Toggle close if Notifications is already open
+    my_pid = str(os.getpid())
+    try:
+        pids = subprocess.check_output(["pgrep", "-f", "/usr/local/bin/nos-notifications"], text=True).split()
+        others = [p for p in pids if p != my_pid]
+        if others:
+            for p in others:
+                subprocess.call(["kill", p])
+            raise SystemExit(0)
+    except SystemExit:
+        raise
+    except Exception:
+        pass
     win = NotificationCenter()
     win.connect("destroy", Gtk.main_quit)
+    win.position_top_right()
     win.show_all()
+    win.position_top_right()
     Gtk.main()

@@ -334,5 +334,7 @@ if __name__ == "__main__":
         pass
     win = NOSControlCenter()
     win.connect("destroy", Gtk.main_quit)
+    win.position_top_right()
     win.show_all()
+    win.position_top_right()
     Gtk.main()

@@ -162,7 +162,7 @@ cmds = [
     ("Print", "/usr/local/bin/nos-capture --quick"),
     ("<Super><Shift>5", "/usr/local/bin/nos-capture"),
     ("<Super><Shift>s", "/usr/local/bin/nos-capture"),
-    ("<Control><Alt>Delete", "/usr/local/bin/nos-power"),
+    ("<Control><Alt>Delete", "/usr/local/bin/nos-power --center"),
 ]
 for idx, (kbind, cmd) in enumerate(cmds):
     lines.append(f"{opt_key(cmd_meta, f'command{idx}', 'as_')} = {cmd}")

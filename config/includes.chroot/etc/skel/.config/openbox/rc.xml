@@ -51,7 +51,7 @@
   <keyboard>
     <!-- Power / Turn Off Menu: Ctrl+Alt+Delete -->
     <keybind key="C-A-Delete">
-      <action name="Execute"><command>/usr/local/bin/nos-power</command></action>
+      <action name="Execute"><command>/usr/local/bin/nos-power --center</command></action>
     </keybind>
     <!-- Spotlight Search: Alt+Space & Super+Space -->
     <keybind key="A-space">
