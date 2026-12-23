@@ -292,13 +292,18 @@ DEB_NAME="nos-desktop_${VERSION}_amd64.deb"
 dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${APT_DIR}/pool/main/n/nos-desktop/${DEB_NAME}"
 rm -rf "${PKG_ROOT}"
 
-# Build separate static nos-wallpapers_1.0.0_all.deb so script updates stay tiny & fast
-WP_ROOT="/tmp/nos-wallpapers-pkg"
-rm -rf "${WP_ROOT}"
-mkdir -p "${WP_ROOT}/DEBIAN" "${WP_ROOT}/usr/share/backgrounds" "${APT_DIR}/pool/main/n/nos-wallpapers"
-cp -f config/includes.chroot/usr/share/backgrounds/* "${WP_ROOT}/usr/share/backgrounds/" 2>/dev/null || true
-WP_KB=$(du -sk "${WP_ROOT}" | awk '{print $1}')
-cat << EOF > "${WP_ROOT}/DEBIAN/control"
+# Reuse immutable static nos-wallpapers_1.0.0_all.deb if pre-staged so Packages metadata matches server bytes 100%
+mkdir -p "${APT_DIR}/pool/main/n/nos-wallpapers"
+if [ -n "${WALLPAPERS_DEB_OVERRIDE:-}" ] && [ -f "${WALLPAPERS_DEB_OVERRIDE}" ]; then
+    cp -f "${WALLPAPERS_DEB_OVERRIDE}" "${APT_DIR}/pool/main/n/nos-wallpapers/nos-wallpapers_1.0.0_all.deb"
+else
+    # Build separate static nos-wallpapers_1.0.0_all.deb so script updates stay tiny & fast
+    WP_ROOT="/tmp/nos-wallpapers-pkg"
+    rm -rf "${WP_ROOT}"
+    mkdir -p "${WP_ROOT}/DEBIAN" "${WP_ROOT}/usr/share/backgrounds"
+    cp -f config/includes.chroot/usr/share/backgrounds/* "${WP_ROOT}/usr/share/backgrounds/" 2>/dev/null || true
+    WP_KB=$(du -sk "${WP_ROOT}" | awk '{print $1}')
+    cat << EOF > "${WP_ROOT}/DEBIAN/control"
 Package: nos-wallpapers
 Version: 1.0.0
 Section: x11
@@ -308,12 +313,13 @@ Installed-Size: ${WP_KB}
 Replaces: nos-desktop (<< 1.0.58)
 Maintainer: SOFTOPARKBD <support@nsykat.com>
 Homepage: https://nos.nsykat.com/
-Description: NOS 1.0 Official HD Desktop Wallpapers & Boot Artwork
- Static wallpaper and branding image pack for NOS 1.0, separated from
+Description: NOS Official HD Desktop Wallpapers & Boot Artwork
+ Static wallpaper and branding image pack for NOS, separated from
  nos-desktop so OTA system updates stay small and download quickly.
 EOF
-dpkg-deb --build --root-owner-group "${WP_ROOT}" "${APT_DIR}/pool/main/n/nos-wallpapers/nos-wallpapers_1.0.0_all.deb"
-rm -rf "${WP_ROOT}"
+    dpkg-deb --build --root-owner-group "${WP_ROOT}" "${APT_DIR}/pool/main/n/nos-wallpapers/nos-wallpapers_1.0.0_all.deb"
+    rm -rf "${WP_ROOT}"
+fi
 
 # Copy public keyring for easy manual install by existing users
 if [ -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg ]; then
