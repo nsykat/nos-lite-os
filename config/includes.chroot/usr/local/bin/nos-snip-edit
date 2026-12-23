@@ -687,6 +687,8 @@ class SnipEditor(Gtk.Window):
         self.annotations = []
         self.redo_stack = []
         self.active_item = None
+        self.drag_text_item = None
+        self.drag_text_offset = (0.0, 0.0)
         self.crop_rect = None
         self.tool = "arrow"
         self.color_idx = 4  # Red default
@@ -1060,6 +1062,15 @@ class SnipEditor(Gtk.Window):
         cr.translate(self.offset_x, self.offset_y)
         for item in self.annotations:
             draw_shape(cr, item, self.scale)
+        if self.drag_text_item is not None:
+            bx, by, bw, bh = self._text_bbox(self.drag_text_item)
+            cr.save()
+            cr.set_source_rgba(0.22, 0.74, 0.97, 0.95)
+            cr.set_line_width(1.6)
+            cr.set_dash([4, 3])
+            cr.rectangle(bx * self.scale, by * self.scale, bw * self.scale, bh * self.scale)
+            cr.stroke()
+            cr.restore()
         if self.active_item:
             draw_shape(cr, self.active_item, self.scale)
         if self.crop_rect:
@@ -1073,27 +1084,84 @@ class SnipEditor(Gtk.Window):
             cr.stroke()
         cr.restore()
 
+    def _text_bbox(self, item):
+        """Return (x, y, w, h) in image coordinates for a placed text label."""
+        txt = item.get("text", "")
+        if not txt or not item.get("pts"):
+            return (0.0, 0.0, 0.0, 0.0)
+        x, y = item["pts"][0]
+        lw = item.get("width", 3.5)
+        fsize = max(14.0, lw * 5.2)
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
+        cr = cairo.Context(surf)
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(fsize)
+        ext = cr.text_extents(txt)
+        pad = 6.0
+        return (x - pad, y - ext.height - pad, ext.width + pad * 2, ext.height + pad * 2)
+
+    def _find_text_at(self, pt):
+        px, py = pt
+        for item in reversed(self.annotations):
+            if item.get("kind") != "text":
+                continue
+            bx, by, bw, bh = self._text_bbox(item)
+            if bx - 4 <= px <= bx + bw + 4 and by - 4 <= py <= by + bh + 4:
+                return item
+        return None
+
+    def _edit_text_dialog(self, initial="", title="Add Text Label"):
+        dlg = Gtk.Dialog(title=title, transient_for=self, flags=Gtk.DialogFlags.MODAL)
+        dlg.set_default_size(340, -1)
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dlg.add_button("Save" if initial else "Add", Gtk.ResponseType.OK)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        entry = Gtk.Entry()
+        entry.set_text(initial)
+        entry.set_placeholder_text("Type label text...")
+        entry.set_activates_default(True)
+        box = dlg.get_content_area()
+        box.set_border_width(14)
+        box.add(entry)
+        dlg.show_all()
+        resp = dlg.run()
+        txt = entry.get_text().strip()
+        dlg.destroy()
+        return (resp == Gtk.ResponseType.OK), txt
+
     def _on_press(self, _w, event):
         if event.button != 1 or not self.base_pixbuf:
             return
         pt = self._to_img_coords(event.x, event.y)
+
+        # Allow grabbing & dragging ANY existing text label (when using Text tool, or double-click to edit)
+        hit = self._find_text_at(pt)
+        if hit is not None and self.tool == "text":
+            if event.type == Gdk.EventType._2BUTTON_PRESS:
+                ok, txt = self._edit_text_dialog(initial=hit.get("text", ""), title="Edit Text Label")
+                if ok:
+                    if txt:
+                        hit["text"] = txt
+                    else:
+                        self.annotations.remove(hit)
+                    self.area.queue_draw()
+                return
+            tx, ty = hit["pts"][0]
+            self.drag_text_item = hit
+            self.drag_text_offset = (pt[0] - tx, pt[1] - ty)
+            gw = self.area.get_window()
+            if gw is not None:
+                try:
+                    gw.set_cursor(Gdk.Cursor.new_from_name(self.get_display(), "move"))
+                except Exception:
+                    pass
+            self.status_lbl.set_text("Dragging text label — release to drop (double-click to edit)")
+            self.area.queue_draw()
+            return
+
         if self.tool == "text":
-            dlg = Gtk.Dialog(title="Add Text Label", transient_for=self, flags=Gtk.DialogFlags.MODAL)
-            dlg.set_default_size(340, -1)
-            dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
-            dlg.add_button("Add", Gtk.ResponseType.OK)
-            dlg.set_default_response(Gtk.ResponseType.OK)
-            entry = Gtk.Entry()
-            entry.set_placeholder_text("Type label text...")
-            entry.set_activates_default(True)
-            box = dlg.get_content_area()
-            box.set_border_width(14)
-            box.add(entry)
-            dlg.show_all()
-            resp = dlg.run()
-            txt = entry.get_text().strip()
-            dlg.destroy()
-            if resp == Gtk.ResponseType.OK and txt:
+            ok, txt = self._edit_text_dialog(initial="", title="Add Text Label")
+            if ok and txt:
                 self.annotations.append({
                     "kind": "text",
                     "color": self.color,
@@ -1102,6 +1170,7 @@ class SnipEditor(Gtk.Window):
                     "text": txt,
                 })
                 self.redo_stack.clear()
+                self.status_lbl.set_text("Tip: drag any text label to move it  •  double-click to edit")
                 self.area.queue_draw()
             return
         if self.tool == "crop":
@@ -1119,6 +1188,13 @@ class SnipEditor(Gtk.Window):
         if not self.base_pixbuf:
             return
         pt = self._to_img_coords(event.x, event.y)
+        if self.drag_text_item is not None:
+            ox, oy = self.drag_text_offset
+            nx = max(0.0, min(self.base_pixbuf.get_width(), pt[0] - ox))
+            ny = max(0.0, min(self.base_pixbuf.get_height(), pt[1] - oy))
+            self.drag_text_item["pts"] = [(nx, ny)]
+            self.area.queue_draw()
+            return
         if self.crop_rect is not None:
             x1, y1, _, _ = self.crop_rect
             self.crop_rect = (x1, y1, pt[0], pt[1])
@@ -1129,9 +1205,28 @@ class SnipEditor(Gtk.Window):
             else:
                 self.active_item["pts"] = [self.active_item["pts"][0], pt]
             self.area.queue_draw()
+        elif self.tool == "text":
+            gw = self.area.get_window()
+            if gw is not None:
+                try:
+                    cname = "move" if self._find_text_at(pt) is not None else "text"
+                    gw.set_cursor(Gdk.Cursor.new_from_name(self.get_display(), cname))
+                except Exception:
+                    pass
 
     def _on_release(self, _w, event):
         if event.button != 1 or not self.base_pixbuf:
+            return
+        if self.drag_text_item is not None:
+            self.drag_text_item = None
+            gw = self.area.get_window()
+            if gw is not None:
+                try:
+                    gw.set_cursor(Gdk.Cursor.new_from_name(self.get_display(), "text"))
+                except Exception:
+                    pass
+            self.status_lbl.set_text("Text label moved — drag again anytime or double-click to edit")
+            self.area.queue_draw()
             return
         if self.crop_rect is not None:
             x1, y1, x2, y2 = self.crop_rect
