@@ -36,6 +36,13 @@ if [ -f /opt/nos-compiz/libanimation.so ]; then
     chmod 644 "${PKG_ROOT}/opt/nos-compiz/libanimation.so"
 fi
 
+# Include patched Plank macOS folder stack libplank.so.1.0.0 if built in /opt/nos-plank
+if [ -f /opt/nos-plank/libplank.so.1.0.0 ]; then
+    mkdir -p "${PKG_ROOT}/opt/nos-plank"
+    cp -f /opt/nos-plank/libplank.so.1.0.0 "${PKG_ROOT}/opt/nos-plank/libplank.so.1.0.0"
+    chmod 644 "${PKG_ROOT}/opt/nos-plank/libplank.so.1.0.0"
+fi
+
 echo "${VERSION}" > "${PKG_ROOT}/etc/nos-version"
 chmod 755 "${PKG_ROOT}/usr/local/bin/"* 2>/dev/null || true
 [ -f "${PKG_ROOT}/etc/sudoers.d/nos-updater" ] && chmod 0440 "${PKG_ROOT}/etc/sudoers.d/nos-updater"
@@ -256,6 +263,13 @@ if [ -f /opt/nos-compiz/libanimation.so ] && [ -d /usr/lib/compiz ]; then
     fi
     ln -sf /opt/nos-compiz/libanimation.so /usr/lib/compiz/libanimation.so
 fi
+# Install patched Plank macOS folder stack libplank.so.1.0.0 via dpkg-divert
+if [ -f /opt/nos-plank/libplank.so.1.0.0 ] && [ -d /usr/lib/x86_64-linux-gnu ]; then
+    if ! dpkg-divert --list /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0 2>/dev/null | grep -q libplank.so.1.0.0.distrib; then
+        dpkg-divert --package nos-desktop --add --rename --divert /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0.distrib /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0 >/dev/null 2>&1 || true
+    fi
+    ln -sf /opt/nos-plank/libplank.so.1.0.0 /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0
+fi
 # Regenerate Compiz Magic Lamp (macOS Genie v2: 0 waves, 100-row mesh, 440ms) profiles once
 if [ ! -f /var/lib/nos-magiclamp-v2 ] && [ -x /usr/local/bin/nos-compiz-apply ]; then
     touch /var/lib/nos-magiclamp-v2 2>/dev/null || true
@@ -283,6 +297,10 @@ set -e
 if [ "$1" = "remove" ] && dpkg-divert --list /usr/lib/compiz/libanimation.so 2>/dev/null | grep -q libanimation.so.distrib; then
     rm -f /usr/lib/compiz/libanimation.so
     dpkg-divert --package nos-desktop --remove --rename /usr/lib/compiz/libanimation.so >/dev/null 2>&1 || true
+fi
+if [ "$1" = "remove" ] && dpkg-divert --list /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0 2>/dev/null | grep -q libplank.so.1.0.0.distrib; then
+    rm -f /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0
+    dpkg-divert --package nos-desktop --remove --rename /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0 >/dev/null 2>&1 || true
 fi
 exit 0
 EOF

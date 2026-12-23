@@ -80,6 +80,12 @@ if [ -f /opt/nos-compiz/libanimation.so ]; then
     cp -f /opt/nos-compiz/libanimation.so "${WORK_DIR}/config/includes.chroot/opt/nos-compiz/libanimation.so"
     chmod 644 "${WORK_DIR}/config/includes.chroot/opt/nos-compiz/libanimation.so"
 fi
+if [ -f /opt/nos-plank/libplank.so.1.0.0 ]; then
+    echo "[NOS] Bundling patched Plank libplank.so.1.0.0 (macOS folder dock icons)..."
+    mkdir -p "${WORK_DIR}/config/includes.chroot/opt/nos-plank"
+    cp -f /opt/nos-plank/libplank.so.1.0.0 "${WORK_DIR}/config/includes.chroot/opt/nos-plank/libplank.so.1.0.0"
+    chmod 644 "${WORK_DIR}/config/includes.chroot/opt/nos-plank/libplank.so.1.0.0"
+fi
 
 # Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz/.gpg/.so/picom-v12/gtk-window-decorator files!)
 find "${WORK_DIR}/config" -type f \

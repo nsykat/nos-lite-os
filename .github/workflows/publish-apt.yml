@@ -53,10 +53,56 @@ jobs:
           name: nos-compiz-anim
           path: out-compiz/libanimation.so
 
+  build-plank-nos:
+    name: Build Patched Plank macOS Folder Stack (Debian Bookworm)
+    runs-on: ubuntu-24.04
+    container: debian:bookworm
+
+    steps:
+      - name: Checkout NOS repository
+        uses: actions/checkout@v4
+
+      - name: Install Bookworm Plank build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl xz-utils patch build-essential pkg-config python3 \
+            valac intltool gettext libtool automake autoconf \
+            libbamf3-dev libcairo2-dev libdbusmenu-gtk3-dev libgdk-pixbuf-2.0-dev \
+            libgee-0.8-dev libgnome-menu-3-dev libgtk-3-dev libwnck-3-dev \
+            libx11-dev libxi-dev libxfixes-dev
+
+      - name: Compile patched Plank 0.11.89 libplank.so.1.0.0
+        run: |
+          sed -i 's/\r$//' scripts/patch-plank-nos.py
+          mkdir -p /tmp/plank-src /tmp/plank-deb out-plank
+          curl -fsSL https://deb.debian.org/debian/pool/main/p/plank/plank_0.11.89.orig.tar.xz | tar -xJ -C /tmp/plank-src --strip-components=1
+          curl -fsSL https://deb.debian.org/debian/pool/main/p/plank/plank_0.11.89-4.debian.tar.xz | tar -xJ -C /tmp/plank-deb
+          cd /tmp/plank-src
+          for P in 0001_changed-plank-positioning-according-to-workarea.patch 0002_fix_disappearing_dock_items.patch; do
+            patch -p1 < "/tmp/plank-deb/debian/patches/$P"
+          done
+          python3 "$GITHUB_WORKSPACE/scripts/patch-plank-nos.py" lib/Items/FileDockItem.vala
+          touch lib/Items/FileDockItem.vala
+          rm -f lib/libplank_la_vala.stamp lib/plank_internal_la_vala.stamp
+          ./configure --prefix=/usr --libdir=/usr/lib/x86_64-linux-gnu --disable-static --enable-barriers --enable-dbusmenu --disable-docs --disable-headless-tests
+          make -C data -j"$(nproc)"
+          make -C lib -j"$(nproc)"
+          install -Dm644 lib/.libs/libplank.so.1.0.0 "$GITHUB_WORKSPACE/out-plank/libplank.so.1.0.0"
+          strip --strip-unneeded "$GITHUB_WORKSPACE/out-plank/libplank.so.1.0.0"
+          nm -D "$GITHUB_WORKSPACE/out-plank/libplank.so.1.0.0" | grep -q plank_file_dock_item_get_type
+          ls -lh "$GITHUB_WORKSPACE/out-plank/libplank.so.1.0.0"
+
+      - name: Upload patched libplank.so.1.0.0 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nos-plank-lib
+          path: out-plank/libplank.so.1.0.0
+
   publish-apt:
     name: Build & Sign NOS APT Repo (https://nos.nsykat.com/apt/)
     runs-on: ubuntu-24.04
-    needs: build-compiz-anim
+    needs: [build-compiz-anim, build-plank-nos]
 
     steps:
       - name: Checkout NOS repository
@@ -68,12 +114,20 @@ jobs:
           name: nos-compiz-anim
           path: /tmp/nos-compiz-artifact
 
-      - name: Stage patched libanimation.so into /opt/nos-compiz
+      - name: Download patched Plank macOS folder libplank.so.1.0.0
+        uses: actions/download-artifact@v4
+        with:
+          name: nos-plank-lib
+          path: /tmp/nos-plank-artifact
+
+      - name: Stage patched libraries into /opt/nos-compiz and /opt/nos-plank
         run: |
-          sudo mkdir -p /opt/nos-compiz
+          sudo mkdir -p /opt/nos-compiz /opt/nos-plank
           sudo cp -f /tmp/nos-compiz-artifact/libanimation.so /opt/nos-compiz/libanimation.so
           sudo chmod 644 /opt/nos-compiz/libanimation.so
-          ls -lh /opt/nos-compiz/libanimation.so
+          sudo cp -f /tmp/nos-plank-artifact/libplank.so.1.0.0 /opt/nos-plank/libplank.so.1.0.0
+          sudo chmod 644 /opt/nos-plank/libplank.so.1.0.0
+          ls -lh /opt/nos-compiz/libanimation.so /opt/nos-plank/libplank.so.1.0.0
 
       - name: Install Debian APT Packaging Tools
         run: |

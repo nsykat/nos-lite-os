@@ -160,6 +160,14 @@ if [ -f /opt/nos-compiz/libanimation.so ] && [ -d /usr/lib/compiz ]; then
     ln -sf /opt/nos-compiz/libanimation.so /usr/lib/compiz/libanimation.so
 fi
 
+# Install NOS patched Plank macOS folder stack libplank.so.1.0.0 via dpkg-divert
+if [ -f /opt/nos-plank/libplank.so.1.0.0 ] && [ -d /usr/lib/x86_64-linux-gnu ]; then
+    if ! dpkg-divert --list /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0 2>/dev/null | grep -q libplank.so.1.0.0.distrib; then
+        dpkg-divert --package nos-desktop --add --rename --divert /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0.distrib /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0 || true
+    fi
+    ln -sf /opt/nos-plank/libplank.so.1.0.0 /usr/lib/x86_64-linux-gnu/libplank.so.1.0.0
+fi
+
 chmod +x /etc/skel/.config/openbox/autostart || true
 [ -f /etc/sudoers.d/nos-updater ] && chmod 0440 /etc/sudoers.d/nos-updater || true
 systemctl enable nos-apt-init.service 2>/dev/null || true

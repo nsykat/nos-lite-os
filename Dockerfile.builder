@@ -77,6 +77,12 @@ RUN apt-get update && apt-get install -y \
     gettext \
     librsvg2-dev \
     libxslt1-dev \
+    valac \
+    libbamf3-dev \
+    libdbusmenu-gtk3-dev \
+    libgee-0.8-dev \
+    libgnome-menu-3-dev \
+    patch \
     libmarco-dev \
     libwnck-3-dev \
     libgtk-3-dev \
@@ -126,6 +132,25 @@ RUN sed -i 's/\r$//' /tmp/patch-compiz-anim-nos.py \
     && nm -D /opt/nos-compiz/libanimation.so | grep -q getCompPluginInfo20070830 \
     && ldd /opt/nos-compiz/libanimation.so \
     && rm -rf /tmp/compiz-plugins-src /tmp/patch-compiz-anim-nos.py
+
+COPY scripts/patch-plank-nos.py /tmp/patch-plank-nos.py
+RUN sed -i 's/\r$//' /tmp/patch-plank-nos.py \
+    && mkdir -p /tmp/plank-src /tmp/plank-deb \
+    && curl -fsSL https://deb.debian.org/debian/pool/main/p/plank/plank_0.11.89.orig.tar.xz | tar -xJ -C /tmp/plank-src --strip-components=1 \
+    && curl -fsSL https://deb.debian.org/debian/pool/main/p/plank/plank_0.11.89-4.debian.tar.xz | tar -xJ -C /tmp/plank-deb \
+    && cd /tmp/plank-src \
+    && patch -p1 < /tmp/plank-deb/debian/patches/0001_changed-plank-positioning-according-to-workarea.patch \
+    && patch -p1 < /tmp/plank-deb/debian/patches/0002_fix_disappearing_dock_items.patch \
+    && python3 /tmp/patch-plank-nos.py lib/Items/FileDockItem.vala \
+    && touch lib/Items/FileDockItem.vala \
+    && rm -f lib/libplank_la_vala.stamp lib/plank_internal_la_vala.stamp \
+    && ./configure --prefix=/usr --libdir=/usr/lib/x86_64-linux-gnu --disable-static --enable-barriers --enable-dbusmenu --disable-docs --disable-headless-tests \
+    && make -C data -j"$(nproc)" \
+    && make -C lib -j"$(nproc)" \
+    && install -Dm644 lib/.libs/libplank.so.1.0.0 /opt/nos-plank/libplank.so.1.0.0 \
+    && strip --strip-unneeded /opt/nos-plank/libplank.so.1.0.0 \
+    && nm -D /opt/nos-plank/libplank.so.1.0.0 | grep -q plank_file_dock_item_get_type \
+    && rm -rf /tmp/plank-src /tmp/plank-deb /tmp/patch-plank-nos.py
 
 COPY config/includes.chroot/etc/skel/.config/picom/picom-v12.conf /tmp/picom-v12.conf
 COPY config/includes.chroot/usr/share/themes/NOS-Dark /usr/share/themes/NOS-Dark
