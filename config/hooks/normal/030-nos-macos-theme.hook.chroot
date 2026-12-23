@@ -152,6 +152,14 @@ if [ -x /usr/local/bin/nos-compiz-apply ]; then
     python3 /usr/local/bin/nos-compiz-apply magic-lamp /etc/skel/.config/compiz/compizconfig
 fi
 
+# Install NOS patched Compiz macOS Genie libanimation.so via dpkg-divert so apt upgrades stay clean
+if [ -f /opt/nos-compiz/libanimation.so ] && [ -d /usr/lib/compiz ]; then
+    if ! dpkg-divert --list /usr/lib/compiz/libanimation.so 2>/dev/null | grep -q libanimation.so.distrib; then
+        dpkg-divert --package nos-desktop --add --rename --divert /usr/lib/compiz/libanimation.so.distrib /usr/lib/compiz/libanimation.so || true
+    fi
+    ln -sf /opt/nos-compiz/libanimation.so /usr/lib/compiz/libanimation.so
+fi
+
 chmod +x /etc/skel/.config/openbox/autostart || true
 [ -f /etc/sudoers.d/nos-updater ] && chmod 0440 /etc/sudoers.d/nos-updater || true
 systemctl enable nos-apt-init.service 2>/dev/null || true

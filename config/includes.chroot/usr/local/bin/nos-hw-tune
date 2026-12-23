@@ -1,5 +1,5 @@
 #!/bin/sh
-# NOS 1.0 - Compositor & macOS Window Animation Engine (nos-hw-tune)
+# NOS - Compositor & macOS Window Animation Engine (nos-hw-tune)
 # Automatically selects hardware-accelerated Compiz Magic Lamp on real GPUs, and
 # ultra-fast Openbox + Picom v12 (macOS Scale-Into-Dock via XRender) on software
 # OpenGL VMs (llvmpipe/VirtualBox) so login is instant (~1.5s) instead of stalling 14s.
@@ -85,8 +85,10 @@ fi
 
 COMPIZ_DIR="$HOME/.config/compiz/compizconfig"
 CUR_PRESET=""
+CUR_REV=""
 [ -f "$COMPIZ_DIR/.preset" ] && CUR_PRESET=$(cat "$COMPIZ_DIR/.preset" 2>/dev/null | tr -d '\r\n')
-if [ ! -f "$COMPIZ_DIR/Default.ini" ] || [ "$CUR_PRESET" != "$ANIM_MODE" ]; then
+[ -f "$COMPIZ_DIR/.rev" ] && CUR_REV=$(cat "$COMPIZ_DIR/.rev" 2>/dev/null | tr -d '\r\n')
+if [ ! -f "$COMPIZ_DIR/Default.ini" ] || [ "$CUR_PRESET" != "$ANIM_MODE" ] || [ "$CUR_REV" != "nos-genie-v2" ]; then
     if [ -x /usr/local/bin/nos-compiz-apply ]; then
         python3 /usr/local/bin/nos-compiz-apply "$ANIM_MODE" "$COMPIZ_DIR" 2>/dev/null || true
     fi

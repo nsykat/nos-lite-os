@@ -29,6 +29,13 @@ if [ -x /opt/nos-gwd/gtk-window-decorator ]; then
     chmod 755 "${PKG_ROOT}/usr/local/bin/gtk-window-decorator"
 fi
 
+# Include patched Compiz macOS Genie libanimation.so if built in /opt/nos-compiz
+if [ -f /opt/nos-compiz/libanimation.so ]; then
+    mkdir -p "${PKG_ROOT}/opt/nos-compiz"
+    cp -f /opt/nos-compiz/libanimation.so "${PKG_ROOT}/opt/nos-compiz/libanimation.so"
+    chmod 644 "${PKG_ROOT}/opt/nos-compiz/libanimation.so"
+fi
+
 echo "${VERSION}" > "${PKG_ROOT}/etc/nos-version"
 chmod 755 "${PKG_ROOT}/usr/local/bin/"* 2>/dev/null || true
 [ -f "${PKG_ROOT}/etc/sudoers.d/nos-updater" ] && chmod 0440 "${PKG_ROOT}/etc/sudoers.d/nos-updater"
@@ -57,9 +64,9 @@ Installed-Size: ${INSTALLED_KB}
 Depends: nos-wallpapers
 Maintainer: SOFTOPARKBD <support@nsykat.com>
 Homepage: https://nos.nsykat.com/
-Description: NOS 1.0 macOS-Edition Desktop Core, Themes, Widgets & OTA Updater
+Description: NOS macOS-Edition Desktop Core, Themes, Widgets & OTA Updater
  Official SOFTOPARKBD desktop scripts, macOS themes, WirePlumber audio rules,
- and system utilities for NOS 1.0 (Debian 12 Bookworm amd64).
+ and system utilities for NOS (Debian 12 Bookworm amd64).
 EOF
 
 cat << 'EOF' > "${PKG_ROOT}/DEBIAN/postinst"
@@ -242,9 +249,44 @@ if [ ! -f /var/lib/nos-brand-v1 ]; then
         command -v update-grub >/dev/null 2>&1 && update-grub >/dev/null 2>&1 || true
     fi
 fi
+# Install patched Compiz macOS Genie libanimation.so via dpkg-divert so apt upgrades stay clean
+if [ -f /opt/nos-compiz/libanimation.so ] && [ -d /usr/lib/compiz ]; then
+    if ! dpkg-divert --list /usr/lib/compiz/libanimation.so 2>/dev/null | grep -q libanimation.so.distrib; then
+        dpkg-divert --package nos-desktop --add --rename --divert /usr/lib/compiz/libanimation.so.distrib /usr/lib/compiz/libanimation.so >/dev/null 2>&1 || true
+    fi
+    ln -sf /opt/nos-compiz/libanimation.so /usr/lib/compiz/libanimation.so
+fi
+# Regenerate Compiz Magic Lamp (macOS Genie v2: 0 waves, 100-row mesh, 440ms) profiles once
+if [ ! -f /var/lib/nos-magiclamp-v2 ] && [ -x /usr/local/bin/nos-compiz-apply ]; then
+    touch /var/lib/nos-magiclamp-v2 2>/dev/null || true
+    python3 /usr/local/bin/nos-compiz-apply magic-lamp /etc/skel/.config/compiz/compizconfig >/dev/null 2>&1 || true
+    for HOME_DIR in /home/*; do
+        [ -d "$HOME_DIR" ] || continue
+        USER_NAME=$(basename "$HOME_DIR")
+        CDIR="$HOME_DIR/.config/compiz/compizconfig"
+        PRESET="magic-lamp"
+        if [ -f "$CDIR/.preset" ]; then
+            SAVED_P=$(cat "$CDIR/.preset" 2>/dev/null | tr -d '\r\n')
+            [ -n "$SAVED_P" ] && PRESET="$SAVED_P"
+        fi
+        python3 /usr/local/bin/nos-compiz-apply "$PRESET" "$CDIR" >/dev/null 2>&1 || true
+        chown -R "$USER_NAME:$USER_NAME" "$HOME_DIR/.config/compiz" 2>/dev/null || true
+    done
+fi
 exit 0
 EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst"
+
+cat << 'EOF' > "${PKG_ROOT}/DEBIAN/prerm"
+#!/bin/sh
+set -e
+if [ "$1" = "remove" ] && dpkg-divert --list /usr/lib/compiz/libanimation.so 2>/dev/null | grep -q libanimation.so.distrib; then
+    rm -f /usr/lib/compiz/libanimation.so
+    dpkg-divert --package nos-desktop --remove --rename /usr/lib/compiz/libanimation.so >/dev/null 2>&1 || true
+fi
+exit 0
+EOF
+chmod 0755 "${PKG_ROOT}/DEBIAN/prerm"
 
 DEB_NAME="nos-desktop_${VERSION}_amd64.deb"
 dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${APT_DIR}/pool/main/n/nos-desktop/${DEB_NAME}"

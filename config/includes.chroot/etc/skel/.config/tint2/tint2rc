@@ -1,4 +1,4 @@
-# NOS 1.0 - Ultra-Translucent macOS Tahoe/Sequoia Top Menu Bar
+# NOS - Ultra-Translucent macOS Tahoe/Sequoia Top Menu Bar
 
 # Background 1: Transparent Frosted Glass Top Bar
 rounded = 0
@@ -20,8 +20,9 @@ background_color = #11192e 92
 border_color = #38bdf8 30
 
 # Panel Layout:
-# Left: [NOS] File Edit View Go Window Help | Middle: Active Window + Spacer | Right: NetSpeed, Kbd, Tray, Search, ControlCenter, Notifications(Badge), Clock, Profile, Power
-panel_items = PPPPPPPTFEESPPECEP
+# Left: [NOS] File Edit View Go Window Help | Middle: Flexible Spacer | Right: NetSpeed, Kbd, Tray, Search, ControlCenter, Notifications(Badge), Clock, Profile, Power
+# (No Tint2 taskbar 'T' so Plank Dock is the sole owner of _NET_WM_ICON_GEOMETRY for macOS Genie minimize)
+panel_items = PPPPPPPFEESPPECEP
 panel_size = 100% 28
 panel_margin = 0 0
 panel_padding = 6 2 4

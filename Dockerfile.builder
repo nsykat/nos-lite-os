@@ -70,6 +70,13 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg62-turbo-dev \
     libglu1-mesa-dev \
+    compiz-dev \
+    compiz-bcop \
+    libdecoration0-dev \
+    libtool \
+    gettext \
+    librsvg2-dev \
+    libxslt1-dev \
     libmarco-dev \
     libwnck-3-dev \
     libgtk-3-dev \
@@ -105,6 +112,20 @@ RUN sed -i 's/\r$//' /tmp/patch-gwd-nos.py \
     && LD_LIBRARY_PATH=/tmp/gwd-stage/usr/lib/x86_64-linux-gnu ldd /opt/nos-gwd/gtk-window-decorator \
     && LD_LIBRARY_PATH=/tmp/gwd-stage/usr/lib/x86_64-linux-gnu xvfb-run -a /opt/nos-gwd/gtk-window-decorator --help \
     && rm -rf /tmp/compiz-src /tmp/gwd-stage /tmp/patch-gwd-nos.py
+
+COPY scripts/patch-compiz-anim-nos.py /tmp/patch-compiz-anim-nos.py
+RUN sed -i 's/\r$//' /tmp/patch-compiz-anim-nos.py \
+    && mkdir -p /tmp/compiz-plugins-src \
+    && curl -fsSL http://deb.debian.org/debian/pool/main/c/compiz-plugins-main/compiz-plugins-main_0.8.18.orig.tar.xz | tar -xJ -C /tmp/compiz-plugins-src --strip-components=1 \
+    && python3 /tmp/patch-compiz-anim-nos.py /tmp/compiz-plugins-src \
+    && cd /tmp/compiz-plugins-src \
+    && ./configure --prefix=/usr --libdir=/usr/lib --disable-jpeg \
+    && make -C src/animation -j"$(nproc)" \
+    && install -Dm644 src/animation/.libs/libanimation.so /opt/nos-compiz/libanimation.so \
+    && strip --strip-unneeded /opt/nos-compiz/libanimation.so \
+    && nm -D /opt/nos-compiz/libanimation.so | grep -q getCompPluginInfo20070830 \
+    && ldd /opt/nos-compiz/libanimation.so \
+    && rm -rf /tmp/compiz-plugins-src /tmp/patch-compiz-anim-nos.py
 
 COPY config/includes.chroot/etc/skel/.config/picom/picom-v12.conf /tmp/picom-v12.conf
 COPY config/includes.chroot/usr/share/themes/NOS-Dark /usr/share/themes/NOS-Dark

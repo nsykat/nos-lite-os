@@ -74,10 +74,16 @@ if [ -x /opt/nos-gwd/gtk-window-decorator ]; then
     cp -f /opt/nos-gwd/gtk-window-decorator "${WORK_DIR}/config/includes.chroot/usr/local/bin/gtk-window-decorator"
     chmod 755 "${WORK_DIR}/config/includes.chroot/usr/local/bin/gtk-window-decorator"
 fi
+if [ -f /opt/nos-compiz/libanimation.so ]; then
+    echo "[NOS] Bundling patched Compiz libanimation.so (authentic macOS Genie engine)..."
+    mkdir -p "${WORK_DIR}/config/includes.chroot/opt/nos-compiz"
+    cp -f /opt/nos-compiz/libanimation.so "${WORK_DIR}/config/includes.chroot/opt/nos-compiz/libanimation.so"
+    chmod 644 "${WORK_DIR}/config/includes.chroot/opt/nos-compiz/libanimation.so"
+fi
 
-# Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz/.gpg/picom-v12/gtk-window-decorator files!)
+# Strip any Windows CRLF line endings ONLY from text/script files (NEVER touch binary .png/.jpg/.deb/.gz/.xz/.gpg/.so/picom-v12/gtk-window-decorator files!)
 find "${WORK_DIR}/config" -type f \
-    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" ! -name "*.gpg" ! -name "picom-v12" ! -name "gtk-window-decorator" \
+    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.svgz" ! -name "*.ico" ! -name "*.deb" ! -name "*.gz" ! -name "*.xz" ! -name "*.gpg" ! -name "*.so" ! -name "picom-v12" ! -name "gtk-window-decorator" \
     \( -name "*.chroot" -o -name "*.binary" -o -name "*.sh" -o -name "*.lua" -o -name "autostart" -o -name "*rc" -o -name "themerc" -o -name "*.xml" -o -name "*.xbm" -o -name "*.theme" -o -name "*.plymouth" -o -name "*.script" -o -name "*.conf" -o -name "*.cfg" -o -name "*.rasi" -o -name "*.ini" -o -name "*.css" -o -name "*.json" -o -name "*.service" -o -name "*.desktop" -o -name "*.csv" -o -name "*.rules" -o -name "*.list" -o -name ".gtkrc-2.0" \) \
     -exec sed -i 's/\r$//' {} +
 for SCRIPT_FILE in "${WORK_DIR}/config/includes.chroot/usr/local/bin/"nos-*; do

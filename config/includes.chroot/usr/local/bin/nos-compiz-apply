@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# NOS 1.0 - Compiz 0.8.18 Profile Generator & Live Animation Preset Switcher
+# NOS - Compiz 0.8.18 Profile Generator & Live Animation Preset Switcher
 # Recursively reads installed /usr/share/compiz/*.xml schemas (including <group>/<subgroup>)
 # so as_ vs s0_ prefixes and option names match Debian Bookworm Compiz 0.8.18 100%.
 
@@ -8,12 +8,13 @@ import sys
 import xml.etree.ElementTree as ET
 
 EFFECTS = {
-    "magic-lamp": ("animation:Magic Lamp", 340),
-    "zoom": ("animation:Zoom", 240),
-    "curved-fold": ("animation:Curved Fold", 300),
-    "sidekick": ("animation:Sidekick", 320),
-    "glide": ("animation:Glide 2", 280),
+    "magic-lamp": ("animation:Magic Lamp", 440),
+    "zoom": ("animation:Zoom", 260),
+    "curved-fold": ("animation:Curved Fold", 320),
+    "sidekick": ("animation:Sidekick", 340),
+    "glide": ("animation:Glide 2", 300),
 }
+PROFILE_REV = "nos-genie-v2"
 
 PRESET = sys.argv[1] if len(sys.argv) > 1 else "magic-lamp"
 TARGET_DIR = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser("~/.config/compiz/compizconfig")
@@ -72,7 +73,7 @@ work_meta = inspect_plugin_xml("workarounds")
 
 candidate_plugins = [
     "core", "ccp", "move", "resize", "place", "decoration",
-    "workarounds", "png", "svg", "regex", "animation",
+    "workarounds", "regex", "animation",
     "switcher", "commands",
 ]
 active_plugins = []
@@ -141,11 +142,12 @@ lines.append(f"{opt_key(anim_meta, 'focus_effects', 's0_')} = animation:None;")
 lines.append(f"{opt_key(anim_meta, 'focus_durations', 's0_')} = 50;")
 lines.append(f"{opt_key(anim_meta, 'focus_matches', 's0_')} = any;")
 lines.append(f"{opt_key(anim_meta, 'focus_options', 's0_')} = ;")
-lines.append(f"{opt_key(anim_meta, 'magic_lamp_grid_res', 's0_')} = 20")
-lines.append(f"{opt_key(anim_meta, 'magic_lamp_max_waves', 's0_')} = 2")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_grid_res', 's0_')} = 100")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_max_waves', 's0_')} = 0")
 lines.append(f"{opt_key(anim_meta, 'magic_lamp_amp_min', 's0_')} = 200")
-lines.append(f"{opt_key(anim_meta, 'magic_lamp_amp_max', 's0_')} = 240")
-lines.append(f"{opt_key(anim_meta, 'magic_lamp_open_start_width', 's0_')} = 30")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_amp_max', 's0_')} = 200")
+lines.append(f"{opt_key(anim_meta, 'magic_lamp_open_start_width', 's0_')} = 44")
+lines.append(f"{opt_key(anim_meta, 'time_step', 's0_')} = 10")
 lines.append("")
 
 lines.append("[place]")
@@ -173,3 +175,5 @@ with open(os.path.join(TARGET_DIR, "Default.ini"), "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 with open(os.path.join(TARGET_DIR, ".preset"), "w", encoding="utf-8") as f:
     f.write(PRESET)
+with open(os.path.join(TARGET_DIR, ".rev"), "w", encoding="utf-8") as f:
+    f.write(PROFILE_REV)

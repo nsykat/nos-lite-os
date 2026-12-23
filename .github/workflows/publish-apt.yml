@@ -12,13 +12,68 @@ permissions:
   contents: read
 
 jobs:
-  publish-apt:
-    name: Build & Sign NOS APT Repo (https://nos.nsykat.com/apt/)
+  build-compiz-anim:
+    name: Build Patched Compiz macOS Genie Plugin (Debian Bookworm)
     runs-on: ubuntu-24.04
+    container: debian:bookworm
 
     steps:
       - name: Checkout NOS repository
         uses: actions/checkout@v4
+
+      - name: Install Bookworm Compiz build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl xz-utils build-essential pkg-config python3 \
+            compiz-dev compiz-bcop libdecoration0-dev libglu1-mesa-dev \
+            libtool gettext intltool libxslt1-dev libxml2-dev libsm-dev \
+            libice-dev libglib2.0-dev libcairo2-dev librsvg2-dev \
+            libjpeg62-turbo-dev libstartup-notification0-dev \
+            libxcomposite-dev libxdamage-dev libxfixes-dev libxrandr-dev \
+            libxi-dev libxinerama-dev libxcursor-dev
+
+      - name: Compile patched Compiz 0.8.18 libanimation.so (macOS Genie)
+        run: |
+          sed -i 's/\r$//' scripts/patch-compiz-anim-nos.py
+          mkdir -p /tmp/compiz-plugins-src out-compiz
+          curl -fsSL https://deb.debian.org/debian/pool/main/c/compiz-plugins-main/compiz-plugins-main_0.8.18.orig.tar.xz | tar -xJ -C /tmp/compiz-plugins-src --strip-components=1
+          python3 scripts/patch-compiz-anim-nos.py /tmp/compiz-plugins-src
+          cd /tmp/compiz-plugins-src
+          ./configure --prefix=/usr --libdir=/usr/lib --disable-jpeg
+          make -C src/animation -j"$(nproc)"
+          install -Dm644 src/animation/.libs/libanimation.so "$GITHUB_WORKSPACE/out-compiz/libanimation.so"
+          strip --strip-unneeded "$GITHUB_WORKSPACE/out-compiz/libanimation.so"
+          nm -D "$GITHUB_WORKSPACE/out-compiz/libanimation.so" | grep -q getCompPluginInfo20070830
+          ls -lh "$GITHUB_WORKSPACE/out-compiz/libanimation.so"
+
+      - name: Upload patched libanimation.so artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nos-compiz-anim
+          path: out-compiz/libanimation.so
+
+  publish-apt:
+    name: Build & Sign NOS APT Repo (https://nos.nsykat.com/apt/)
+    runs-on: ubuntu-24.04
+    needs: build-compiz-anim
+
+    steps:
+      - name: Checkout NOS repository
+        uses: actions/checkout@v4
+
+      - name: Download patched Compiz macOS Genie libanimation.so
+        uses: actions/download-artifact@v4
+        with:
+          name: nos-compiz-anim
+          path: /tmp/nos-compiz-artifact
+
+      - name: Stage patched libanimation.so into /opt/nos-compiz
+        run: |
+          sudo mkdir -p /opt/nos-compiz
+          sudo cp -f /tmp/nos-compiz-artifact/libanimation.so /opt/nos-compiz/libanimation.so
+          sudo chmod 644 /opt/nos-compiz/libanimation.so
+          ls -lh /opt/nos-compiz/libanimation.so
 
       - name: Install Debian APT Packaging Tools
         run: |
