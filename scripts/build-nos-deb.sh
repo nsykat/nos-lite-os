@@ -182,8 +182,8 @@ PYEOF
 fi
 
 # Refresh Plymouth boot splash in initramfs when upgrading existing installs (once)
-if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymouth-v4 ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    touch /var/lib/nos-plymouth-v4
+if [ -f /usr/share/plymouth/themes/nos/nos.script ] && [ ! -f /var/lib/nos-plymouth-v5 ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    touch /var/lib/nos-plymouth-v5
     plymouth-set-default-theme -R nos >/dev/null 2>&1 || true
 fi
 # Smooth boot handoff v2 (preserve Plymouth framebuffer into Xorg; silence GRUB Loading Linux messages; switch VMs to auto fast XRender)

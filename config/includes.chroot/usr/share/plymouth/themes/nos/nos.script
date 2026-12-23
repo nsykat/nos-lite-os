@@ -16,15 +16,15 @@ logo.sprite.SetOpacity(1);
 
 // Dynamic mode-aware status label beneath the glowing dots
 mode = Plymouth.GetMode();
-status_text = "Starting NOS 1.0...";
+status_text = "Starting NOS...";
 if (mode == "reboot") {
-    status_text = "Restarting NOS 1.0...";
+    status_text = "Restarting NOS...";
 } else if (mode == "shutdown") {
-    status_text = "Shutting down NOS 1.0...";
+    status_text = "Shutting down NOS...";
 } else if (mode == "suspend") {
-    status_text = "Suspending NOS 1.0...";
+    status_text = "Suspending NOS...";
 } else if (mode == "resume") {
-    status_text = "Resuming NOS 1.0...";
+    status_text = "Resuming NOS...";
 }
 
 status.image = Image.Text(status_text, 0.72, 0.84, 0.96, 1, "Noto Sans 11");
