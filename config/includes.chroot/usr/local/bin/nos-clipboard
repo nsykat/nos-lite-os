@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+# NOS 1.0 - Professional Dark-Glass Clipboard History Manager
+# Usage:
+#   nos-clipboard           -> Open Clipboard History popup window
+#   nos-clipboard --daemon  -> Lightweight background clipboard watcher
+import os
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+import sys
+import json
+import time
+import shutil
+import subprocess
+
+STATE_DIR = os.path.expanduser("~/.local/state")
+HIST_FILE = os.path.join(STATE_DIR, "nos-clipboard.json")
+MAX_ITEMS = 60
+
+
+def load_history():
+    os.makedirs(STATE_DIR, exist_ok=True)
+    if os.path.isfile(HIST_FILE):
+        try:
+            data = json.load(open(HIST_FILE, "r", encoding="utf-8"))
+            if isinstance(data, list):
+                return data
+        except Exception:
+            pass
+    return []
+
+
+def save_history(items):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(HIST_FILE, "w", encoding="utf-8") as f:
+        json.dump(items[:MAX_ITEMS], f, ensure_ascii=False, indent=2)
+
+
+def read_clipboard():
+    if not shutil.which("xclip"):
+        return ""
+    try:
+        return subprocess.check_output(
+            ["xclip", "-o", "-selection", "clipboard"],
+            text=True, stderr=subprocess.DEVNULL, timeout=1,
+        )
+    except Exception:
+        return ""
+
+
+def write_clipboard(text):
+    if not shutil.which("xclip"):
+        return
+    try:
+        p = subprocess.Popen(
+            ["xclip", "-selection", "clipboard"],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        p.communicate(text, timeout=2)
+    except Exception:
+        pass
+
+
+def run_daemon():
+    lock_file = f"/tmp/nos-clip-daemon-{os.getuid()}.pid"
+    if os.path.isfile(lock_file):
+        try:
+            old_pid = int(open(lock_file).read().strip())
+            os.kill(old_pid, 0)
+            return
+        except Exception:
+            pass
+    with open(lock_file, "w") as f:
+        f.write(str(os.getpid()))
+
+    last = read_clipboard()
+    while True:
+        time.sleep(1.0)
+        cur = read_clipboard()
+        if not cur or cur == last or len(cur) > 20000:
+            continue
+        last = cur
+        items = load_history()
+        # Deduplicate while preserving pinned status
+        pinned = False
+        kept = []
+        for it in items:
+            if it.get("text") == cur:
+                pinned = bool(it.get("pinned", False))
+            else:
+                kept.append(it)
+        kept.insert(0, {"text": cur, "pinned": pinned, "ts": int(time.time())})
+        # Keep pinned entries at top
+        kept.sort(key=lambda x: (0 if x.get("pinned") else 1, -int(x.get("ts", 0))))
+        save_history(kept)
+
+
+def open_ui():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk
+
+    CSS = b"""
+    window {
+        background-color: transparent;
+    }
+    .cb-shell {
+        background-color: rgba(10, 16, 32, 0.96);
+        background-image: linear-gradient(160deg, rgba(16, 28, 56, 0.97) 0%, rgba(8, 14, 28, 0.97) 100%);
+        border: 1.5px solid rgba(56, 189, 248, 0.48);
+        border-radius: 18px;
+        padding: 15px;
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);
+    }
+    .cb-title {
+        color: #f8fafc;
+        font-family: "Inter", "Noto Sans", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+    }
+    .cb-sub {
+        color: #7dd3fc;
+        font-size: 11px;
+    }
+    entry {
+        background-image: none;
+        background-color: rgba(12, 21, 42, 0.92);
+        border: 1px solid rgba(56, 189, 248, 0.40);
+        border-radius: 10px;
+        color: #f8fafc;
+        padding: 6px 12px;
+        font-size: 12px;
+    }
+    .clip-card {
+        background-color: rgba(24, 34, 58, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 11px;
+        padding: 8px 10px;
+    }
+    .clip-card-pin {
+        background-color: rgba(14, 165, 233, 0.16);
+        border: 1px solid rgba(56, 189, 248, 0.55);
+        border-radius: 11px;
+        padding: 8px 10px;
+    }
+    .clip-txt {
+        color: #e2e8f0;
+        font-size: 11.5px;
+    }
+    button.mini-btn {
+        background-image: none;
+        background-color: rgba(30, 41, 59, 0.82);
+        color: #cbd5e1;
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        border-radius: 8px;
+        padding: 3px 9px;
+        font-size: 10.5px;
+        font-weight: 600;
+        box-shadow: none;
+    }
+    button.mini-btn:hover {
+        background-color: rgba(51, 65, 85, 0.95);
+        color: #ffffff;
+    }
+    button.copy-btn {
+        background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+        color: #ffffff;
+        border: 1px solid rgba(125, 211, 252, 0.70);
+        border-radius: 8px;
+        padding: 3px 10px;
+        font-size: 10.5px;
+        font-weight: 700;
+        box-shadow: none;
+    }
+    """
+
+    class ClipboardWin(Gtk.Window):
+        def __init__(self):
+            super().__init__(title="NOS Clipboard")
+            self.set_decorated(False)
+            self.set_resizable(False)
+            self.set_keep_above(True)
+            self.set_default_size(400, 480)
+            self.set_position(Gtk.WindowPosition.CENTER)
+
+            screen = self.get_screen()
+            visual = screen.get_rgba_visual()
+            if visual and screen.is_composited():
+                self.set_visual(visual)
+            self.set_app_paintable(True)
+
+            provider = Gtk.CssProvider()
+            try:
+                provider.load_from_data(CSS)
+                Gtk.StyleContext.add_provider_for_screen(
+                    Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                )
+            except Exception:
+                pass
+
+            shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            shell.get_style_context().add_class("cb-shell")
+            self.add(shell)
+
+            hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            ht = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            t_lbl = Gtk.Label(label="Clipboard History", xalign=0)
+            t_lbl.get_style_context().add_class("cb-title")
+            self.sub_lbl = Gtk.Label(label="", xalign=0)
+            self.sub_lbl.get_style_context().add_class("cb-sub")
+            ht.pack_start(t_lbl, False, False, 0)
+            ht.pack_start(self.sub_lbl, False, False, 0)
+            hdr.pack_start(ht, True, True, 0)
+
+            clr_btn = Gtk.Button(label="Clear All")
+            clr_btn.get_style_context().add_class("mini-btn")
+            clr_btn.connect("clicked", self._on_clear)
+            hdr.pack_end(clr_btn, False, False, 0)
+            shell.pack_start(hdr, False, False, 0)
+
+            self.search = Gtk.Entry()
+            self.search.set_placeholder_text("Search copied text...")
+            self.search.connect("changed", lambda *_: self._render())
+            shell.pack_start(self.search, False, False, 0)
+
+            scroll = Gtk.ScrolledWindow()
+            scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            scroll.set_vexpand(True)
+            self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            scroll.add(self.list_box)
+            shell.pack_start(scroll, True, True, 0)
+
+            close_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+            close_btn = Gtk.Button(label="Close")
+            close_btn.get_style_context().add_class("mini-btn")
+            close_btn.connect("clicked", lambda *_: Gtk.main_quit())
+            close_row.pack_end(close_btn, False, False, 0)
+            shell.pack_start(close_row, False, False, 0)
+
+            self._render()
+            self.connect("key-press-event", lambda _w, e: (Gtk.main_quit(), True)[1] if e.keyval == Gdk.KEY_Escape else False)
+
+        def _render(self):
+            for child in self.list_box.get_children():
+                self.list_box.remove(child)
+            q = self.search.get_text().strip().lower()
+            items = load_history()
+            self.sub_lbl.set_text(f"{len(items)} saved item(s)" if items else "Copy anything to start saving")
+            shown = 0
+            for idx, it in enumerate(items):
+                txt = str(it.get("text", ""))
+                if q and q not in txt.lower():
+                    continue
+                pinned = bool(it.get("pinned", False))
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                card.get_style_context().add_class("clip-card-pin" if pinned else "clip-card")
+
+                preview = txt.strip().replace("\n", "  ")
+                if len(preview) > 130:
+                    preview = preview[:130] + "…"
+                lbl = Gtk.Label(label=preview, xalign=0)
+                lbl.set_line_wrap(True)
+                lbl.set_max_width_chars(44)
+                lbl.get_style_context().add_class("clip-txt")
+                card.pack_start(lbl, False, False, 0)
+
+                brow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                copy_btn = Gtk.Button(label="Copy")
+                copy_btn.get_style_context().add_class("copy-btn")
+                copy_btn.connect("clicked", lambda _b, t=txt: self._do_copy(t))
+
+                pin_btn = Gtk.Button(label="Unpin" if pinned else "Pin")
+                pin_btn.get_style_context().add_class("mini-btn")
+                pin_btn.connect("clicked", lambda _b, t=txt: self._toggle_pin(t))
+
+                del_btn = Gtk.Button(label="Delete")
+                del_btn.get_style_context().add_class("mini-btn")
+                del_btn.connect("clicked", lambda _b, t=txt: self._delete(t))
+
+                brow.pack_start(copy_btn, False, False, 0)
+                brow.pack_start(pin_btn, False, False, 0)
+                brow.pack_end(del_btn, False, False, 0)
+                card.pack_start(brow, False, False, 0)
+                self.list_box.pack_start(card, False, False, 0)
+                shown += 1
+
+            if shown == 0:
+                empty = Gtk.Label(label="No clipboard items yet.", xalign=0.5)
+                empty.get_style_context().add_class("cb-sub")
+                empty.set_margin_top(60)
+                self.list_box.pack_start(empty, False, False, 0)
+            self.list_box.show_all()
+
+        def _do_copy(self, txt):
+            write_clipboard(txt)
+            self.sub_lbl.set_text("Copied to clipboard!")
+
+        def _toggle_pin(self, txt):
+            items = load_history()
+            for it in items:
+                if it.get("text") == txt:
+                    it["pinned"] = not bool(it.get("pinned", False))
+            items.sort(key=lambda x: (0 if x.get("pinned") else 1, -int(x.get("ts", 0))))
+            save_history(items)
+            self._render()
+
+        def _delete(self, txt):
+            items = [it for it in load_history() if it.get("text") != txt]
+            save_history(items)
+            self._render()
+
+        def _on_clear(self, *_args):
+            # Keep pinned items on Clear All
+            items = [it for it in load_history() if it.get("pinned")]
+            save_history(items)
+            self._render()
+
+    win = ClipboardWin()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    if "--daemon" in sys.argv:
+        run_daemon()
+    else:
+        open_ui()

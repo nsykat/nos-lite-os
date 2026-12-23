@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOS Clipboard History
+Comment=Modern dark-glass clipboard history with search, pin, and 1-click copy
+Exec=/usr/local/bin/nos-clipboard
+Icon=/usr/share/pixmaps/nos-clipboard.svg
+Terminal=false
+Categories=Utility;
+StartupNotify=false
