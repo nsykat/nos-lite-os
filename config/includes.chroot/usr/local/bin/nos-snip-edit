@@ -16,13 +16,24 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 
 COLORS = [
+    ("#000000", (0.000, 0.000, 0.000), "Black"),
+    ("#ffffff", (1.000, 1.000, 1.000), "White"),
+    ("#94a3b8", (0.580, 0.639, 0.722), "Slate"),
+    ("#475569", (0.278, 0.333, 0.412), "Gray"),
     ("#ef4444", (0.937, 0.267, 0.267), "Red"),
     ("#f97316", (0.976, 0.451, 0.086), "Orange"),
     ("#facc15", (0.980, 0.800, 0.082), "Yellow"),
+    ("#84cc16", (0.518, 0.800, 0.086), "Lime"),
     ("#22c55e", (0.133, 0.773, 0.369), "Green"),
+    ("#14b8a6", (0.078, 0.722, 0.651), "Teal"),
     ("#38bdf8", (0.220, 0.741, 0.973), "Cyan"),
+    ("#2563eb", (0.145, 0.388, 0.922), "Blue"),
+    ("#6366f1", (0.388, 0.400, 0.945), "Indigo"),
     ("#a855f7", (0.659, 0.333, 0.969), "Purple"),
-    ("#f8fafc", (0.973, 0.980, 0.988), "White"),
+    ("#ec4899", (0.925, 0.282, 0.600), "Pink"),
+    ("#f43f5e", (0.957, 0.247, 0.369), "Rose"),
+    ("#fde68a", (0.992, 0.902, 0.541), "Soft Yellow"),
+    ("#bae6fd", (0.729, 0.902, 0.992), "Ice Blue"),
 ]
 
 CSS = b"""
@@ -34,7 +45,66 @@ window {
 .header-bar {
     background-color: #0b1224;
     border-bottom: 1px solid rgba(56, 189, 248, 0.22);
-    padding: 7px 14px;
+    padding: 8px 14px;
+}
+.v-sep {
+    background-color: rgba(148, 163, 184, 0.24);
+    min-width: 1px;
+    margin-top: 6px;
+    margin-bottom: 6px;
+}
+.pop-shell {
+    background-color: #0f1a33;
+    border: 1px solid rgba(56, 189, 248, 0.36);
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+.pop-title {
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+}
+popover.background {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+button.icon-btn {
+    background-image: none;
+    background-color: transparent;
+    color: #cbd5e1;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 7px 9px;
+    box-shadow: none;
+}
+button.icon-btn:hover {
+    background-color: rgba(56, 189, 248, 0.16);
+    color: #ffffff;
+}
+button.icon-active {
+    background-image: linear-gradient(135deg, rgba(14, 165, 233, 0.28) 0%, rgba(37, 99, 235, 0.30) 100%);
+    color: #ffffff;
+    border: 1px solid rgba(56, 189, 248, 0.72);
+    border-bottom: 2.5px solid #38bdf8;
+    border-radius: 9px;
+    padding: 7px 9px;
+    box-shadow: none;
+}
+button.menu-item-btn {
+    background-image: none;
+    background-color: transparent;
+    color: #e2e8f0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 11.5px;
+    font-weight: 500;
+    box-shadow: none;
+}
+button.menu-item-btn:hover {
+    background-color: rgba(56, 189, 248, 0.18);
+    color: #ffffff;
 }
 .brand-title {
     color: #f8fafc;
@@ -398,7 +468,112 @@ class ToolIcon(Gtk.DrawingArea):
             cr.line_to(12.2, 14.8)
             cr.line_to(12.8, 5.0)
             cr.stroke()
+        elif k == "save":
+            cr.move_to(3.5, 3.5)
+            cr.line_to(12.2, 3.5)
+            cr.line_to(14.5, 5.8)
+            cr.line_to(14.5, 14.5)
+            cr.line_to(3.5, 14.5)
+            cr.close_path()
+            cr.stroke()
+            cr.rectangle(6.0, 3.5, 5.2, 4.0)
+            cr.stroke()
+            cr.rectangle(5.8, 10.0, 6.4, 4.5)
+            cr.stroke()
+        elif k == "copy":
+            cr.rectangle(6.0, 6.0, 8.6, 9.0)
+            cr.stroke()
+            cr.move_to(6.0, 12.0)
+            cr.line_to(3.4, 12.0)
+            cr.line_to(3.4, 3.4)
+            cr.line_to(11.4, 3.4)
+            cr.line_to(11.4, 6.0)
+            cr.stroke()
+        elif k == "more":
+            for mx in (4.5, 9.0, 13.5):
+                cr.arc(mx, 9.0, 1.3, 0, 2 * math.pi)
+                cr.fill()
+        elif k == "plus":
+            cr.move_to(9.0, 3.5)
+            cr.line_to(9.0, 14.5)
+            cr.move_to(3.5, 9.0)
+            cr.line_to(14.5, 9.0)
+            cr.stroke()
+        elif k == "open":
+            cr.move_to(2.8, 6.0)
+            cr.line_to(7.0, 6.0)
+            cr.line_to(8.5, 4.0)
+            cr.line_to(15.2, 4.0)
+            cr.line_to(15.2, 14.0)
+            cr.line_to(2.8, 14.0)
+            cr.close_path()
+            cr.stroke()
+        elif k == "full":
+            cr.move_to(3.0, 6.5)
+            cr.line_to(3.0, 3.0)
+            cr.line_to(6.5, 3.0)
+            cr.move_to(11.5, 3.0)
+            cr.line_to(15.0, 3.0)
+            cr.line_to(15.0, 6.5)
+            cr.move_to(15.0, 11.5)
+            cr.line_to(15.0, 15.0)
+            cr.line_to(11.5, 15.0)
+            cr.move_to(6.5, 15.0)
+            cr.line_to(3.0, 15.0)
+            cr.line_to(3.0, 11.5)
+            cr.stroke()
+        elif k == "saveas":
+            cr.move_to(3.5, 3.5)
+            cr.line_to(12.0, 3.5)
+            cr.line_to(14.5, 6.0)
+            cr.line_to(14.5, 14.5)
+            cr.line_to(3.5, 14.5)
+            cr.close_path()
+            cr.stroke()
+            cr.move_to(9.0, 7.0)
+            cr.line_to(9.0, 12.2)
+            cr.move_to(6.8, 10.0)
+            cr.line_to(9.0, 12.2)
+            cr.line_to(11.2, 10.0)
+            cr.stroke()
         cr.restore()
+
+
+def make_icon_button(kind, tooltip=None, size=18, active=False):
+    btn = Gtk.Button()
+    ico = ToolIcon(kind, active=active, size=size)
+    ico.set_halign(Gtk.Align.CENTER)
+    ico.set_valign(Gtk.Align.CENTER)
+    btn.add(ico)
+    btn.get_style_context().add_class("icon-active" if active else "icon-btn")
+    if tooltip:
+        btn.set_tooltip_text(tooltip)
+    return btn, ico
+
+
+class StrokePreview(Gtk.DrawingArea):
+    """Live curved stroke preview inside the Color & Size popover."""
+    def __init__(self, get_color_fn, get_width_fn):
+        super().__init__()
+        self.get_color_fn = get_color_fn
+        self.get_width_fn = get_width_fn
+        self.set_size_request(210, 46)
+        self.connect("draw", self._draw)
+
+    def _draw(self, w, cr):
+        aw = w.get_allocated_width()
+        ah = w.get_allocated_height()
+        r, g, b = self.get_color_fn()
+        lw = self.get_width_fn()
+        cr.set_source_rgba(0.04, 0.07, 0.14, 0.65)
+        cr.rectangle(0, 0, aw, ah)
+        cr.fill()
+        cr.set_source_rgba(r, g, b, 1.0)
+        cr.set_line_width(max(1.5, lw))
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.move_to(18, ah * 0.62)
+        cr.curve_to(aw * 0.35, ah * 0.12, aw * 0.65, ah * 1.02, aw - 18, ah * 0.38)
+        cr.stroke()
 
 
 def make_tool_button(kind, label, active=False, tooltip=None):
@@ -442,8 +617,8 @@ class SnipEditor(Gtk.Window):
         self.active_item = None
         self.crop_rect = None
         self.tool = "arrow"
-        self.color_idx = 0
-        self.color = COLORS[0][1]
+        self.color_idx = 4  # Red default
+        self.color = COLORS[self.color_idx][1]
         self.stroke_width = 3.5
         self.scale = 1.0
         self.offset_x = 0.0
@@ -452,118 +627,167 @@ class SnipEditor(Gtk.Window):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(root)
 
-        # Studio Header Bar
-        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        # Single Sleek Studio Top Bar (Windows 11 Snipping Tool inspired)
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         hdr.get_style_context().add_class("header-bar")
-        if os.path.isfile("/usr/share/pixmaps/nos-logo.png"):
-            try:
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 22, 22, True)
-                hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
-            except Exception:
-                pass
-        btitle = Gtk.Label(label="NOS Snip & Edit")
-        btitle.get_style_context().add_class("brand-title")
-        badge = Gtk.Label(label="STUDIO")
-        badge.get_style_context().add_class("brand-badge")
-        hdr.pack_start(btitle, False, False, 0)
-        hdr.pack_start(badge, False, False, 0)
 
-        new_area_btn = Gtk.Button(label="+ Select Snip")
-        new_area_btn.get_style_context().add_class("snip-btn")
-        new_area_btn.connect("clicked", lambda *_: self._new_snip("area"))
-        new_full_btn = Gtk.Button(label="Full Screen")
-        new_full_btn.get_style_context().add_class("ghost-btn")
-        new_full_btn.connect("clicked", lambda *_: self._new_snip("full"))
-        open_btn = Gtk.Button(label="Open")
-        open_btn.get_style_context().add_class("ghost-btn")
-        open_btn.connect("clicked", self._on_open)
+        # Left: + New pill button (dropdown for Area / Full Screen / Open)
+        new_btn = Gtk.MenuButton()
+        new_btn.get_style_context().add_class("snip-btn")
+        new_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        new_box.pack_start(ToolIcon("plus", active=True, size=14), False, False, 0)
+        new_box.pack_start(Gtk.Label(label="New"), False, False, 0)
+        new_btn.add(new_box)
+        new_btn.set_tooltip_text("Capture a new screenshot or open an image")
 
-        save_btn = Gtk.Button(label="Save")
-        save_btn.get_style_context().add_class("save-btn")
-        save_btn.set_tooltip_text("Save & copy to clipboard (Ctrl+S)")
-        save_btn.connect("clicked", lambda *_: self._save(save_as=False))
+        new_pop = Gtk.Popover()
+        np_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        np_box.get_style_context().add_class("pop-shell")
+        for ico_k, lbl_t, cb in (
+            ("crop", "Select Area Snip", lambda: self._new_snip("area")),
+            ("full", "Full Screen Capture", lambda: self._new_snip("full")),
+            ("open", "Open Image File...", self._on_open),
+        ):
+            mb = Gtk.Button()
+            mb.get_style_context().add_class("menu-item-btn")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            row.pack_start(ToolIcon(ico_k, size=15), False, False, 0)
+            row.pack_start(Gtk.Label(label=lbl_t, xalign=0), True, True, 0)
+            mb.add(row)
+            mb.connect("clicked", lambda _b, fn=cb, p=new_pop: (p.popdown(), fn()))
+            np_box.pack_start(mb, False, False, 0)
+        np_box.show_all()
+        new_pop.add(np_box)
+        new_btn.set_popover(new_pop)
+        hdr.pack_start(new_btn, False, False, 2)
 
-        save_as_btn = Gtk.Button(label="Save As")
-        save_as_btn.get_style_context().add_class("ghost-btn")
-        save_as_btn.connect("clicked", lambda *_: self._save(save_as=True))
+        def make_sep():
+            s = Gtk.Box()
+            s.get_style_context().add_class("v-sep")
+            s.set_margin_start(4)
+            s.set_margin_end(4)
+            return s
 
-        copy_btn = Gtk.Button(label="Copy")
-        copy_btn.get_style_context().add_class("ghost-btn")
-        copy_btn.set_tooltip_text("Copy edited image (Ctrl+C)")
-        copy_btn.connect("clicked", self._on_copy)
+        hdr.pack_start(make_sep(), False, False, 0)
 
-        hdr.pack_start(new_area_btn, False, False, 6)
-        hdr.pack_start(new_full_btn, False, False, 0)
-        hdr.pack_end(save_btn, False, False, 0)
-        hdr.pack_end(save_as_btn, False, False, 0)
-        hdr.pack_end(copy_btn, False, False, 0)
-        hdr.pack_end(open_btn, False, False, 4)
-        root.pack_start(hdr, False, False, 0)
+        # Center Tools (Icon-only crisp Cairo vector buttons)
+        center_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
+        center_box.set_halign(Gtk.Align.CENTER)
 
-        # Tool Bar
-        tb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        tb.get_style_context().add_class("toolbar-outer")
-
-        tgroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
-        tgroup.get_style_context().add_class("tool-group")
         self.tool_btns = {}
         self.tool_icons = {}
-        for tid, label, tip in (
-            ("pen", "Pen", "Freehand pen"),
-            ("highlighter", "Highlight", "Translucent highlighter"),
-            ("arrow", "Arrow", "Draw arrow"),
-            ("box", "Box", "Draw rectangle"),
-            ("circle", "Circle", "Draw circle / ellipse"),
-            ("text", "Text", "Add text label"),
-            ("blur", "Hide", "Redact / hide sensitive area"),
-            ("crop", "Crop", "Crop image"),
+        for tid, tip in (
+            ("pen", "Pen (Freehand draw)"),
+            ("highlighter", "Highlighter (Translucent marker)"),
+            ("arrow", "Arrow"),
+            ("box", "Rectangle / Box"),
+            ("circle", "Circle / Ellipse"),
+            ("text", "Text Label"),
+            ("blur", "Hide / Redact sensitive area"),
+            ("crop", "Crop Image"),
         ):
-            b, ico = make_tool_button(tid, label, active=(tid == self.tool), tooltip=tip)
+            b, ico = make_icon_button(tid, tooltip=tip, size=19, active=(tid == self.tool))
             b.connect("clicked", lambda _b, t=tid: self._set_tool(t))
             self.tool_btns[tid] = b
             self.tool_icons[tid] = ico
-            tgroup.pack_start(b, False, False, 0)
-        self._refresh_tool_styles()
-        tb.pack_start(tgroup, False, False, 0)
+            center_box.pack_start(b, False, False, 0)
 
-        cgroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
-        cgroup.get_style_context().add_class("tool-group")
-        cgroup.set_valign(Gtk.Align.CENTER)
+        center_box.pack_start(make_sep(), False, False, 0)
+
+        # Color & Stroke Size Popover Button (shows live color dot)
+        style_btn = Gtk.MenuButton()
+        style_btn.get_style_context().add_class("icon-btn")
+        style_btn.set_tooltip_text("Color & stroke size")
+        self.style_dot = Gtk.DrawingArea()
+        self.style_dot.set_size_request(20, 20)
+        self.style_dot.connect("draw", self._draw_style_dot)
+        style_btn.add(self.style_dot)
+
+        style_pop = Gtk.Popover()
+        sp_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        sp_box.get_style_context().add_class("pop-shell")
+        c_lbl = Gtk.Label(label="Colors", xalign=0)
+        c_lbl.get_style_context().add_class("pop-title")
+        sp_box.pack_start(c_lbl, False, False, 0)
+
+        cgrid = Gtk.Grid(column_spacing=6, row_spacing=6)
         self.swatches = []
         for idx, (_hx, rgb, name) in enumerate(COLORS):
             sw = ColorSwatch(idx, rgb, name, self._set_color)
+            sw.selected = (idx == self.color_idx)
             self.swatches.append(sw)
-            cgroup.pack_start(sw, False, False, 1)
-        tb.pack_start(cgroup, False, False, 0)
+            cgrid.attach(sw, idx % 6, idx // 6, 1, 1)
+        sp_box.pack_start(cgrid, False, False, 0)
 
-        sgroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
-        sgroup.get_style_context().add_class("tool-group")
-        self.size_btns = {}
-        for w, lbl in ((2.0, "S"), (3.5, "M"), (6.0, "L")):
-            sb_btn = Gtk.Button(label=lbl)
-            sb_btn.set_tooltip_text(f"Stroke width: {lbl}")
-            sb_btn.connect("clicked", lambda _b, val=w: self._set_size(val))
-            self.size_btns[w] = sb_btn
-            sgroup.pack_start(sb_btn, False, False, 0)
-        self._refresh_size_styles()
-        tb.pack_start(sgroup, False, False, 0)
+        s_lbl = Gtk.Label(label="Size", xalign=0)
+        s_lbl.get_style_context().add_class("pop-title")
+        sp_box.pack_start(s_lbl, False, False, 0)
 
-        egroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
-        egroup.get_style_context().add_class("tool-group")
-        undo_btn, _ = make_tool_button("undo", "Undo", tooltip="Undo last action (Ctrl+Z)")
-        undo_btn.get_style_context().add_class("tool-btn")
+        self.stroke_preview = StrokePreview(lambda: self.color, lambda: self.stroke_width)
+        sp_box.pack_start(self.stroke_preview, False, False, 0)
+
+        self.size_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1.5, 12.0, 0.5)
+        self.size_scale.set_value(self.stroke_width)
+        self.size_scale.set_draw_value(False)
+        self.size_scale.connect("value-changed", self._on_size_slider)
+        sp_box.pack_start(self.size_scale, False, False, 0)
+
+        sp_box.show_all()
+        style_pop.add(sp_box)
+        style_btn.set_popover(style_pop)
+        center_box.pack_start(style_btn, False, False, 0)
+
+        center_box.pack_start(make_sep(), False, False, 0)
+
+        # Undo / Redo icon buttons
+        undo_btn, _ = make_icon_button("undo", tooltip="Undo (Ctrl+Z)", size=18)
         undo_btn.connect("clicked", self._on_undo)
-        redo_btn, _ = make_tool_button("redo", "Redo", tooltip="Redo (Ctrl+Y)")
-        redo_btn.get_style_context().add_class("tool-btn")
+        redo_btn, _ = make_icon_button("redo", tooltip="Redo (Ctrl+Y)", size=18)
         redo_btn.connect("clicked", self._on_redo)
-        clr_btn, _ = make_tool_button("clear", "Clear", tooltip="Clear all annotations")
-        clr_btn.get_style_context().add_class("tool-btn")
-        clr_btn.connect("clicked", self._on_clear)
-        egroup.pack_start(undo_btn, False, False, 0)
-        egroup.pack_start(redo_btn, False, False, 0)
-        egroup.pack_start(clr_btn, False, False, 0)
-        tb.pack_end(egroup, False, False, 0)
-        root.pack_start(tb, False, False, 0)
+        center_box.pack_start(undo_btn, False, False, 0)
+        center_box.pack_start(redo_btn, False, False, 0)
+
+        hdr.pack_start(center_box, True, True, 0)
+
+        # Right: Save, Copy, Save As, and Overflow (...) Menu
+        save_btn, _ = make_icon_button("save", tooltip="Save & copy to clipboard (Ctrl+S)", size=18, active=True)
+        save_btn.connect("clicked", lambda *_: self._save(save_as=False))
+        copy_btn, _ = make_icon_button("copy", tooltip="Copy image (Ctrl+C)", size=18)
+        copy_btn.connect("clicked", self._on_copy)
+        save_as_btn, _ = make_icon_button("saveas", tooltip="Save As...", size=18)
+        save_as_btn.connect("clicked", lambda *_: self._save(save_as=True))
+
+        more_btn = Gtk.MenuButton()
+        more_btn.get_style_context().add_class("icon-btn")
+        more_btn.set_tooltip_text("More options")
+        more_btn.add(ToolIcon("more", size=18))
+
+        more_pop = Gtk.Popover()
+        mp_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        mp_box.get_style_context().add_class("pop-shell")
+        for ico_k, lbl_t, cb in (
+            ("open", "Open File...   (Ctrl+O)", self._on_open),
+            ("full", "Open Screenshots Folder", lambda: subprocess.Popen(["pcmanfm", get_screenshot_dir()])),
+            ("saveas", "Save As...", lambda: self._save(save_as=True)),
+            ("clear", "Clear All Annotations", self._on_clear),
+        ):
+            mb = Gtk.Button()
+            mb.get_style_context().add_class("menu-item-btn")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            row.pack_start(ToolIcon(ico_k, size=15), False, False, 0)
+            row.pack_start(Gtk.Label(label=lbl_t, xalign=0), True, True, 0)
+            mb.add(row)
+            mb.connect("clicked", lambda _b, fn=cb, p=more_pop: (p.popdown(), fn()))
+            mp_box.pack_start(mb, False, False, 0)
+        mp_box.show_all()
+        more_pop.add(mp_box)
+        more_btn.set_popover(more_pop)
+
+        hdr.pack_end(more_btn, False, False, 0)
+        hdr.pack_end(save_as_btn, False, False, 0)
+        hdr.pack_end(copy_btn, False, False, 0)
+        hdr.pack_end(save_btn, False, False, 0)
+        root.pack_start(hdr, False, False, 0)
 
         # Canvas
         self.area = Gtk.DrawingArea()
@@ -612,13 +836,28 @@ class SnipEditor(Gtk.Window):
         self.tool = tid
         self._refresh_tool_styles()
 
+    def _draw_style_dot(self, _w, cr):
+        r, g, b = self.color
+        cr.set_source_rgba(0.58, 0.64, 0.72, 0.55)
+        cr.arc(10, 10, 8.6, 0, 2 * math.pi)
+        cr.set_line_width(1.3)
+        cr.stroke()
+        cr.set_source_rgba(r, g, b, 1.0)
+        cr.arc(10, 10, 6.8, 0, 2 * math.pi)
+        cr.fill()
+
+    def _on_size_slider(self, scale):
+        self.stroke_width = scale.get_value()
+        if hasattr(self, "stroke_preview"):
+            self.stroke_preview.queue_draw()
+
     def _refresh_tool_styles(self):
         for tid, btn in self.tool_btns.items():
             active = (tid == self.tool)
             ctx = btn.get_style_context()
-            ctx.remove_class("tool-btn")
-            ctx.remove_class("tool-active")
-            ctx.add_class("tool-active" if active else "tool-btn")
+            ctx.remove_class("icon-btn")
+            ctx.remove_class("icon-active")
+            ctx.add_class("icon-active" if active else "icon-btn")
             if tid in self.tool_icons:
                 self.tool_icons[tid].set_active(active)
 
@@ -628,17 +867,20 @@ class SnipEditor(Gtk.Window):
         for sw in self.swatches:
             sw.selected = (sw.idx == idx)
             sw.queue_draw()
+        if hasattr(self, "style_dot"):
+            self.style_dot.queue_draw()
+        if hasattr(self, "stroke_preview"):
+            self.stroke_preview.queue_draw()
 
     def _set_size(self, val):
         self.stroke_width = val
-        self._refresh_size_styles()
+        if hasattr(self, "size_scale"):
+            self.size_scale.set_value(val)
+        if hasattr(self, "stroke_preview"):
+            self.stroke_preview.queue_draw()
 
     def _refresh_size_styles(self):
-        for w, btn in self.size_btns.items():
-            ctx = btn.get_style_context()
-            ctx.remove_class("tool-btn")
-            ctx.remove_class("tool-active")
-            ctx.add_class("tool-active" if w == self.stroke_width else "tool-btn")
+        pass
 
     def _load_image(self, path):
         try:
