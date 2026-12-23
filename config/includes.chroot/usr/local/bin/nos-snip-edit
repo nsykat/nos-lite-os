@@ -277,6 +277,144 @@ class ColorSwatch(Gtk.DrawingArea):
             cr.stroke()
 
 
+class ToolIcon(Gtk.DrawingArea):
+    """Crisp vector Cairo icon drawn directly so toolbars look sharp on every DPI & icon theme."""
+    def __init__(self, kind, active=False, size=16):
+        super().__init__()
+        self.kind = kind
+        self.active = active
+        self.set_size_request(size, size)
+        self.set_valign(Gtk.Align.CENTER)
+        self.connect("draw", self._draw)
+
+    def set_active(self, active):
+        self.active = active
+        self.queue_draw()
+
+    def _draw(self, w, cr):
+        sz = min(w.get_allocated_width(), w.get_allocated_height())
+        if sz <= 0:
+            return
+        s = sz / 18.0
+        cr.save()
+        cr.scale(s, s)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        if self.active:
+            cr.set_source_rgba(1.0, 1.0, 1.0, 1.0)
+        else:
+            cr.set_source_rgba(0.80, 0.85, 0.92, 0.95)
+        cr.set_line_width(1.75)
+
+        k = self.kind
+        if k == "pen":
+            cr.move_to(3.0, 15.0)
+            cr.line_to(4.2, 11.2)
+            cr.line_to(12.2, 3.2)
+            cr.line_to(14.8, 5.8)
+            cr.line_to(6.8, 13.8)
+            cr.close_path()
+            cr.stroke()
+            cr.move_to(10.5, 4.9)
+            cr.line_to(13.1, 7.5)
+            cr.stroke()
+        elif k == "highlighter":
+            cr.move_to(3.2, 14.8)
+            cr.line_to(7.5, 14.8)
+            cr.stroke()
+            cr.move_to(5.0, 12.6)
+            cr.line_to(11.8, 3.2)
+            cr.line_to(15.2, 5.8)
+            cr.line_to(8.4, 15.0)
+            cr.stroke()
+            cr.set_source_rgba(1.0, 0.82, 0.25, 0.95 if not self.active else 1.0)
+            cr.set_line_width(2.2)
+            cr.move_to(3.0, 15.6)
+            cr.line_to(12.0, 15.6)
+            cr.stroke()
+        elif k == "arrow":
+            cr.move_to(3.5, 14.5)
+            cr.line_to(14.2, 3.8)
+            cr.stroke()
+            cr.move_to(8.4, 3.8)
+            cr.line_to(14.2, 3.8)
+            cr.line_to(14.2, 9.6)
+            cr.stroke()
+        elif k == "box":
+            cr.rectangle(3.2, 3.8, 11.6, 10.4)
+            cr.stroke()
+        elif k == "circle":
+            cr.arc(9.0, 9.0, 5.8, 0, 2 * math.pi)
+            cr.stroke()
+        elif k == "text":
+            cr.move_to(3.5, 4.2)
+            cr.line_to(14.5, 4.2)
+            cr.move_to(9.0, 4.2)
+            cr.line_to(9.0, 14.8)
+            cr.move_to(6.2, 14.8)
+            cr.line_to(11.8, 14.8)
+            cr.stroke()
+        elif k == "blur":
+            cr.rectangle(3.0, 4.2, 12.0, 9.6)
+            cr.stroke()
+            cr.set_line_width(1.5)
+            cr.move_to(3.6, 12.6)
+            cr.line_to(11.6, 4.6)
+            cr.move_to(6.8, 13.4)
+            cr.line_to(14.6, 5.6)
+            cr.stroke()
+        elif k == "crop":
+            cr.move_to(5.2, 2.5)
+            cr.line_to(5.2, 12.8)
+            cr.line_to(15.5, 12.8)
+            cr.stroke()
+            cr.move_to(2.5, 5.2)
+            cr.line_to(12.8, 5.2)
+            cr.line_to(12.8, 15.5)
+            cr.stroke()
+        elif k == "undo":
+            cr.arc(9.8, 10.0, 4.8, -math.pi * 0.85, math.pi * 0.45)
+            cr.stroke()
+            cr.move_to(3.2, 7.6)
+            cr.line_to(5.6, 10.8)
+            cr.line_to(8.8, 8.2)
+            cr.stroke()
+        elif k == "redo":
+            cr.arc_negative(8.2, 10.0, 4.8, -math.pi * 0.15, math.pi * 0.55)
+            cr.stroke()
+            cr.move_to(14.8, 7.6)
+            cr.line_to(12.4, 10.8)
+            cr.line_to(9.2, 8.2)
+            cr.stroke()
+        elif k == "clear":
+            cr.move_to(3.8, 5.0)
+            cr.line_to(14.2, 5.0)
+            cr.move_to(6.6, 5.0)
+            cr.line_to(6.6, 3.0)
+            cr.line_to(11.4, 3.0)
+            cr.line_to(11.4, 5.0)
+            cr.move_to(5.2, 5.0)
+            cr.line_to(5.8, 14.8)
+            cr.line_to(12.2, 14.8)
+            cr.line_to(12.8, 5.0)
+            cr.stroke()
+        cr.restore()
+
+
+def make_tool_button(kind, label, active=False, tooltip=None):
+    btn = Gtk.Button()
+    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    box.set_halign(Gtk.Align.CENTER)
+    ico = ToolIcon(kind, active=active, size=16)
+    lbl = Gtk.Label(label=label)
+    box.pack_start(ico, False, False, 0)
+    box.pack_start(lbl, False, False, 0)
+    btn.add(box)
+    if tooltip:
+        btn.set_tooltip_text(tooltip)
+    return btn, ico
+
+
 class SnipEditor(Gtk.Window):
     def __init__(self, image_path=None):
         super().__init__(title="NOS Snip & Edit Studio")
@@ -369,19 +507,21 @@ class SnipEditor(Gtk.Window):
         tgroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         tgroup.get_style_context().add_class("tool-group")
         self.tool_btns = {}
-        for tid, label in (
-            ("pen", "Pen"),
-            ("highlighter", "Highlight"),
-            ("arrow", "Arrow"),
-            ("box", "Box"),
-            ("circle", "Circle"),
-            ("text", "Text"),
-            ("blur", "Hide"),
-            ("crop", "Crop"),
+        self.tool_icons = {}
+        for tid, label, tip in (
+            ("pen", "Pen", "Freehand pen"),
+            ("highlighter", "Highlight", "Translucent highlighter"),
+            ("arrow", "Arrow", "Draw arrow"),
+            ("box", "Box", "Draw rectangle"),
+            ("circle", "Circle", "Draw circle / ellipse"),
+            ("text", "Text", "Add text label"),
+            ("blur", "Hide", "Redact / hide sensitive area"),
+            ("crop", "Crop", "Crop image"),
         ):
-            b = Gtk.Button(label=label)
+            b, ico = make_tool_button(tid, label, active=(tid == self.tool), tooltip=tip)
             b.connect("clicked", lambda _b, t=tid: self._set_tool(t))
             self.tool_btns[tid] = b
+            self.tool_icons[tid] = ico
             tgroup.pack_start(b, False, False, 0)
         self._refresh_tool_styles()
         tb.pack_start(tgroup, False, False, 0)
@@ -410,13 +550,13 @@ class SnipEditor(Gtk.Window):
 
         egroup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         egroup.get_style_context().add_class("tool-group")
-        undo_btn = Gtk.Button(label="Undo")
+        undo_btn, _ = make_tool_button("undo", "Undo", tooltip="Undo last action (Ctrl+Z)")
         undo_btn.get_style_context().add_class("tool-btn")
         undo_btn.connect("clicked", self._on_undo)
-        redo_btn = Gtk.Button(label="Redo")
+        redo_btn, _ = make_tool_button("redo", "Redo", tooltip="Redo (Ctrl+Y)")
         redo_btn.get_style_context().add_class("tool-btn")
         redo_btn.connect("clicked", self._on_redo)
-        clr_btn = Gtk.Button(label="Clear")
+        clr_btn, _ = make_tool_button("clear", "Clear", tooltip="Clear all annotations")
         clr_btn.get_style_context().add_class("tool-btn")
         clr_btn.connect("clicked", self._on_clear)
         egroup.pack_start(undo_btn, False, False, 0)
@@ -474,10 +614,13 @@ class SnipEditor(Gtk.Window):
 
     def _refresh_tool_styles(self):
         for tid, btn in self.tool_btns.items():
+            active = (tid == self.tool)
             ctx = btn.get_style_context()
             ctx.remove_class("tool-btn")
             ctx.remove_class("tool-active")
-            ctx.add_class("tool-active" if tid == self.tool else "tool-btn")
+            ctx.add_class("tool-active" if active else "tool-btn")
+            if tid in self.tool_icons:
+                self.tool_icons[tid].set_active(active)
 
     def _set_color(self, idx):
         self.color_idx = idx
