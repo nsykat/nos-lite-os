@@ -4,7 +4,8 @@ set -e
 echo "[NOS] Configuring macOS Sonoma Plank glass dock, WhiteSur icons, dconf defaults, and LightDM..."
 
 # Set unified NOS session as default X session (prevents LightDM bounce during Compiz/Openbox switch)
-chmod +x /usr/local/bin/nos-session /usr/local/bin/nos-logout || true
+chmod +x /usr/local/bin/nos-session /usr/local/bin/nos-logout /usr/local/bin/nos-exe-runner || true
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 update-alternatives --install /usr/bin/x-session-manager x-session-manager /usr/local/bin/nos-session 95 || true
 update-alternatives --set x-session-manager /usr/local/bin/nos-session || true
 

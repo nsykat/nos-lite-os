@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# NOS 1.0 - Futuristic Dark-Glass Software Center
+# NOS - Futuristic Dark-Glass Software Center
 # Live Installed/Available status badges with per-app 1-click Install & Uninstall.
 import os
 import re
@@ -224,7 +224,7 @@ def get_installed_set():
 class SoftwareCenter(Gtk.Window):
     def __init__(self):
         super().__init__(title="NOS Software Center")
-        self.set_default_size(760, 560)
+        self.set_default_size(800, 560)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_border_width(14)
 
@@ -311,6 +311,10 @@ class SoftwareCenter(Gtk.Window):
         tar_btn.get_style_context().add_class("ghost-btn")
         tar_btn.connect("clicked", self._on_install_tar)
 
+        exe_btn = Gtk.Button(label="Run .exe...")
+        exe_btn.get_style_context().add_class("ghost-btn")
+        exe_btn.connect("clicked", lambda *_: subprocess.Popen(["/usr/local/bin/nos-exe-runner"]))
+
         syn_btn = Gtk.Button(label="Advanced Synaptic")
         syn_btn.get_style_context().add_class("ghost-btn")
         syn_btn.connect("clicked", lambda *_: subprocess.Popen(["/usr/local/bin/nos-synaptic"]))
@@ -321,6 +325,7 @@ class SoftwareCenter(Gtk.Window):
 
         footer.pack_start(deb_btn, False, False, 0)
         footer.pack_start(tar_btn, False, False, 0)
+        footer.pack_start(exe_btn, False, False, 0)
         footer.pack_start(syn_btn, False, False, 0)
         footer.pack_end(close_btn, False, False, 0)
         root.pack_start(footer, False, False, 0)
@@ -437,6 +442,46 @@ class SoftwareCenter(Gtk.Window):
                     act_btn.get_style_context().add_class("install-btn")
                     act_btn.set_sensitive(not self.busy)
                     act_btn.connect("clicked", lambda _b: self._install_antigravity_cli())
+                act_btn.set_valign(Gtk.Align.CENTER)
+                row.pack_start(act_btn, False, False, 0)
+                self.list_box.pack_start(row, False, False, 0)
+                shown += 1
+
+        # Show Windows App Support (Wine 32/64 + Winetricks) as a 1-click Install / Uninstall entry
+        if self.active_cat in ("All", "System", "Installed", "Available"):
+            wine_inst = ("wine" in self.installed) or (shutil.which("wine") is not None)
+            show_wine = (
+                (self.active_cat == "Installed" and wine_inst)
+                or (self.active_cat == "Available" and not wine_inst)
+                or (self.active_cat in ("All", "System"))
+            )
+            if show_wine and (not q or q in "wine windows exe msi winetricks 32bit system compatibility"):
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                row.get_style_context().add_class("app-row")
+                info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                name_lbl = Gtk.Label(label="Wine (Windows .exe / .msi Support)", xalign=0)
+                name_lbl.get_style_context().add_class("app-name")
+                desc_lbl = Gtk.Label(label="System  •  Double-click Windows .exe & .msi apps (64-bit, 32-bit & Winetricks)", xalign=0)
+                desc_lbl.get_style_context().add_class("app-desc")
+                info.pack_start(name_lbl, False, False, 0)
+                info.pack_start(desc_lbl, False, False, 0)
+                row.pack_start(info, True, True, 0)
+
+                badge = Gtk.Label(label="Installed" if wine_inst else "Available")
+                badge.get_style_context().add_class("badge-installed" if wine_inst else "badge-available")
+                badge.set_valign(Gtk.Align.CENTER)
+                row.pack_start(badge, False, False, 0)
+
+                if wine_inst:
+                    act_btn = Gtk.Button(label="Uninstall")
+                    act_btn.get_style_context().add_class("uninstall-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b: self._confirm_uninstall_wine())
+                else:
+                    act_btn = Gtk.Button(label="Install")
+                    act_btn.get_style_context().add_class("install-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b: self._run_wine_action("install"))
                 act_btn.set_valign(Gtk.Align.CENTER)
                 row.pack_start(act_btn, False, False, 0)
                 self.list_box.pack_start(row, False, False, 0)
@@ -837,6 +882,65 @@ class SoftwareCenter(Gtk.Window):
         else:
             self.status_lbl.set_text(f"{app_title} extracted (no main executable detected).")
         return False
+
+    def _confirm_uninstall_wine(self):
+        dlg = Gtk.MessageDialog(
+            transient_for=self,
+            flags=Gtk.DialogFlags.MODAL,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text="Uninstall Wine (Windows .exe Support)?",
+        )
+        dlg.format_secondary_text("Removes wine, wine32, wine64, and winetricks packages. Your ~/.wine data folder is kept safe.")
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        rm_btn = dlg.add_button("Uninstall", Gtk.ResponseType.OK)
+        rm_btn.get_style_context().add_class("uninstall-btn")
+        resp = dlg.run()
+        dlg.destroy()
+        if resp == Gtk.ResponseType.OK:
+            self._run_wine_action("remove")
+
+    def _run_wine_action(self, action):
+        if self.busy:
+            return
+        self.busy = True
+        self._render_apps()
+        self.log_exp.set_expanded(True)
+        self.log_buf.set_text("")
+        display_name = "Wine (Windows .exe Support)"
+        if action == "remove":
+            self.status_lbl.set_text(f"Uninstalling {display_name}...")
+            title = f"Uninstall {display_name}"
+            msg = "Enter your password to uninstall Wine and Winetricks."
+            shell_cmd = (
+                'PKGS="wine wine64 winetricks"; '
+                'dpkg -s wine32:i386 >/dev/null 2>&1 && PKGS="$PKGS wine32:i386"; '
+                'DEBIAN_FRONTEND=noninteractive apt-get remove -y $PKGS && '
+                'DEBIAN_FRONTEND=noninteractive apt-get autoremove -y'
+            )
+        else:
+            self.status_lbl.set_text(f"Installing {display_name}...")
+            title = f"Install {display_name}"
+            msg = "Enter your password to enable 32-bit support and install Wine & Winetricks."
+            shell_cmd = (
+                "dpkg --add-architecture i386 && "
+                "DEBIAN_FRONTEND=noninteractive apt-get update && "
+                "DEBIAN_FRONTEND=noninteractive apt-get install -y wine wine32:i386 wine64 winetricks"
+            )
+
+        if os.path.isfile("/usr/local/bin/nos-auth-dialog") and os.access("/usr/local/bin/nos-auth-dialog", os.X_OK):
+            cmd = ["/usr/local/bin/nos-auth-dialog", "--title", title, "--message", msg, "--exec", "--", "sh", "-c", shell_cmd]
+        else:
+            cmd = ["pkexec", "sh", "-c", shell_cmd]
+
+        def worker():
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in proc.stdout:
+                GLib.idle_add(self._append_log, line)
+            rc = proc.wait()
+            GLib.idle_add(self._finish_action, action, display_name, rc)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _run_pkg_action(self, action, target, display_name):
         if self.busy:

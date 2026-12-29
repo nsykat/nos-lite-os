@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+# NOS - Windows Executable (.exe / .msi) Runner via Wine
+# Double-click any .exe or .msi in PCManFM, Nemo, or Dolphin to launch with Wine.
+# If Wine is not installed yet, offers a 1-click dark-glass installer.
+import os
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+import sys
+import shutil
+import threading
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
+
+WINE_INSTALL_SHELL = (
+    "dpkg --add-architecture i386 && "
+    "DEBIAN_FRONTEND=noninteractive apt-get update && "
+    "DEBIAN_FRONTEND=noninteractive apt-get install -y wine wine32:i386 wine64 winetricks"
+)
+
+CSS = b"""
+window {
+    background-color: #0b1020;
+    color: #e6eef8;
+    font-family: "Inter", "Noto Sans", sans-serif;
+}
+.card {
+    background-color: rgba(14, 22, 42, 0.94);
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    border-radius: 16px;
+    padding: 18px 20px;
+}
+.title-lbl {
+    color: #f8fafc;
+    font-size: 15px;
+    font-weight: 700;
+}
+.sub-lbl {
+    color: #7dd3fc;
+    font-size: 11.5px;
+}
+.body-lbl {
+    color: #cbd5e1;
+    font-size: 12px;
+}
+.warn-lbl {
+    color: #fcd34d;
+    font-size: 11px;
+}
+button.primary-btn {
+    background-image: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border: 1px solid rgba(125, 211, 252, 0.65);
+    border-radius: 10px;
+    padding: 7px 18px;
+    font-size: 12px;
+    font-weight: 700;
+}
+button.primary-btn:hover {
+    background-image: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+}
+button.ghost-btn {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.85);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 10px;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-weight: 600;
+}
+button.ghost-btn:hover {
+    background-color: rgba(51, 65, 85, 0.95);
+    color: #ffffff;
+}
+textview, textview text {
+    background-color: #070b16;
+    color: #93c5fd;
+    font-family: monospace;
+    font-size: 10.5px;
+}
+"""
+
+
+def notify(title, body):
+    if shutil.which("notify-send"):
+        try:
+            subprocess.Popen(
+                ["notify-send", "-a", "NOS Windows Runner", "-i", "application-x-executable", title, body],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception:
+            pass
+
+
+def has_wine():
+    return shutil.which("wine") is not None
+
+
+def has_wine32():
+    try:
+        rc = subprocess.call(
+            ["dpkg", "-s", "wine32:i386"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if rc == 0:
+            return True
+    except Exception:
+        pass
+    return os.path.isfile("/usr/lib/wine/wine") or os.path.isfile("/usr/lib/i386-linux-gnu/wine/wine")
+
+
+def launch_windows_file(path):
+    abs_path = os.path.abspath(path)
+    cwd = os.path.dirname(abs_path) or os.path.expanduser("~")
+    fname = os.path.basename(abs_path)
+    if abs_path.lower().endswith(".msi"):
+        cmd = ["wine", "msiexec", "/i", abs_path]
+    else:
+        cmd = ["wine", abs_path]
+
+    log_path = f"/tmp/nos-wine-{os.getuid()}.log"
+    try:
+        log_f = open(log_path, "ab")
+    except Exception:
+        log_f = subprocess.DEVNULL
+
+    notify("Opening Windows App", f"Starting {fname} with Wine...")
+    try:
+        env = dict(os.environ)
+        env.setdefault("WINEDEBUG", "-all")
+        subprocess.Popen(
+            cmd,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=log_f,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    except Exception as exc:
+        show_simple_error("Could Not Launch File", f"Failed to run {fname}:\n{exc}")
+        return False
+    return True
+
+
+def apply_css():
+    provider = Gtk.CssProvider()
+    try:
+        provider.load_from_data(CSS)
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+    except Exception:
+        pass
+
+
+def show_simple_error(title, message):
+    apply_css()
+    dlg = Gtk.MessageDialog(
+        flags=Gtk.DialogFlags.MODAL,
+        message_type=Gtk.MessageType.ERROR,
+        buttons=Gtk.ButtonsType.OK,
+        text=title,
+    )
+    dlg.format_secondary_text(message)
+    dlg.run()
+    dlg.destroy()
+
+
+def pick_exe_file():
+    apply_css()
+    dlg = Gtk.FileChooserDialog(
+        title="Run Windows Executable (.exe / .msi)",
+        action=Gtk.FileChooserAction.OPEN,
+    )
+    dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+    dlg.add_button("Open", Gtk.ResponseType.OK)
+    dlg.set_default_size(700, 440)
+    flt = Gtk.FileFilter()
+    flt.set_name("Windows Executables & Installers (*.exe, *.msi)")
+    for pat in ("*.exe", "*.EXE", "*.msi", "*.MSI"):
+        flt.add_pattern(pat)
+    dlg.add_filter(flt)
+    all_flt = Gtk.FileFilter()
+    all_flt.set_name("All Files")
+    all_flt.add_pattern("*")
+    dlg.add_filter(all_flt)
+    resp = dlg.run()
+    path = dlg.get_filename()
+    dlg.destroy()
+    return path if resp == Gtk.ResponseType.OK and path and os.path.isfile(path) else None
+
+
+class WineInstallWindow(Gtk.Window):
+    def __init__(self, target_path=None):
+        super().__init__(title="NOS Windows App Support (Wine)")
+        self.target_path = target_path
+        self.busy = False
+        self.set_default_size(520, -1)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_border_width(14)
+
+        apply_css()
+        if os.path.isfile("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                self.set_icon_from_file("/usr/share/pixmaps/nos-logo.png")
+            except Exception:
+                pass
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(root)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("card")
+        root.pack_start(card, True, True, 0)
+
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        if os.path.isfile("/usr/share/pixmaps/nos-logo.png"):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale("/usr/share/pixmaps/nos-logo.png", 38, 38, True)
+                hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            except Exception:
+                pass
+        ht = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        title = Gtk.Label(label="Windows App Support (Wine)", xalign=0)
+        title.get_style_context().add_class("title-lbl")
+        self.sub = Gtk.Label(label="Run Windows .exe and .msi apps natively on NOS", xalign=0)
+        self.sub.get_style_context().add_class("sub-lbl")
+        ht.pack_start(title, False, False, 0)
+        ht.pack_start(self.sub, False, False, 0)
+        hdr.pack_start(ht, True, True, 0)
+        card.pack_start(hdr, False, False, 0)
+
+        if target_path:
+            fname = os.path.basename(target_path)
+            msg_txt = (
+                f"To run \"{fname}\", NOS needs Wine (64-bit & 32-bit Windows compatibility layer) "
+                "and Winetricks installed once."
+            )
+        else:
+            msg_txt = (
+                "Install Wine (64-bit & 32-bit Windows compatibility layer) and Winetricks "
+                "to run Windows .exe and .msi apps directly by double-clicking them."
+            )
+        msg = Gtk.Label(label=msg_txt, xalign=0)
+        msg.set_line_wrap(True)
+        msg.get_style_context().add_class("body-lbl")
+        card.pack_start(msg, False, False, 0)
+
+        note = Gtk.Label(
+            label="Requires ~1–1.5 GB disk space and an internet connection. "
+                  "You can uninstall it anytime from NOS Software Center.",
+            xalign=0,
+        )
+        note.set_line_wrap(True)
+        note.get_style_context().add_class("warn-lbl")
+        card.pack_start(note, False, False, 0)
+
+        self.log_scroll = Gtk.ScrolledWindow()
+        self.log_scroll.set_min_content_height(140)
+        self.log_scroll.set_no_show_all(True)
+        self.log_view = Gtk.TextView()
+        self.log_view.set_editable(False)
+        self.log_view.set_cursor_visible(False)
+        self.log_buf = self.log_view.get_buffer()
+        self.log_scroll.add(self.log_view)
+        card.pack_start(self.log_scroll, True, True, 2)
+
+        btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.cancel_btn = Gtk.Button(label="Cancel")
+        self.cancel_btn.get_style_context().add_class("ghost-btn")
+        self.cancel_btn.connect("clicked", lambda *_: Gtk.main_quit())
+
+        btn_label = "Install Wine & Run" if target_path else "Install Wine"
+        self.install_btn = Gtk.Button(label=btn_label)
+        self.install_btn.get_style_context().add_class("primary-btn")
+        self.install_btn.connect("clicked", self.on_install)
+
+        btns.pack_end(self.install_btn, False, False, 0)
+        btns.pack_end(self.cancel_btn, False, False, 0)
+        card.pack_start(btns, False, False, 0)
+
+    def _append_log(self, text):
+        end_it = self.log_buf.get_end_iter()
+        self.log_buf.insert(end_it, text)
+        adj = self.log_scroll.get_vadjustment()
+        if adj:
+            adj.set_value(adj.get_upper())
+        return False
+
+    def on_install(self, _btn):
+        if self.busy:
+            return
+        self.busy = True
+        self.install_btn.set_sensitive(False)
+        self.cancel_btn.set_sensitive(False)
+        self.log_scroll.show_all()
+        self.log_buf.set_text("Preparing 32-bit multiarch and installing Wine...\n")
+        self.sub.set_text("Installing Wine & Winetricks — please wait...")
+
+        title = "Install Windows App Support (Wine)"
+        msg = "Enter your password to install Wine (64-bit, 32-bit & Winetricks)."
+        if os.path.isfile("/usr/local/bin/nos-auth-dialog") and os.access("/usr/local/bin/nos-auth-dialog", os.X_OK):
+            cmd = [
+                "/usr/local/bin/nos-auth-dialog",
+                "--title", title,
+                "--message", msg,
+                "--action", "Install",
+                "--exec", "--",
+                "sh", "-c", WINE_INSTALL_SHELL,
+            ]
+        else:
+            cmd = ["pkexec", "sh", "-c", WINE_INSTALL_SHELL]
+
+        def worker():
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in proc.stdout:
+                GLib.idle_add(self._append_log, line)
+            rc = proc.wait()
+            GLib.idle_add(self._finish, rc)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish(self, rc):
+        self.busy = False
+        self.cancel_btn.set_sensitive(True)
+        if rc == 0 and has_wine():
+            self.sub.set_text("Wine installed successfully!")
+            if self.target_path and os.path.isfile(self.target_path):
+                launch_windows_file(self.target_path)
+            else:
+                notify("Wine Installed", "Double-click any .exe or .msi file to run it.")
+            Gtk.main_quit()
+        elif rc == 1:
+            self.sub.set_text("Installation cancelled.")
+            self.install_btn.set_sensitive(True)
+        else:
+            self.sub.set_text(f"Installation failed (exit {rc}). Check the log above.")
+            self.install_btn.set_sensitive(True)
+        return False
+
+
+def main():
+    args = sys.argv[1:]
+    if args and args[0] == "--install-wine":
+        if has_wine() and has_wine32():
+            notify("Wine Already Installed", "Double-click any .exe or .msi file to run it.")
+            return
+        win = WineInstallWindow(None)
+        win.connect("destroy", Gtk.main_quit)
+        win.show_all()
+        Gtk.main()
+        return
+
+    target = args[0] if args else pick_exe_file()
+    if not target:
+        return
+    if target.startswith("file://"):
+        from urllib.parse import unquote, urlparse
+        target = unquote(urlparse(target).path)
+    if not os.path.isfile(target):
+        show_simple_error("File Not Found", f"Cannot open:\n{target}")
+        return
+
+    if has_wine():
+        launch_windows_file(target)
+        return
+
+    win = WineInstallWindow(target)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+[Default Applications]
+application/x-ms-dos-executable=nos-exe-runner.desktop
+application/x-msdownload=nos-exe-runner.desktop
+application/vnd.microsoft.portable-executable=nos-exe-runner.desktop
+application/x-dosexec=nos-exe-runner.desktop
+application/x-msi=nos-exe-runner.desktop
+application/x-ms-installer=nos-exe-runner.desktop
+
+[Added Associations]
+application/x-ms-dos-executable=nos-exe-runner.desktop;
+application/x-msdownload=nos-exe-runner.desktop;
+application/vnd.microsoft.portable-executable=nos-exe-runner.desktop;
+application/x-dosexec=nos-exe-runner.desktop;
+application/x-msi=nos-exe-runner.desktop;
+application/x-ms-installer=nos-exe-runner.desktop;

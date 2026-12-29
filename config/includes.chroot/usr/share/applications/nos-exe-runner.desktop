@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NOS Windows App Runner
+GenericName=Run Windows .exe / .msi
+Comment=Run Windows executable (.exe) and installer (.msi) files using Wine
+Exec=/usr/local/bin/nos-exe-runner %f
+Icon=application-x-executable
+Terminal=false
+Categories=System;Utility;
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-msi;application/x-ms-installer;
