@@ -212,12 +212,22 @@ class AuthDialog(Gtk.Window):
 
 
 def main():
+    raw_argv = sys.argv[1:]
+    exec_cmd = []
+    if "--exec" in raw_argv:
+        idx = raw_argv.index("--exec")
+        opt_argv = raw_argv[:idx]
+        exec_cmd = raw_argv[idx + 1:]
+        if exec_cmd and exec_cmd[0] == "--":
+            exec_cmd = exec_cmd[1:]
+    else:
+        opt_argv = raw_argv
+
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--title", default="Authentication Required")
     parser.add_argument("--message", default="Enter your password to continue.")
     parser.add_argument("--action", default="Continue")
-    parser.add_argument("--exec", dest="exec_cmd", nargs=argparse.REMAINDER)
-    args = parser.parse_args()
+    args = parser.parse_args(opt_argv)
 
     win = AuthDialog(args.title, args.message, args.action)
     destroy_hid = win.connect("destroy", Gtk.main_quit)
@@ -235,12 +245,9 @@ def main():
     while Gtk.events_pending():
         Gtk.main_iteration()
 
-    if args.exec_cmd:
-        cmd = args.exec_cmd
-        if cmd[0] == "--":
-            cmd = cmd[1:]
+    if exec_cmd:
         proc = subprocess.Popen(
-            ["sudo", "-S", "-p", ""] + cmd,
+            ["sudo", "-S", "-p", ""] + exec_cmd,
             stdin=subprocess.PIPE,
             text=True,
         )
