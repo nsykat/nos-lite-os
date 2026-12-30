@@ -16,7 +16,10 @@ from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 WINE_INSTALL_SHELL = (
     "dpkg --add-architecture i386 && "
     "DEBIAN_FRONTEND=noninteractive apt-get update && "
-    "DEBIAN_FRONTEND=noninteractive apt-get install -y wine wine32:i386 wine64 winetricks"
+    "DEBIAN_FRONTEND=noninteractive apt-get install -y wine wine32:i386 wine64 cabextract && "
+    "(DEBIAN_FRONTEND=noninteractive apt-get install -y winetricks >/dev/null 2>&1 || "
+    "(curl -fsSL https://raw.githubusercontent.com/Winetricks/winetricks/master/src/winetricks "
+    "-o /usr/local/bin/winetricks && chmod 755 /usr/local/bin/winetricks) || true)"
 )
 
 CSS = b"""

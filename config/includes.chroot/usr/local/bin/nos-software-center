@@ -913,8 +913,10 @@ class SoftwareCenter(Gtk.Window):
             title = f"Uninstall {display_name}"
             msg = "Enter your password to uninstall Wine and Winetricks."
             shell_cmd = (
-                'PKGS="wine wine64 winetricks"; '
+                'PKGS="wine wine64"; '
                 'dpkg -s wine32:i386 >/dev/null 2>&1 && PKGS="$PKGS wine32:i386"; '
+                'dpkg -s winetricks >/dev/null 2>&1 && PKGS="$PKGS winetricks"; '
+                'rm -f /usr/local/bin/winetricks; '
                 'DEBIAN_FRONTEND=noninteractive apt-get remove -y $PKGS && '
                 'DEBIAN_FRONTEND=noninteractive apt-get autoremove -y'
             )
@@ -925,7 +927,10 @@ class SoftwareCenter(Gtk.Window):
             shell_cmd = (
                 "dpkg --add-architecture i386 && "
                 "DEBIAN_FRONTEND=noninteractive apt-get update && "
-                "DEBIAN_FRONTEND=noninteractive apt-get install -y wine wine32:i386 wine64 winetricks"
+                "DEBIAN_FRONTEND=noninteractive apt-get install -y wine wine32:i386 wine64 cabextract && "
+                "(DEBIAN_FRONTEND=noninteractive apt-get install -y winetricks >/dev/null 2>&1 || "
+                "(curl -fsSL https://raw.githubusercontent.com/Winetricks/winetricks/master/src/winetricks "
+                "-o /usr/local/bin/winetricks && chmod 755 /usr/local/bin/winetricks) || true)"
             )
 
         if os.path.isfile("/usr/local/bin/nos-auth-dialog") and os.access("/usr/local/bin/nos-auth-dialog", os.X_OK):
