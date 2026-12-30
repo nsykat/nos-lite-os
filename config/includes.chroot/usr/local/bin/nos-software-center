@@ -447,6 +447,46 @@ class SoftwareCenter(Gtk.Window):
                 self.list_box.pack_start(row, False, False, 0)
                 shown += 1
 
+        # Show nfile (NOS custom dark-glass file manager from nsykat/nfile) under System
+        if self.active_cat in ("All", "System", "Installed", "Available"):
+            nfile_inst = ("nfile" in self.installed) or (shutil.which("nfile") is not None)
+            show_nfile = (
+                (self.active_cat == "Installed" and nfile_inst)
+                or (self.active_cat == "Available" and not nfile_inst)
+                or (self.active_cat in ("All", "System"))
+            )
+            if show_nfile and (not q or q in "nfile file manager nos dark glass browser system"):
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                row.get_style_context().add_class("app-row")
+                info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                name_lbl = Gtk.Label(label="nfile File Manager", xalign=0)
+                name_lbl.get_style_context().add_class("app-name")
+                desc_lbl = Gtk.Label(label="System  •  NOS custom dark frosted-glass file manager (nsykat/nfile)", xalign=0)
+                desc_lbl.get_style_context().add_class("app-desc")
+                info.pack_start(name_lbl, False, False, 0)
+                info.pack_start(desc_lbl, False, False, 0)
+                row.pack_start(info, True, True, 0)
+
+                badge = Gtk.Label(label="Installed" if nfile_inst else "Available")
+                badge.get_style_context().add_class("badge-installed" if nfile_inst else "badge-available")
+                badge.set_valign(Gtk.Align.CENTER)
+                row.pack_start(badge, False, False, 0)
+
+                if nfile_inst:
+                    act_btn = Gtk.Button(label="Uninstall")
+                    act_btn.get_style_context().add_class("uninstall-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b: self._confirm_uninstall("nfile", "nfile File Manager"))
+                else:
+                    act_btn = Gtk.Button(label="Install")
+                    act_btn.get_style_context().add_class("install-btn")
+                    act_btn.set_sensitive(not self.busy)
+                    act_btn.connect("clicked", lambda _b: self._install_nfile())
+                act_btn.set_valign(Gtk.Align.CENTER)
+                row.pack_start(act_btn, False, False, 0)
+                self.list_box.pack_start(row, False, False, 0)
+                shown += 1
+
         # Show Windows App Support (Wine 32/64 + Winetricks) as a 1-click Install / Uninstall entry
         if self.active_cat in ("All", "System", "Installed", "Available"):
             wine_inst = ("wine" in self.installed) or (shutil.which("wine") is not None)
@@ -882,6 +922,39 @@ class SoftwareCenter(Gtk.Window):
         else:
             self.status_lbl.set_text(f"{app_title} extracted (no main executable detected).")
         return False
+
+    def _install_nfile(self):
+        if self.busy:
+            return
+        self.busy = True
+        self._render_apps()
+        self.log_exp.set_expanded(True)
+        self.log_buf.set_text("Fetching latest nfile release from GitHub (nsykat/nfile)...\n")
+        self.status_lbl.set_text("Downloading nfile File Manager...")
+        nfile_shell = (
+            "set -e; "
+            'DEB_URL=$(curl -fsSL https://api.github.com/repos/nsykat/nfile/releases/latest '
+            "| python3 -c \"import sys,json; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))\" 2>/dev/null || true); "
+            '[ -n "$DEB_URL" ] || DEB_URL="https://github.com/nsykat/nfile/releases/download/v0.2.0/nfile_0.2.0_all.deb"; '
+            'curl -fL "$DEB_URL" -o /tmp/nfile-latest.deb && '
+            "DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/nfile-latest.deb && "
+            "rm -f /tmp/nfile-latest.deb"
+        )
+        title = "Install nfile File Manager"
+        msg = "Enter your password to install the latest nfile .deb package."
+        if os.path.isfile("/usr/local/bin/nos-auth-dialog") and os.access("/usr/local/bin/nos-auth-dialog", os.X_OK):
+            cmd = ["/usr/local/bin/nos-auth-dialog", "--title", title, "--message", msg, "--exec", "--", "sh", "-c", nfile_shell]
+        else:
+            cmd = ["pkexec", "sh", "-c", nfile_shell]
+
+        def worker():
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in proc.stdout:
+                GLib.idle_add(self._append_log, line)
+            rc = proc.wait()
+            GLib.idle_add(self._finish_action, "install", "nfile File Manager", rc)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _confirm_uninstall_wine(self):
         dlg = Gtk.MessageDialog(

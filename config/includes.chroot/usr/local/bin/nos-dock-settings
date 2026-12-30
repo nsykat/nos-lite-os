@@ -258,6 +258,7 @@ class NOSDockSettings(Gtk.Window):
         self.fm_combo = Gtk.ComboBoxText()
         fm_options = [
             ("/usr/share/applications/pcmanfm.desktop", "PCManFM (Default Ultra-Lite)"),
+            ("/usr/share/applications/org.nos.NFile.desktop", "nfile (NOS Dark-Glass File Manager)"),
             ("/usr/share/applications/nemo.desktop", "Nemo (Grid/List & Dual Pane)"),
             ("/usr/share/applications/org.kde.dolphin.desktop", "Dolphin (Tabs & Split View)"),
         ]
