@@ -18,6 +18,14 @@ for i, line in enumerate(text.splitlines(), 1):
 
 orig = text
 
+# 0. Replace Plank's buggy TitledSeparatorMenuItem.no_line (_("Restore Files"))
+#    which draws oversized clipped text under GTK 3.24 + WhiteSur-Dark
+text = re.sub(
+    r'items\.add\s*\(\s*new\s+TitledSeparatorMenuItem\.no_line\s*\(\s*_\(\s*"Restore Files"\s*\)\s*\)\s*\)\s*;',
+    'var _nos_rf_hdr = new Gtk.MenuItem.with_label (_("Restore Files")); _nos_rf_hdr.sensitive = false; items.add (_nos_rf_hdr);',
+    text,
+)
+
 # 1. Replace oversized Pango markup around Restore Files if present
 text = re.sub(
     r'set_markup\s*\(\s*"[^"]*Restore Files[^"]*"\s*\)',
