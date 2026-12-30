@@ -137,12 +137,21 @@ jobs:
       - name: Build nos-desktop .deb & APT Repository
         run: |
           chmod +x scripts/build-nos-deb.sh
+          NFILE_OVR=""
+          NFILE_URL=$(curl -fsSL "https://api.github.com/repos/nsykat/nfile/releases/latest" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))" 2>/dev/null || true)
+          if [ -n "$NFILE_URL" ]; then
+            NFILE_NAME=$(basename "$NFILE_URL")
+            if curl -fsSL "$NFILE_URL" -o "/tmp/$NFILE_NAME"; then
+              echo "Bundling latest $NFILE_NAME ($(stat -c%s "/tmp/$NFILE_NAME") bytes) into APT repo"
+              NFILE_OVR="/tmp/$NFILE_NAME"
+            fi
+          fi
           WP_URL="https://nos.nsykat.com/apt/pool/main/n/nos-wallpapers/nos-wallpapers_1.0.0_all.deb"
           if curl -fsSL "$WP_URL" -o /tmp/nos-wallpapers_1.0.0_all.deb; then
             echo "Reusing live immutable nos-wallpapers_1.0.0_all.deb ($(stat -c%s /tmp/nos-wallpapers_1.0.0_all.deb) bytes)"
-            WALLPAPERS_DEB_OVERRIDE=/tmp/nos-wallpapers_1.0.0_all.deb ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
+            NFILE_DEB_OVERRIDE="$NFILE_OVR" WALLPAPERS_DEB_OVERRIDE=/tmp/nos-wallpapers_1.0.0_all.deb ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
           else
-            ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
+            NFILE_DEB_OVERRIDE="$NFILE_OVR" ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
           fi
 
       - name: GPG Sign APT Release (Release.gpg & InRelease)

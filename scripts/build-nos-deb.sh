@@ -339,6 +339,12 @@ EOF
     rm -rf "${WP_ROOT}"
 fi
 
+# Include latest nfile_*.deb if pre-staged by CI so all NOS users get automatic nfile updates via APT
+if [ -n "${NFILE_DEB_OVERRIDE:-}" ] && [ -f "${NFILE_DEB_OVERRIDE}" ]; then
+    mkdir -p "${APT_DIR}/pool/main/n/nfile"
+    cp -f "${NFILE_DEB_OVERRIDE}" "${APT_DIR}/pool/main/n/nfile/$(basename "${NFILE_DEB_OVERRIDE}")"
+fi
+
 # Copy public keyring for easy manual install by existing users
 if [ -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg ]; then
     cp -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg "${APT_DIR}/nos-archive-keyring.gpg"
