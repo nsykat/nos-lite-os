@@ -135,16 +135,23 @@ jobs:
           sudo apt-get install -y dpkg-dev apt-utils gnupg rsync openssh-client lftp
 
       - name: Build nos-desktop .deb & APT Repository
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           chmod +x scripts/build-nos-deb.sh
           NFILE_OVR=""
-          NFILE_URL=$(curl -fsSL "https://api.github.com/repos/nsykat/nfile/releases/latest" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))" 2>/dev/null || true)
+          NFILE_JSON=$(curl -fsSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/nsykat/nfile/releases/latest" || true)
+          NFILE_URL=$(printf '%s' "$NFILE_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))" 2>/dev/null || true)
           if [ -n "$NFILE_URL" ]; then
             NFILE_NAME=$(basename "$NFILE_URL")
-            if curl -fsSL "$NFILE_URL" -o "/tmp/$NFILE_NAME"; then
+            if curl -fSL "$NFILE_URL" -o "/tmp/$NFILE_NAME"; then
               echo "Bundling latest $NFILE_NAME ($(stat -c%s "/tmp/$NFILE_NAME") bytes) into APT repo"
               NFILE_OVR="/tmp/$NFILE_NAME"
+            else
+              echo "::warning::Failed to download $NFILE_URL"
             fi
+          else
+            echo "::warning::Could not resolve latest nfile .deb from GitHub API"
           fi
           WP_URL="https://nos.nsykat.com/apt/pool/main/n/nos-wallpapers/nos-wallpapers_1.0.0_all.deb"
           if curl -fsSL "$WP_URL" -o /tmp/nos-wallpapers_1.0.0_all.deb; then
