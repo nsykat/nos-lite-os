@@ -78,9 +78,30 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
     fi
 fi
 
-# Launch macOS Top Bar, Dock, and Desktop Icons (prefer nfile, fallback to pcmanfm)
+# Launch macOS Top Bar, Dock (with stale bamfdaemon cleanup + auto-retry), and Desktop Icons (prefer nfile, fallback to pcmanfm)
 tint2 >> "$SESSION_LOG" 2>&1 &
-plank >> "$SESSION_LOG" 2>&1 &
+(
+    pkill -u "$UID_NUM" -x bamfdaemon 2>/dev/null || true
+    for attempt in 1 2 3; do
+        plank >> "$SESSION_LOG" 2>&1 &
+        PLANK_PID=$!
+        sleep 2.5
+        if kill -0 "$PLANK_PID" 2>/dev/null; then
+            if [ "$attempt" -eq 1 ]; then
+                sleep 26
+                if kill -0 "$PLANK_PID" 2>/dev/null; then
+                    break
+                fi
+                log_ts "plank exited after bamf timeout, restarting (attempt 2)"
+            else
+                break
+            fi
+        else
+            log_ts "plank exited early, restarting (attempt $((attempt + 1)))"
+            sleep 1.0
+        fi
+    done
+) &
 if command -v nfile >/dev/null 2>&1; then
     (
         nfile --desktop >> "$SESSION_LOG" 2>&1 &
