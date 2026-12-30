@@ -16,8 +16,8 @@ feh --bg-fill /usr/share/backgrounds/nos-background.jpg &
 # Start lightweight XRender/GLX compositor FIRST so Plank, Tint2 & Desktop Widgets render with true glass transparency
 /usr/local/bin/nos-hw-tune
 
-# Render clickable Desktop folders, screenshots & screen recordings over custom NOS wallpaper (wait briefly for D-Bus/GVFS)
-(sleep 0.5 && pcmanfm --desktop) &
+# Render clickable Desktop folders, screenshots & screen recordings over custom NOS wallpaper (prefer nfile, fallback to pcmanfm)
+(sleep 0.5 && (command -v nfile >/dev/null 2>&1 && nfile --desktop || pcmanfm --desktop)) &
 
 # Authentication agent & notification daemon
 lxpolkit &

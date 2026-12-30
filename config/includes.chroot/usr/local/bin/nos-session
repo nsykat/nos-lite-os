@@ -78,10 +78,22 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
     fi
 fi
 
-# Launch macOS Top Bar, Dock, and Desktop Icons together
+# Launch macOS Top Bar, Dock, and Desktop Icons (prefer nfile, fallback to pcmanfm)
 tint2 >> "$SESSION_LOG" 2>&1 &
 plank >> "$SESSION_LOG" 2>&1 &
-pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
+if command -v nfile >/dev/null 2>&1; then
+    (
+        nfile --desktop >> "$SESSION_LOG" 2>&1 &
+        DESK_PID=$!
+        sleep 2.5
+        if ! kill -0 "$DESK_PID" 2>/dev/null; then
+            log_ts "nfile --desktop exited early, falling back to pcmanfm --desktop"
+            pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
+        fi
+    ) &
+else
+    pcmanfm --desktop >> "$SESSION_LOG" 2>&1 &
+fi
 log_ts "shell processes launched"
 
 # Signal login splash only after top bar & dock windows are ACTUALLY mapped on X11
@@ -93,12 +105,12 @@ log_ts "shell processes launched"
             TREE=$(xwininfo -root -tree 2>/dev/null || true)
             if printf "%s" "$TREE" | grep -qi '"tint2"' && \
                printf "%s" "$TREE" | grep -qi '"plank"' && \
-               printf "%s" "$TREE" | grep -qi '"pcmanfm"'; then
+               printf "%s" "$TREE" | grep -qEi '"(nfile|org\.nos\.NFile|pcmanfm)"'; then
                 break
             fi
         elif pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && \
              pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1 && \
-             pgrep -u "$UID_NUM" -x pcmanfm >/dev/null 2>&1; then
+             (pgrep -u "$UID_NUM" -f "nfile --desktop" >/dev/null 2>&1 || pgrep -u "$UID_NUM" -x pcmanfm >/dev/null 2>&1); then
             sleep 2.0
             break
         fi
