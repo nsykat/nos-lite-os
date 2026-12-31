@@ -161,12 +161,26 @@ jobs:
           else
             echo "::warning::Could not resolve latest nfile .deb from GitHub API"
           fi
+          NDOCK_OVR=""
+          NDOCK_JSON=$(curl -fsSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/nsykat/ndock/releases/latest" || true)
+          NDOCK_URL=$(printf '%s' "$NDOCK_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))" 2>/dev/null || true)
+          if [ -n "$NDOCK_URL" ]; then
+            NDOCK_NAME=$(basename "$NDOCK_URL")
+            if curl -fSL "$NDOCK_URL" -o "/tmp/$NDOCK_NAME"; then
+              echo "Bundling latest $NDOCK_NAME ($(stat -c%s "/tmp/$NDOCK_NAME") bytes) into APT repo"
+              NDOCK_OVR="/tmp/$NDOCK_NAME"
+            else
+              echo "::warning::Failed to download $NDOCK_URL"
+            fi
+          else
+            echo "::warning::Could not resolve latest ndock .deb from GitHub API"
+          fi
           WP_URL="https://nos.nsykat.com/apt/pool/main/n/nos-wallpapers/nos-wallpapers_1.0.0_all.deb"
           if curl -fsSL "$WP_URL" -o /tmp/nos-wallpapers_1.0.0_all.deb; then
             echo "Reusing live immutable nos-wallpapers_1.0.0_all.deb ($(stat -c%s /tmp/nos-wallpapers_1.0.0_all.deb) bytes)"
-            NFILE_DEB_OVERRIDE="$NFILE_OVR" WALLPAPERS_DEB_OVERRIDE=/tmp/nos-wallpapers_1.0.0_all.deb ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
+            NFILE_DEB_OVERRIDE="$NFILE_OVR" NDOCK_DEB_OVERRIDE="$NDOCK_OVR" WALLPAPERS_DEB_OVERRIDE=/tmp/nos-wallpapers_1.0.0_all.deb ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
           else
-            NFILE_DEB_OVERRIDE="$NFILE_OVR" ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
+            NFILE_DEB_OVERRIDE="$NFILE_OVR" NDOCK_DEB_OVERRIDE="$NDOCK_OVR" ./scripts/build-nos-deb.sh "${{ inputs.version }}" "output/apt"
           fi
 
       - name: GPG Sign APT Release (Release.gpg & InRelease)

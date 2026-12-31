@@ -360,6 +360,12 @@ if [ -n "${NFILE_DEB_OVERRIDE:-}" ] && [ -f "${NFILE_DEB_OVERRIDE}" ]; then
     cp -f "${NFILE_DEB_OVERRIDE}" "${APT_DIR}/pool/main/n/nfile/$(basename "${NFILE_DEB_OVERRIDE}")"
 fi
 
+# Include latest ndock_*.deb if pre-staged by CI so all NOS users get automatic NDock updates via APT
+if [ -n "${NDOCK_DEB_OVERRIDE:-}" ] && [ -f "${NDOCK_DEB_OVERRIDE}" ]; then
+    mkdir -p "${APT_DIR}/pool/main/n/ndock"
+    cp -f "${NDOCK_DEB_OVERRIDE}" "${APT_DIR}/pool/main/n/ndock/$(basename "${NDOCK_DEB_OVERRIDE}")"
+fi
+
 # Copy public keyring for easy manual install by existing users
 if [ -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg ]; then
     cp -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg "${APT_DIR}/nos-archive-keyring.gpg"

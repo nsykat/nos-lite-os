@@ -78,30 +78,44 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
     fi
 fi
 
-# Launch macOS Top Bar, Dock (with stale bamfdaemon cleanup + auto-retry), and Desktop Icons (prefer nfile, fallback to pcmanfm)
+# Launch macOS Top Bar, Dock (prefer NDock zero-bamfdaemon, fallback to Plank), and Desktop Icons (prefer nfile, fallback to pcmanfm)
 tint2 >> "$SESSION_LOG" 2>&1 &
-(
-    pkill -u "$UID_NUM" -x bamfdaemon 2>/dev/null || true
-    for attempt in 1 2 3; do
-        plank >> "$SESSION_LOG" 2>&1 &
-        PLANK_PID=$!
+if command -v ndock >/dev/null 2>&1; then
+    (
+        pkill -u "$UID_NUM" -x plank 2>/dev/null || true
+        ndock >> "$SESSION_LOG" 2>&1 &
+        NDOCK_PID=$!
         sleep 2.5
-        if kill -0 "$PLANK_PID" 2>/dev/null; then
-            if [ "$attempt" -eq 1 ]; then
-                sleep 26
-                if kill -0 "$PLANK_PID" 2>/dev/null; then
+        if ! kill -0 "$NDOCK_PID" 2>/dev/null; then
+            log_ts "ndock exited early, falling back to plank"
+            pkill -u "$UID_NUM" -x bamfdaemon 2>/dev/null || true
+            plank >> "$SESSION_LOG" 2>&1 &
+        fi
+    ) &
+else
+    (
+        pkill -u "$UID_NUM" -x bamfdaemon 2>/dev/null || true
+        for attempt in 1 2 3; do
+            plank >> "$SESSION_LOG" 2>&1 &
+            PLANK_PID=$!
+            sleep 2.5
+            if kill -0 "$PLANK_PID" 2>/dev/null; then
+                if [ "$attempt" -eq 1 ]; then
+                    sleep 26
+                    if kill -0 "$PLANK_PID" 2>/dev/null; then
+                        break
+                    fi
+                    log_ts "plank exited after bamf timeout, restarting (attempt 2)"
+                else
                     break
                 fi
-                log_ts "plank exited after bamf timeout, restarting (attempt 2)"
             else
-                break
+                log_ts "plank exited early, restarting (attempt $((attempt + 1)))"
+                sleep 1.0
             fi
-        else
-            log_ts "plank exited early, restarting (attempt $((attempt + 1)))"
-            sleep 1.0
-        fi
-    done
-) &
+        done
+    ) &
+fi
 if command -v nfile >/dev/null 2>&1; then
     (
         nfile --desktop >> "$SESSION_LOG" 2>&1 &
@@ -125,12 +139,12 @@ log_ts "shell processes launched"
         if command -v xwininfo >/dev/null 2>&1; then
             TREE=$(xwininfo -root -tree 2>/dev/null || true)
             if printf "%s" "$TREE" | grep -qi '"tint2"' && \
-               printf "%s" "$TREE" | grep -qi '"plank"' && \
+               printf "%s" "$TREE" | grep -qEi '"(ndock|org\.nos\.NDock|plank)"' && \
                printf "%s" "$TREE" | grep -qEi '"(nfile|org\.nos\.NFile|pcmanfm)"'; then
                 break
             fi
         elif pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && \
-             pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1 && \
+             (pgrep -u "$UID_NUM" -f "ndock" >/dev/null 2>&1 || pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1) && \
              (pgrep -u "$UID_NUM" -f "nfile --desktop" >/dev/null 2>&1 || pgrep -u "$UID_NUM" -x pcmanfm >/dev/null 2>&1); then
             sleep 2.0
             break

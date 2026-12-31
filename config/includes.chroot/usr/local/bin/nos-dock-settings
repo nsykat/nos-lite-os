@@ -103,6 +103,17 @@ class NOSDockSettings(Gtk.Window):
         hdr.get_style_context().add_class("title")
         root.pack_start(hdr, False, False, 0)
 
+        import shutil
+        if shutil.which("ndock"):
+            nd_btn = Gtk.Button(label="Open NDock Settings (Default NOS Dock)")
+            nd_btn.connect(
+                "clicked",
+                lambda *_: subprocess.Popen(
+                    ["ndock", "--prefs"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                ),
+            )
+            root.pack_start(nd_btn, False, False, 0)
+
         # Card 1: Dock Size & Magnification
         c1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         c1.get_style_context().add_class("card")
