@@ -89,13 +89,11 @@ jobs:
           ./configure --prefix=/usr --libdir=/usr/lib/x86_64-linux-gnu --disable-static --enable-barriers --enable-dbusmenu --disable-docs --disable-headless-tests
           make -C data -j"$(nproc)"
           make -C lib -j"$(nproc)"
-          make -C docklets/Trash -j"$(nproc)" || true
+          make -C docklets/Trash -j"$(nproc)"
           install -Dm644 lib/.libs/libplank.so.1.0.0 "$GITHUB_WORKSPACE/out-plank/libplank.so.1.0.0"
           strip --strip-unneeded "$GITHUB_WORKSPACE/out-plank/libplank.so.1.0.0"
-          if [ -f docklets/Trash/.libs/libdocklet-trash.so ]; then
-            install -Dm644 docklets/Trash/.libs/libdocklet-trash.so "$GITHUB_WORKSPACE/out-plank/libdocklet-trash.so"
-            strip --strip-unneeded "$GITHUB_WORKSPACE/out-plank/libdocklet-trash.so"
-          fi
+          install -Dm644 docklets/Trash/.libs/libdocklet-trash.so "$GITHUB_WORKSPACE/out-plank/libdocklet-trash.so"
+          strip --strip-unneeded "$GITHUB_WORKSPACE/out-plank/libdocklet-trash.so"
           nm -D "$GITHUB_WORKSPACE/out-plank/libplank.so.1.0.0" | grep -q plank_file_dock_item_get_type
           ls -lh "$GITHUB_WORKSPACE/out-plank/"
 

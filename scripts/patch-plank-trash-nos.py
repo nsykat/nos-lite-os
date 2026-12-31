@@ -22,7 +22,7 @@ orig = text
 #    which draws oversized clipped text under GTK 3.24 + WhiteSur-Dark
 text = re.sub(
     r'items\.add\s*\(\s*new\s+TitledSeparatorMenuItem\.no_line\s*\(\s*_\(\s*"Restore Files"\s*\)\s*\)\s*\)\s*;',
-    'var _nos_rf_hdr = new Gtk.MenuItem.with_label (_("Restore Files")); _nos_rf_hdr.sensitive = false; items.add (_nos_rf_hdr);',
+    '{ var _nos_rf_hdr = new Gtk.MenuItem.with_label (_("Restore Files")); _nos_rf_hdr.sensitive = false; items.add (_nos_rf_hdr); }',
     text,
 )
 
