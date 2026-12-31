@@ -74,6 +74,23 @@ if [ ! -d /usr/share/themes/WhiteSur-Dark ] && [ -d /usr/share/themes/Arc-Dark ]
 fi
 rm -rf /tmp/whitesur-gtk
 
+# 2d. Pre-install latest NOS native apps (nfile + NDock) from NOS APT repo
+echo "[NOS] Installing latest nfile and NDock from https://nos.nsykat.com/apt/..."
+if apt-get update && apt-get install -y --no-install-recommends nfile ndock; then
+    echo "[NOS] Installed nfile and ndock from NOS APT repository"
+else
+    echo "[NOS] APT install unavailable, falling back to latest GitHub Releases..."
+    for REPO in nfile ndock; do
+        DEB_URL=$(curl -fsSL "https://api.github.com/repos/nsykat/${REPO}/releases/latest" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))" 2>/dev/null || true)
+        if [ -n "$DEB_URL" ]; then
+            curl -fL --retry 3 "$DEB_URL" -o "/tmp/${REPO}.deb"
+            apt-get install -y --no-install-recommends "/tmp/${REPO}.deb" || true
+            rm -f "/tmp/${REPO}.deb"
+        fi
+    done
+fi
+
 # 3. Google Antigravity App, IDE, and CLI (agy) are installed on-demand via NOS Software Center
 # (keeps SquashFS safely under GitHub Releases' 2.00 GiB limit while providing 1-click latest installs)
 
