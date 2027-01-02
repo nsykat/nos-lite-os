@@ -41,9 +41,15 @@ else
     export LC_TIME="en_US.UTF-8"
 fi
 
-# Restore display mode asynchronously so slow xrandr never stalls splash/login
+# Restore display mode asynchronously only when saved resolution differs (avoids post-login xrandr black flash)
 if [ -x "$HOME/.config/nos-display.sh" ]; then
-    (sleep 0.05 && "$HOME/.config/nos-display.sh" >/dev/null 2>&1) &
+    (
+        SAVED_MODE=$(grep -oE '[0-9]{3,4}x[0-9]{3,4}' "$HOME/.config/nos-display.sh" 2>/dev/null | head -n1 || true)
+        CUR_MODE=$(xrandr --current 2>/dev/null | awk '/\*/{print $1; exit}' || true)
+        if [ -n "$SAVED_MODE" ] && [ "$SAVED_MODE" != "$CUR_MODE" ]; then
+            "$HOME/.config/nos-display.sh" >/dev/null 2>&1 || true
+        fi
+    ) &
 fi
 
 # Paint saved wallpaper immediately behind splash
@@ -173,7 +179,7 @@ log_ts "shell processes launched"
             break
         fi
     done
-    sleep 0.6
+    sleep 0.15
     touch "$READY_FLAG"
     log_ts "session ready flag set"
 ) &
