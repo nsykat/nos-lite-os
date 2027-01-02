@@ -315,12 +315,14 @@ class NOSUpdaterWindow(Gtk.Window):
         self._set_busy(False)
         self._clear_pkgs()
         if not pkgs:
+            self._pending_names = []
             self.status_lbl.set_text("Your NOS system is up to date.")
             lbl = Gtk.Label(label="No pending updates found.", xalign=0)
             lbl.get_style_context().add_class("sub")
             self.pkg_box.pack_start(lbl, False, False, 4)
             self.install_btn.set_sensitive(False)
         else:
+            self._pending_names = [name for name, _ in pkgs]
             for name, ver in pkgs:
                 self._add_pkg_row(name, ver, is_nos=name.startswith("nos-"))
             if self._is_apt_busy():
@@ -377,13 +379,49 @@ class NOSUpdaterWindow(Gtk.Window):
             lbl.get_style_context().add_class("sub")
             self.pkg_box.pack_start(lbl, False, False, 4)
             self.pkg_box.show_all()
-            if os.path.exists("/var/run/reboot-required"):
+            pending = getattr(self, "_pending_names", [])
+            needs_reboot = os.path.exists("/var/run/reboot-required") or any(
+                n.startswith(("linux-image-", "systemd", "libc6", "dbus")) for n in pending
+            )
+            needs_shell = any(n in ("nos-desktop", "ndock", "nfile") for n in pending)
+            if needs_reboot:
                 self.reboot_btn.show()
-                self.status_lbl.set_text("Updates installed — restart recommended.")
+                self.status_lbl.set_text("Updates installed — restart required.")
+                self._prompt_restart(full_reboot=True)
+            elif needs_shell:
+                self.reboot_btn.show()
+                self.status_lbl.set_text("Updates installed — restart or log out recommended.")
+                self._prompt_restart(full_reboot=False)
         else:
             self.status_lbl.set_text(f"Update exited with code {rc}. Check Details Log.")
             self.install_btn.set_sensitive(True)
         return False
+
+    def _prompt_restart(self, full_reboot=True):
+        dlg = Gtk.MessageDialog(
+            transient_for=self,
+            flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
+            message_type=Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.NONE,
+            text="Restart Required" if full_reboot else "Restart to Apply Updates",
+        )
+        dlg.format_secondary_text(
+            "System updates have finished installing. Restart your computer now to finish applying them?"
+            if full_reboot
+            else "NOS desktop updates (NBar / NDock / nfile) are installed. Restart your computer or log out now to apply them?"
+        )
+        dlg.add_button("Later", Gtk.ResponseType.CANCEL)
+        if not full_reboot:
+            dlg.add_button("Log Out", Gtk.ResponseType.APPLY)
+        dlg.add_button("Restart Now", Gtk.ResponseType.OK)
+        dlg.set_default_response(Gtk.ResponseType.OK)
+        resp = dlg.run()
+        dlg.destroy()
+        if resp == Gtk.ResponseType.OK:
+            subprocess.Popen(["systemctl", "reboot"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif resp == Gtk.ResponseType.APPLY:
+            if os.path.isfile("/usr/local/bin/nos-logout"):
+                subprocess.Popen(["/usr/local/bin/nos-logout"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 if __name__ == "__main__":
