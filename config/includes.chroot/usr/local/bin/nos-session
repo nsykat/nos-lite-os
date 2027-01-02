@@ -78,8 +78,21 @@ if ! grep -q "boot=live" /proc/cmdline && [ ! -d /run/live/medium ]; then
     fi
 fi
 
-# Launch macOS Top Bar, Dock (prefer NDock zero-bamfdaemon, fallback to Plank), and Desktop Icons (prefer nfile, fallback to pcmanfm)
-tint2 >> "$SESSION_LOG" 2>&1 &
+# Launch macOS Top Bar (prefer NBar native bar, fallback to tint2), Dock (prefer NDock zero-bamfdaemon, fallback to Plank), and Desktop Icons (prefer nfile, fallback to pcmanfm)
+if command -v nbar >/dev/null 2>&1; then
+    (
+        pkill -u "$UID_NUM" -x tint2 2>/dev/null || true
+        nbar >> "$SESSION_LOG" 2>&1 &
+        NBAR_PID=$!
+        sleep 2.0
+        if ! kill -0 "$NBAR_PID" 2>/dev/null; then
+            log_ts "nbar exited early, falling back to tint2"
+            tint2 >> "$SESSION_LOG" 2>&1 &
+        fi
+    ) &
+else
+    tint2 >> "$SESSION_LOG" 2>&1 &
+fi
 if command -v ndock >/dev/null 2>&1; then
     (
         pkill -u "$UID_NUM" -x plank 2>/dev/null || true
@@ -138,12 +151,12 @@ log_ts "shell processes launched"
         sleep 0.4
         if command -v xwininfo >/dev/null 2>&1; then
             TREE=$(xwininfo -root -tree 2>/dev/null || true)
-            if printf "%s" "$TREE" | grep -qi '"tint2"' && \
+            if printf "%s" "$TREE" | grep -qEi '"(nbar|org\.nos\.NBar|tint2)"' && \
                printf "%s" "$TREE" | grep -qEi '"(ndock|org\.nos\.NDock|plank)"' && \
                printf "%s" "$TREE" | grep -qEi '"(nfile|org\.nos\.NFile|pcmanfm)"'; then
                 break
             fi
-        elif pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1 && \
+        elif (pgrep -u "$UID_NUM" -f "nbar" >/dev/null 2>&1 || pgrep -u "$UID_NUM" -x tint2 >/dev/null 2>&1) && \
              (pgrep -u "$UID_NUM" -f "ndock" >/dev/null 2>&1 || pgrep -u "$UID_NUM" -x plank >/dev/null 2>&1) && \
              (pgrep -u "$UID_NUM" -f "nfile --desktop" >/dev/null 2>&1 || pgrep -u "$UID_NUM" -x pcmanfm >/dev/null 2>&1); then
             sleep 2.0

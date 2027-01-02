@@ -20,19 +20,22 @@ XPOS_MAP = {
     "help": 214,
 }
 
+import shutil
+
+FM = "nfile" if shutil.which("nfile") else "pcmanfm"
+
 MENUS = {
     "finder": [
         ("About NOS", ["/usr/local/bin/nos-about"], "system-file-manager"),
         None,
         ("Desktop and Dock Settings...", ["/usr/local/bin/nos-dock-settings"], "preferences-desktop"),
-        ("File Manager Preferences...", ["pcmanfm", "--show-pref"], "preferences-system"),
-        ("Desktop Preferences...", ["pcmanfm", "--desktop-pref"], "user-desktop"),
+        ("File Manager Preferences...", [FM, "--show-pref"] if FM == "pcmanfm" else [FM], "preferences-system"),
         None,
-        ("Open Trash", ["pcmanfm", "trash:///"], "user-trash"),
+        ("Open Trash", [FM, "trash:///"], "user-trash"),
         ("Hide All Windows", ["wmctrl", "-k", "on"], "preferences-desktop"),
     ],
     "file": [
-        ("New Finder Window", ["pcmanfm"], "folder-new"),
+        ("New Finder Window", [FM], "folder-new"),
         ("New Folder on Desktop", ["sh", "-c", 'mkdir -p "$HOME/Desktop/New Folder $(date +%H-%M-%S)"'], "folder"),
         None,
         ("Take Screenshot...", ["/usr/local/bin/nos-capture"], "camera-photo"),
@@ -55,12 +58,12 @@ MENUS = {
         ("Control Center...", ["/usr/local/bin/nos-control-center"], "preferences-system"),
     ],
     "go": [
-        ("Desktop", ["pcmanfm", os.path.expanduser("~/Desktop")], "user-desktop"),
-        ("Documents", ["pcmanfm", os.path.expanduser("~/Documents")], "folder-documents"),
-        ("Downloads", ["pcmanfm", os.path.expanduser("~/Downloads")], "folder-download"),
-        ("Home", ["pcmanfm", os.path.expanduser("~")], "user-home"),
-        ("Pictures", ["pcmanfm", os.path.expanduser("~/Pictures")], "folder-pictures"),
-        ("Videos", ["pcmanfm", os.path.expanduser("~/Videos")], "folder-videos"),
+        ("Desktop", [FM, os.path.expanduser("~/Desktop")], "user-desktop"),
+        ("Documents", [FM, os.path.expanduser("~/Documents")], "folder-documents"),
+        ("Downloads", [FM, os.path.expanduser("~/Downloads")], "folder-download"),
+        ("Home", [FM, os.path.expanduser("~")], "user-home"),
+        ("Pictures", [FM, os.path.expanduser("~/Pictures")], "folder-pictures"),
+        ("Videos", [FM, os.path.expanduser("~/Videos")], "folder-videos"),
         None,
         ("Applications", ["/usr/local/bin/nos-launchpad"], "view-app-grid-symbolic"),
         ("Utilities (System Monitor)", ["/usr/local/bin/nos-monitor"], "utilities-system-monitor"),

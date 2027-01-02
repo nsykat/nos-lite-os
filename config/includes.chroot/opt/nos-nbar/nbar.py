@@ -141,6 +141,20 @@ _APP_NAME_MAP = {
     "pcmanfm": "Files",
 }
 
+_IGNORED_APP_CLASSES = {
+    "nos-menubar",
+    "nos-spotlight",
+    "nos-control-center",
+    "nos-notifications",
+    "nos-power",
+    "org.nos.nbar",
+    "nbar",
+    "org.nos.ndock",
+    "ndock",
+    "tint2",
+    "plank",
+}
+
 
 def load_settings() -> dict:
     data = dict(DEFAULT_SETTINGS)
@@ -276,6 +290,75 @@ class CalendarPopup(Gtk.Window):
             pass
 
 
+class VolumePopup(Gtk.Window):
+    def __init__(self) -> None:
+        super().__init__(type=Gtk.WindowType.POPUP)
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.get_style_context().add_class("nos-nbar-cal-pop")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(12)
+        box.set_size_request(210, -1)
+        self._hdr = Gtk.Label(label="Sound", xalign=0)
+        self._hdr.get_style_context().add_class("nbar-clock")
+        box.pack_start(self._hdr, False, False, 0)
+        self._scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+        self._scale.set_draw_value(True)
+        self._scale.connect("value-changed", self._on_change)
+        box.pack_start(self._scale, False, False, 0)
+        self._mute_btn = Gtk.Button(label="Mute / Unmute")
+        self._mute_btn.connect("clicked", lambda *_: _spawn(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"]))
+        box.pack_start(self._mute_btn, False, False, 0)
+        self.add(box)
+        self.connect("button-press-event", self._on_btn)
+
+    def _on_change(self, scale: Gtk.Scale) -> None:
+        pct = int(scale.get_value())
+        _spawn(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{pct}%"])
+
+    def _on_btn(self, _w, ev: Gdk.EventButton) -> bool:
+        alloc = self.get_allocation()
+        if ev.x < 0 or ev.y < 0 or ev.x > alloc.width or ev.y > alloc.height:
+            self.close_pop()
+            return True
+        return False
+
+    def close_pop(self) -> None:
+        try:
+            seat = self.get_display().get_default_seat()
+            if seat is not None:
+                seat.ungrab()
+        except Exception:
+            pass
+        self.hide()
+
+    def toggle_at(self, anchor_x: int, top_y: int) -> None:
+        if self.get_visible():
+            self.close_pop()
+            return
+        try:
+            out = subprocess.check_output(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], text=True, stderr=subprocess.DEVNULL)
+            for tok in out.split():
+                if tok.endswith("%"):
+                    self._scale.set_value(max(0, min(100, int(tok.rstrip("%")))))
+                    break
+        except Exception:
+            pass
+        self.show_all()
+        pw = self.get_preferred_size()[1].width
+        sw = self.get_screen().get_width()
+        px = max(8, min(sw - pw - 8, anchor_x - pw // 2))
+        self.move(px, top_y + 4)
+        try:
+            seat = self.get_display().get_default_seat()
+            if seat is not None and self.get_window() is not None:
+                seat.grab(self.get_window(), Gdk.SeatCapabilities.ALL, True, None, None, None, None)
+        except Exception:
+            pass
+
+
 class NBarWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application) -> None:
         super().__init__(application=app, title="NBar")
@@ -283,6 +366,7 @@ class NBarWindow(Gtk.ApplicationWindow):
         self._bar_h = max(24, min(36, int(self.settings.get("height", 28))))
         self._resize_timer = 0
         self._cal = CalendarPopup()
+        self._vol = VolumePopup()
         self._prev_rx, self._prev_tx = _read_net_totals()
         self._uid = os.getuid()
         self._kbd_file = f"/tmp/nos-kbd-{self._uid}.mode"
@@ -398,7 +482,7 @@ class NBarWindow(Gtk.ApplicationWindow):
         vol_btn = self._mk_btn(
             fallback_icon="audio-volume-high-symbolic",
             icon_sz=15,
-            cb=lambda *_: _spawn(["/usr/local/bin/nos-control-center"]),
+            cb=self._on_vol_clicked,
         )
         vol_btn.set_tooltip_text("Sound")
         right.pack_start(vol_btn, False, False, 0)
@@ -507,9 +591,16 @@ class NBarWindow(Gtk.ApplicationWindow):
         menu.popup_at_widget(widget, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
 
     def _on_clock_clicked(self, widget: Gtk.Widget) -> None:
+        self._vol.close_pop()
         alloc = widget.get_allocation()
         wx, wy = self.get_position()
         self._cal.toggle_at(wx + alloc.x + alloc.width // 2, wy + self._bar_h)
+
+    def _on_vol_clicked(self, widget: Gtk.Widget) -> None:
+        self._cal.close_pop()
+        alloc = widget.get_allocation()
+        wx, wy = self.get_position()
+        self._vol.toggle_at(wx + alloc.x + alloc.width // 2, wy + self._bar_h)
 
     def _init_wnck(self) -> None:
         self._wnck: Optional[Wnck.Screen] = Wnck.Screen.get_default()
@@ -520,20 +611,22 @@ class NBarWindow(Gtk.ApplicationWindow):
         self._update_active_app()
 
     def _update_active_app(self) -> None:
-        name = "Desktop"
+        name = None
         if self._wnck is not None:
             try:
                 win = self._wnck.get_active_window()
-                if win is not None and win.get_window_type() not in (
-                    Wnck.WindowType.DESKTOP,
-                    Wnck.WindowType.DOCK,
-                ):
+                if win is not None:
                     rn = (win.get_class_instance_name() or "").lower()
                     rc = (win.get_class_group_name() or "").strip()
-                    name = _APP_NAME_MAP.get(rn) or _APP_NAME_MAP.get(rc.lower()) or rc or rn or "NOS"
+                    if rn in _IGNORED_APP_CLASSES or rc.lower() in _IGNORED_APP_CLASSES:
+                        return  # Keep previous real app name while NOS menu/popup is open
+                    if win.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK):
+                        name = "Desktop"
+                    else:
+                        name = _APP_NAME_MAP.get(rn) or _APP_NAME_MAP.get(rc.lower()) or rc or rn or "NOS"
             except Exception:
                 name = "Desktop"
-        self._app_btn.set_label(name[:22])
+        self._app_btn.set_label((name or "Desktop")[:22])
 
     def _schedule_reposition(self) -> None:
         if self._resize_timer:
