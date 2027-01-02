@@ -397,7 +397,7 @@ class NOSLaunchpad(Gtk.Window):
         self.hide()
         while Gtk.events_pending():
             Gtk.main_iteration()
-        cmd = ["lxterminal", "-e"] + app["cmd"] if app["term"] else app["cmd"]
+        cmd = ["nterm", "-e"] + app["cmd"] if app["term"] else app["cmd"]
         subprocess.Popen(cmd, start_new_session=True)
         Gtk.main_quit()
 

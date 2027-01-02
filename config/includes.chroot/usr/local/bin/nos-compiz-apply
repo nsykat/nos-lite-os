@@ -159,7 +159,7 @@ cmds = [
     ("<Alt>space", "/usr/local/bin/nos-spotlight"),
     ("<Super>space", "/usr/local/bin/nos-spotlight"),
     ("<Super>e", "pcmanfm"),
-    ("<Super>Return", "lxterminal"),
+    ("<Super>Return", "nterm"),
     ("<Control><Shift>Escape", "/usr/local/bin/nos-monitor"),
     ("Print", "/usr/local/bin/nos-capture --quick"),
     ("<Super><Shift>5", "/usr/local/bin/nos-capture"),

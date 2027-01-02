@@ -69,7 +69,7 @@ if yad --question --title="Install Google Antigravity" --width=440 --center \
     --text="<b>Google Antigravity IDE</b> is not installed yet.\n\nDownload and install it automatically now?\n<i>(Saves to your Downloads folder and launches automatically.)</i>"; then
     DEST="$HOME/Downloads/Antigravity.tar.gz"
     mkdir -p "$HOME/Downloads"
-    lxterminal -t "Installing Google Antigravity" -e sh -c "echo 'Downloading Google Antigravity...'; echo; curl -fL --progress-bar '$AGY_URL' -o '$DEST' && echo && echo 'Download complete! Launching installer...' || { echo; echo 'Download failed.'; read -p 'Press Enter to close...' _; exit 1; }"
+    nterm -e sh -c "echo 'Downloading Google Antigravity...'; echo; curl -fL --progress-bar '$AGY_URL' -o '$DEST' && echo && echo 'Download complete! Launching installer...' || { echo; echo 'Download failed.'; read -p 'Press Enter to close...' _; exit 1; }"
     if [ -f "$DEST" ] && install_from_tar "$DEST"; then
         find_and_exec "$@"
     fi

@@ -10,8 +10,7 @@ udisks2
 # Media Player (Requested: VLC)
 vlc
 
-# Terminal, Quick Notes, Archive & Productivity
-lxterminal
+# Quick Notes, Archive & Productivity (Terminal is native NTerm)
 featherpad
 qpdfview
 viewnior

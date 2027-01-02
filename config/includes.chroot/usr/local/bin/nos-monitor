@@ -319,7 +319,7 @@ class NOSSystemMonitor(Gtk.Window):
         proc_hdr.pack_start(proc_title, True, True, 0)
 
         btop_btn = Gtk.Button(label="Open Terminal btop")
-        btop_btn.connect("clicked", lambda *_: subprocess.Popen(["lxterminal", "-t", "NOS btop Monitor", "-e", "btop"]))
+        btop_btn.connect("clicked", lambda *_: subprocess.Popen(["nterm", "-e", "btop"]))
         kill_btn = Gtk.Button(label="End Selected Process")
         kill_btn.connect("clicked", self.on_kill_selected)
         proc_hdr.pack_end(kill_btn, False, False, 0)

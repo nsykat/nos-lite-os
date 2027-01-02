@@ -66,7 +66,7 @@
     </keybind>
     <!-- Terminal: Super+Return -->
     <keybind key="W-Return">
-      <action name="Execute"><command>lxterminal</command></action>
+      <action name="Execute"><command>nterm</command></action>
     </keybind>
     <!-- System Monitor (CPU, GPU, RAM, Disk, Network): Ctrl+Shift+Esc -->
     <keybind key="C-S-Escape">
