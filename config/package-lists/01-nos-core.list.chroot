@@ -44,6 +44,7 @@ alsa-utils
 # CLI Essentials & Disk Installer Backend (Calamares Unpack + Offline BIOS/UEFI GRUB)
 sudo
 curl
+git
 ca-certificates
 bash-completion
 htop
