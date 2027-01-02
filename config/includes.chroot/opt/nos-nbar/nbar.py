@@ -94,9 +94,28 @@ window.nos-nbar-win .nbar-unread {
     font-weight: 700;
 }
 window.nos-nbar-cal-pop {
-    background-color: rgba(13, 19, 36, 0.95);
+    background-color: transparent;
+    border: none;
+}
+window.nos-nbar-cal-pop .nbar-pop-card {
+    background-color: rgba(13, 19, 36, 0.94);
     border: 1px solid rgba(186, 230, 253, 0.22);
     border-radius: 14px;
+    padding: 12px;
+}
+window.nos-nbar-cal-pop button {
+    background-image: none;
+    background-color: rgba(30, 41, 59, 0.88);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.26);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-weight: 600;
+}
+window.nos-nbar-cal-pop button:hover {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+    color: #ffffff;
 }
 window.nos-nbar-cal-pop calendar {
     background-color: transparent;
@@ -249,9 +268,14 @@ class CalendarPopup(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_keep_above(True)
+        self.set_app_paintable(True)
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
         self.get_style_context().add_class("nos-nbar-cal-pop")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_border_width(10)
+        box.get_style_context().add_class("nbar-pop-card")
         cal = Gtk.Calendar()
         box.pack_start(cal, True, True, 0)
         self.add(box)
@@ -297,9 +321,14 @@ class VolumePopup(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_keep_above(True)
+        self.set_app_paintable(True)
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
         self.get_style_context().add_class("nos-nbar-cal-pop")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        box.set_border_width(12)
+        box.get_style_context().add_class("nbar-pop-card")
         box.set_size_request(210, -1)
         self._hdr = Gtk.Label(label="Sound", xalign=0)
         self._hdr.get_style_context().add_class("nbar-clock")
@@ -368,9 +397,14 @@ class NetworkPopup(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_keep_above(True)
+        self.set_app_paintable(True)
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
         self.get_style_context().add_class("nos-nbar-cal-pop")
         self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self._box.set_border_width(12)
+        self._box.get_style_context().add_class("nbar-pop-card")
         self._box.set_size_request(260, -1)
         self.add(self._box)
         self.connect("button-press-event", self._on_btn)
