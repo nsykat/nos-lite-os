@@ -82,11 +82,16 @@ fi
 if command -v nbar >/dev/null 2>&1; then
     (
         pkill -u "$UID_NUM" -x tint2 2>/dev/null || true
-        nbar >> "$SESSION_LOG" 2>&1 &
-        NBAR_PID=$!
-        sleep 2.0
-        if ! kill -0 "$NBAR_PID" 2>/dev/null; then
-            log_ts "nbar exited early, falling back to tint2"
+        for attempt in 1 2 3; do
+            nbar >> "$SESSION_LOG" 2>&1
+            RC=$?
+            [ "$RC" -eq 0 ] && break
+            [ -f "$LOGOUT_FLAG" ] && break
+            log_ts "nbar exited (code $RC), restarting (attempt $((attempt + 1)))"
+            sleep 0.8
+        done
+        if [ ! -f "$LOGOUT_FLAG" ] && ! pgrep -u "$UID_NUM" -f "/usr/local/bin/nbar" >/dev/null 2>&1; then
+            log_ts "nbar unavailable, falling back to tint2"
             tint2 >> "$SESSION_LOG" 2>&1 &
         fi
     ) &

@@ -617,7 +617,7 @@ class NBarWindow(Gtk.ApplicationWindow):
 
         self._app_btn = self._mk_btn(
             label="Desktop",
-            cb=lambda *_: _spawn(["/usr/local/bin/nos-menubar", "finder"]),
+            cb=self._show_active_app_menu,
             extra_cls="nbar-app",
         )
         left.pack_start(self._app_btn, False, False, 2)
@@ -661,7 +661,9 @@ class NBarWindow(Gtk.ApplicationWindow):
             icon_sz=15,
             cb=self._on_vol_clicked,
         )
-        vol_btn.set_tooltip_text("Sound")
+        vol_btn.add_events(Gdk.EventMask.SCROLL_MASK)
+        vol_btn.connect("scroll-event", self._on_vol_scroll)
+        vol_btn.set_tooltip_text("Sound (scroll to adjust volume)")
         right.pack_start(vol_btn, False, False, 0)
 
         self._net_btn = self._mk_btn(
@@ -756,6 +758,64 @@ class NBarWindow(Gtk.ApplicationWindow):
         right.pack_start(pwr_btn, False, False, 0)
 
         root.pack_start(right, False, False, 0)
+
+    def _on_vol_scroll(self, _w: Gtk.Widget, ev: Gdk.EventScroll) -> bool:
+        if ev.direction == Gdk.ScrollDirection.UP:
+            _spawn(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "+5%"])
+            return True
+        if ev.direction == Gdk.ScrollDirection.DOWN:
+            _spawn(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "-5%"])
+            return True
+        return False
+
+    def _show_active_app_menu(self, widget: Gtk.Widget) -> None:
+        win = None
+        if self._wnck is not None:
+            try:
+                cand = self._wnck.get_active_window()
+                if cand is not None and cand.get_window_type() not in (
+                    Wnck.WindowType.DESKTOP,
+                    Wnck.WindowType.DOCK,
+                ):
+                    win = cand
+            except Exception:
+                win = None
+        if win is None:
+            _spawn(["/usr/local/bin/nos-menubar", "finder"])
+            return
+
+        app_name = self._app_btn.get_label() or "App"
+        ts = Gtk.get_current_event_time() or Gdk.CURRENT_TIME
+        menu = Gtk.Menu()
+        menu.get_style_context().add_class("nbar-menu")
+
+        mi_new = Gtk.MenuItem(label=f"New {app_name} Window" if app_name == "nfile" else f"Bring {app_name} to Front")
+        mi_new.connect("activate", lambda *_: _spawn(["nfile"]) if app_name == "nfile" else win.activate(ts))
+        menu.append(mi_new)
+
+        menu.append(Gtk.SeparatorMenuItem())
+
+        mi_min = Gtk.MenuItem(label=f"Hide {app_name}")
+        mi_min.connect("activate", lambda *_: win.minimize())
+        menu.append(mi_min)
+
+        is_max = False
+        try:
+            is_max = win.is_maximized()
+        except Exception:
+            pass
+        mi_max = Gtk.MenuItem(label="Restore Window" if is_max else "Maximize Window")
+        mi_max.connect("activate", lambda *_: win.unmaximize() if is_max else win.maximize())
+        menu.append(mi_max)
+
+        menu.append(Gtk.SeparatorMenuItem())
+
+        mi_quit = Gtk.MenuItem(label=f"Quit {app_name}")
+        mi_quit.connect("activate", lambda *_: win.close(ts))
+        menu.append(mi_quit)
+
+        menu.show_all()
+        menu.popup_at_widget(widget, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
 
     def _show_nos_menu(self, widget: Gtk.Widget) -> None:
         menu = Gtk.Menu()
@@ -919,6 +979,27 @@ class NBarWindow(Gtk.ApplicationWindow):
             self._bat_btn.show_all()
         else:
             self._bat_btn.hide()
+
+        # Dynamic Network icon (wired / wireless / offline)
+        try:
+            nout = subprocess.check_output(
+                ["nmcli", "-t", "-f", "TYPE,STATE", "device"],
+                text=True, stderr=subprocess.DEVNULL, timeout=1,
+            )
+            net_icon = "network-offline-symbolic"
+            for ln in nout.splitlines():
+                if ":connected" in ln:
+                    if ln.startswith("wifi:"):
+                        net_icon = "network-wireless-symbolic"
+                        break
+                    if ln.startswith("ethernet:"):
+                        net_icon = "network-wired-symbolic"
+            nimg = self._net_btn.get_child()
+            if isinstance(nimg, Gtk.Image):
+                nimg.set_from_icon_name(net_icon, Gtk.IconSize.MENU)
+                nimg.set_pixel_size(15)
+        except Exception:
+            pass
 
         # Bluetooth visibility (only when adapter exists)
         has_bt = os.path.isdir("/sys/class/bluetooth") and any(n.startswith("hci") for n in os.listdir("/sys/class/bluetooth"))
