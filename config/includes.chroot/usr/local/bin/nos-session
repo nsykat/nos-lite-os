@@ -96,11 +96,16 @@ fi
 if command -v ndock >/dev/null 2>&1; then
     (
         pkill -u "$UID_NUM" -x plank 2>/dev/null || true
-        ndock >> "$SESSION_LOG" 2>&1 &
-        NDOCK_PID=$!
-        sleep 2.5
-        if ! kill -0 "$NDOCK_PID" 2>/dev/null; then
-            log_ts "ndock exited early, falling back to plank"
+        for attempt in 1 2 3; do
+            ndock >> "$SESSION_LOG" 2>&1
+            RC=$?
+            [ "$RC" -eq 0 ] && break
+            [ -f "$LOGOUT_FLAG" ] && break
+            log_ts "ndock exited (code $RC), restarting (attempt $((attempt + 1)))"
+            sleep 0.8
+        done
+        if [ ! -f "$LOGOUT_FLAG" ] && ! pgrep -u "$UID_NUM" -f "python3 /usr/bin/ndock" >/dev/null 2>&1; then
+            log_ts "ndock unavailable, falling back to plank"
             pkill -u "$UID_NUM" -x bamfdaemon 2>/dev/null || true
             plank >> "$SESSION_LOG" 2>&1 &
         fi

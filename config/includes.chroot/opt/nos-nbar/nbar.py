@@ -415,6 +415,9 @@ class NetworkPopup(Gtk.Window):
                 parts = ln.split(":")
                 cname = parts[0] if parts else "Connected"
                 ctype = parts[1] if len(parts) > 1 else ""
+                cdev = parts[2] if len(parts) > 2 else ""
+                if cname == "lo" or cdev == "lo" or "loopback" in ctype.lower():
+                    continue
                 icon_nm = "network-wireless-symbolic" if "wireless" in ctype else "network-wired-symbolic"
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
                 img = Gtk.Image.new_from_icon_name(icon_nm, Gtk.IconSize.MENU)
