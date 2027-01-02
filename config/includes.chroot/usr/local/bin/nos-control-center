@@ -635,12 +635,31 @@ def get_audio_state():
     return vol, muted, sink_label
 
 
+NDOCK_SETTINGS = os.path.expanduser("~/.config/ndock/settings.json")
+DND_FLAG = os.path.expanduser("~/.local/state/nos-dnd")
+
+
+def get_dnd_paused():
+    if shutil.which("dunstctl"):
+        out = run_cmd(["dunstctl", "is-paused"])
+        if out in ("true", "false"):
+            return out == "true"
+    return os.path.isfile(DND_FLAG)
+
+
 def get_dock_size():
+    if os.path.isfile(NDOCK_SETTINGS):
+        try:
+            import json
+            data = json.load(open(NDOCK_SETTINGS, "r", encoding="utf-8"))
+            return max(32, min(96, int(data.get("icon_size", 48))))
+        except Exception:
+            pass
     raw = run_cmd(["gsettings", "get", PLANK_SCHEMA, "icon-size"])
     try:
         return max(24, min(72, int(raw)))
     except Exception:
-        return 44
+        return 48
 
 
 # ---------------- Main macOS + NOS Control Center UI ----------------
@@ -878,9 +897,10 @@ class NOSControlCenter(Gtk.Window):
         khdr.pack_end(self.dock_val_lbl, False, False, 0)
         dock_card.pack_start(khdr, False, False, 0)
 
-        self.dock_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 24, 72, 2)
+        self.dock_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 32, 96, 2)
         self.dock_scale.set_draw_value(False)
         self.dock_scale.connect("value-changed", self.on_dock_size_changed)
+        self.dock_scale.connect("button-release-event", self.on_dock_size_commit)
         dock_card.pack_start(self.dock_scale, False, False, 0)
         page.pack_start(dock_card, False, False, 0)
 
@@ -1136,7 +1156,7 @@ class NOSControlCenter(Gtk.Window):
             self.bt_toggle_pill.set_label("Turn On")
 
         # 3. Focus (DND) & Desktop Widgets
-        dnd = get_dnd_enabled()
+        dnd = get_dnd_paused()
         self._set_tile_active(self.dnd_tile, dnd)
         self.dnd_ico.set_state("moon", dnd)
         self.dnd_sub.set_text("On" if dnd else "Off")
@@ -1197,7 +1217,25 @@ class NOSControlCenter(Gtk.Window):
             self.populate_bt_list(scan=False)
 
     def on_toggle_dnd(self, *_args):
-        subprocess.call(["dunstctl", "set-paused", "toggle"], stderr=subprocess.DEVNULL)
+        os.makedirs(os.path.dirname(DND_FLAG), exist_ok=True)
+        # Ensure dunst daemon is running if installed so dunstctl actually toggles
+        if shutil.which("dunst") and subprocess.call(["pgrep", "-x", "dunst"], stdout=subprocess.DEVNULL) != 0:
+            subprocess.Popen(["dunst"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if shutil.which("dunstctl"):
+            rc = subprocess.call(["dunstctl", "set-paused", "toggle"], stderr=subprocess.DEVNULL)
+            if rc == 0:
+                paused = run_cmd(["dunstctl", "is-paused"]) == "true"
+                if paused:
+                    open(DND_FLAG, "w", encoding="utf-8").close()
+                elif os.path.isfile(DND_FLAG):
+                    os.remove(DND_FLAG)
+                self.refresh_all_states()
+                return
+        # Fallback persistent flag if dunstctl unavailable
+        if os.path.isfile(DND_FLAG):
+            os.remove(DND_FLAG)
+        else:
+            open(DND_FLAG, "w", encoding="utf-8").close()
         self.refresh_all_states()
 
     def on_toggle_widgets(self, *_args):
@@ -1244,10 +1282,32 @@ class NOSControlCenter(Gtk.Window):
             return
         sz = int(scale.get_value())
         self.dock_val_lbl.set_text(f"{sz} px")
+        if shutil.which("ndock"):
+            try:
+                import json
+                os.makedirs(os.path.dirname(NDOCK_SETTINGS), exist_ok=True)
+                data = {}
+                if os.path.isfile(NDOCK_SETTINGS):
+                    data = json.load(open(NDOCK_SETTINGS, "r", encoding="utf-8"))
+                data["icon_size"] = sz
+                with open(NDOCK_SETTINGS, "w", encoding="utf-8") as fh:
+                    json.dump(data, fh, indent=2, sort_keys=True)
+            except Exception:
+                pass
+        else:
+            subprocess.Popen(
+                ["gsettings", "set", PLANK_SCHEMA, "icon-size", str(sz)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+    def on_dock_size_commit(self, *_args):
+        if self.updating_sliders or not shutil.which("ndock"):
+            return False
         subprocess.Popen(
-            ["gsettings", "set", PLANK_SCHEMA, "icon-size", str(sz)],
+            ["sh", "-c", 'pkill -f "python3 /usr/bin/ndock" 2>/dev/null || true; sleep 0.25; nohup ndock >/dev/null 2>&1 &'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+        return False
 
     # ---------- Wi-Fi Drill-Down Logic ----------
     def open_wifi_page(self, *_args):
