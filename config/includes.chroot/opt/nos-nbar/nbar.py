@@ -148,6 +148,8 @@ _APP_NAME_MAP = {
     "org.nos.nfile": "nfile",
     "nfile": "nfile",
     "nfile-desktop": "Desktop",
+    "org.nos.nterm": "NTerm",
+    "nterm": "NTerm",
     "google-chrome": "Chrome",
     "chromium": "Chromium",
     "code": "VS Code",
