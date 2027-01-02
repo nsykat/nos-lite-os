@@ -672,14 +672,32 @@ class NBarWindow(Gtk.ApplicationWindow):
         self._net_btn.set_tooltip_text("Network")
         right.pack_start(self._net_btn, False, False, 0)
 
+        self._bat_lbl = Gtk.Label(label="")
+        self._bat_lbl.get_style_context().add_class("nbar-net")
         self._bat_btn = self._mk_btn(
             fallback_icon="battery-good-symbolic",
             icon_sz=15,
             cb=lambda *_: _spawn(["/usr/local/bin/nos-control-center"]),
         )
+        bat_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
+        bat_img = Gtk.Image.new_from_icon_name("battery-good-symbolic", Gtk.IconSize.MENU)
+        bat_img.set_pixel_size(15)
+        bat_box.pack_start(bat_img, False, False, 0)
+        bat_box.pack_start(self._bat_lbl, False, False, 0)
+        self._bat_btn.remove(self._bat_btn.get_child()) if self._bat_btn.get_child() else None
+        self._bat_btn.add(bat_box)
         self._bat_btn.set_tooltip_text("Battery")
         self._bat_btn.set_no_show_all(True)
         right.pack_start(self._bat_btn, False, False, 0)
+
+        self._bt_btn = self._mk_btn(
+            fallback_icon="bluetooth-active-symbolic",
+            icon_sz=15,
+            cb=lambda *_: _spawn(["blueman-manager"]),
+        )
+        self._bt_btn.set_tooltip_text("Bluetooth")
+        self._bt_btn.set_no_show_all(True)
+        right.pack_start(self._bt_btn, False, False, 0)
 
         search_btn = self._mk_btn(
             icon_path="/usr/share/pixmaps/nos-search.svg",
@@ -885,9 +903,26 @@ class NBarWindow(Gtk.ApplicationWindow):
                 pass
         self._bell_lbl.set_text(str(unread) if unread > 0 else "")
 
-        # Battery visibility (laptops only)
-        has_bat = any(n.startswith("BAT") for n in os.listdir("/sys/class/power_supply")) if os.path.isdir("/sys/class/power_supply") else False
-        self._bat_btn.set_visible(has_bat)
+        # Battery visibility + percentage (laptops only)
+        bat_pct = None
+        if os.path.isdir("/sys/class/power_supply"):
+            for nm in os.listdir("/sys/class/power_supply"):
+                if nm.startswith("BAT"):
+                    cap_f = f"/sys/class/power_supply/{nm}/capacity"
+                    try:
+                        bat_pct = open(cap_f, "r", encoding="utf-8").read().strip()
+                    except Exception:
+                        bat_pct = ""
+                    break
+        if bat_pct is not None:
+            self._bat_lbl.set_text(f"{bat_pct}%" if bat_pct else "")
+            self._bat_btn.show_all()
+        else:
+            self._bat_btn.hide()
+
+        # Bluetooth visibility (only when adapter exists)
+        has_bt = os.path.isdir("/sys/class/bluetooth") and any(n.startswith("hci") for n in os.listdir("/sys/class/bluetooth"))
+        self._bt_btn.set_visible(has_bt)
         return True
 
 
@@ -898,8 +933,11 @@ class NBarApp(Gtk.Application):
 
     def do_startup(self) -> None:
         Gtk.Application.do_startup(self)
+        cfg = load_settings()
+        op = max(0.55, min(1.0, float(cfg.get("opacity", 0.84))))
+        css_data = CSS.replace(b"rgba(11, 16, 30, 0.84)", f"rgba(11, 16, 30, {op:.2f})".encode("ascii"))
         css = Gtk.CssProvider()
-        css.load_from_data(CSS)
+        css.load_from_data(css_data)
         screen = Gdk.Screen.get_default()
         if screen is not None:
             Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)

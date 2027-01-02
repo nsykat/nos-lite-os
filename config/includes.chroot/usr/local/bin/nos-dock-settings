@@ -114,6 +114,67 @@ class NOSDockSettings(Gtk.Window):
             )
             root.pack_start(nd_btn, False, False, 0)
 
+        # Card 0: NBar Top Menu Bar Settings (height, opacity, netspeed, 24h clock)
+        import json as _json
+        nb_path = os.path.expanduser("~/.config/nbar/settings.json")
+        nb_cfg = {"height": 28, "show_netspeed": True, "clock_24h": False, "opacity": 0.84}
+        if os.path.isfile(nb_path):
+            try:
+                nb_cfg.update(_json.load(open(nb_path, "r", encoding="utf-8")))
+            except Exception:
+                pass
+
+        c_nb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        c_nb.get_style_context().add_class("card")
+        root.pack_start(c_nb, False, False, 0)
+
+        nb_t = Gtk.Label(label="NBar Top Menu Bar", xalign=0)
+        nb_t.get_style_context().add_class("sec-title")
+        c_nb.pack_start(nb_t, False, False, 0)
+
+        nb_h_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        nb_h_row.pack_start(Gtk.Label(label="Bar Height (px):", xalign=0), False, False, 0)
+        nb_h_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 24, 36, 1)
+        nb_h_scale.set_value(int(nb_cfg.get("height", 28)))
+        nb_h_scale.set_hexpand(True)
+        nb_h_row.pack_start(nb_h_scale, True, True, 0)
+        c_nb.pack_start(nb_h_row, False, False, 0)
+
+        nb_o_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        nb_o_row.pack_start(Gtk.Label(label="Bar Opacity:", xalign=0), False, False, 0)
+        nb_o_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.55, 1.0, 0.05)
+        nb_o_scale.set_value(float(nb_cfg.get("opacity", 0.84)))
+        nb_o_scale.set_hexpand(True)
+        nb_o_row.pack_start(nb_o_scale, True, True, 0)
+        c_nb.pack_start(nb_o_row, False, False, 0)
+
+        nb_net_chk = Gtk.CheckButton(label="Show live network speed")
+        nb_net_chk.set_active(bool(nb_cfg.get("show_netspeed", True)))
+        c_nb.pack_start(nb_net_chk, False, False, 0)
+
+        nb_24_chk = Gtk.CheckButton(label="Use 24-hour clock format")
+        nb_24_chk.set_active(bool(nb_cfg.get("clock_24h", False)))
+        c_nb.pack_start(nb_24_chk, False, False, 0)
+
+        def _apply_nbar(_btn):
+            os.makedirs(os.path.dirname(nb_path), exist_ok=True)
+            data = {
+                "height": int(nb_h_scale.get_value()),
+                "opacity": round(float(nb_o_scale.get_value()), 2),
+                "show_netspeed": bool(nb_net_chk.get_active()),
+                "clock_24h": bool(nb_24_chk.get_active()),
+            }
+            with open(nb_path, "w", encoding="utf-8") as fh:
+                _json.dump(data, fh, indent=2)
+            subprocess.Popen(
+                ["sh", "-c", "pkill -f /usr/local/bin/nbar 2>/dev/null || true; sleep 0.3; nohup nbar >/dev/null 2>&1 &"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+        nb_apply = Gtk.Button(label="Apply & Reload NBar")
+        nb_apply.connect("clicked", _apply_nbar)
+        c_nb.pack_start(nb_apply, False, False, 2)
+
         # Card 1: Dock Size & Magnification
         c1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         c1.get_style_context().add_class("card")
