@@ -831,7 +831,7 @@ class NBarWindow(Gtk.ApplicationWindow):
             ("Software Center…", ["/usr/local/bin/nos-software-center"]),
             None,
             ("System Monitor", ["/usr/local/bin/nos-monitor"]),
-            ("Terminal", ["lxterminal"]),
+            ("Terminal", ["nterm" if __import__("shutil").which("nterm") else "lxterminal"]),
             None,
             ("Log Out…", ["/usr/local/bin/nos-logout"]),
             ("Restart / Shut Down…", ["/usr/local/bin/nos-power"]),

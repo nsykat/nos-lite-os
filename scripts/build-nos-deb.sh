@@ -366,6 +366,12 @@ if [ -n "${NDOCK_DEB_OVERRIDE:-}" ] && [ -f "${NDOCK_DEB_OVERRIDE}" ]; then
     cp -f "${NDOCK_DEB_OVERRIDE}" "${APT_DIR}/pool/main/n/ndock/$(basename "${NDOCK_DEB_OVERRIDE}")"
 fi
 
+# Include latest nterm_*.deb if pre-staged by CI so all NOS users get automatic NTerm updates via APT
+if [ -n "${NTERM_DEB_OVERRIDE:-}" ] && [ -f "${NTERM_DEB_OVERRIDE}" ]; then
+    mkdir -p "${APT_DIR}/pool/main/n/nterm"
+    cp -f "${NTERM_DEB_OVERRIDE}" "${APT_DIR}/pool/main/n/nterm/$(basename "${NTERM_DEB_OVERRIDE}")"
+fi
+
 # Copy public keyring for easy manual install by existing users
 if [ -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg ]; then
     cp -f config/includes.chroot/usr/share/keyrings/nos-archive-keyring.gpg "${APT_DIR}/nos-archive-keyring.gpg"

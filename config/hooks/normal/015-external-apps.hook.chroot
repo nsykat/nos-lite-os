@@ -74,13 +74,13 @@ if [ ! -d /usr/share/themes/WhiteSur-Dark ] && [ -d /usr/share/themes/Arc-Dark ]
 fi
 rm -rf /tmp/whitesur-gtk
 
-# 2d. Pre-install latest NOS native apps (nfile + NDock) from NOS APT repo
-echo "[NOS] Installing latest nfile and NDock from https://nos.nsykat.com/apt/..."
-if apt-get update && apt-get install -y --no-install-recommends nfile ndock; then
-    echo "[NOS] Installed nfile and ndock from NOS APT repository"
+# 2d. Pre-install latest NOS native apps (nfile + NDock + NTerm) from NOS APT repo
+echo "[NOS] Installing latest nfile, NDock, and NTerm from https://nos.nsykat.com/apt/..."
+if apt-get update && apt-get install -y --no-install-recommends nfile ndock nterm; then
+    echo "[NOS] Installed nfile, ndock, and nterm from NOS APT repository"
 else
     echo "[NOS] APT install unavailable, falling back to latest GitHub Releases..."
-    for REPO in nfile ndock; do
+    for REPO in nfile ndock nterm; do
         DEB_URL=$(curl -fsSL "https://api.github.com/repos/nsykat/${REPO}/releases/latest" \
             | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))" 2>/dev/null || true)
         if [ -n "$DEB_URL" ]; then

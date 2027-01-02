@@ -23,6 +23,7 @@ XPOS_MAP = {
 import shutil
 
 FM = "nfile" if shutil.which("nfile") else "pcmanfm"
+TERM_APP = "nterm" if shutil.which("nterm") else "lxterminal"
 
 MENUS = {
     "finder": [
@@ -41,7 +42,7 @@ MENUS = {
         ("Take Screenshot...", ["/usr/local/bin/nos-capture"], "camera-photo"),
         ("Record Screen...", ["/usr/local/bin/nos-capture"], "media-record"),
         None,
-        ("Open Terminal", ["lxterminal"], "utilities-terminal"),
+        ("Open Terminal", [TERM_APP], "utilities-terminal"),
     ],
     "edit": [
         ("Instant Screenshot to Clipboard", ["/usr/local/bin/nos-capture", "--quick"], "edit-copy"),
