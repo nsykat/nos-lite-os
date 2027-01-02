@@ -359,6 +359,143 @@ class VolumePopup(Gtk.Window):
             pass
 
 
+class NetworkPopup(Gtk.Window):
+    """Frosted dark-glass macOS-style Network / Wi-Fi popover for NBar."""
+
+    def __init__(self) -> None:
+        super().__init__(type=Gtk.WindowType.POPUP)
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.get_style_context().add_class("nos-nbar-cal-pop")
+        self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self._box.set_border_width(12)
+        self._box.set_size_request(260, -1)
+        self.add(self._box)
+        self.connect("button-press-event", self._on_btn)
+
+    def _on_btn(self, _w, ev: Gdk.EventButton) -> bool:
+        alloc = self.get_allocation()
+        if ev.x < 0 or ev.y < 0 or ev.x > alloc.width or ev.y > alloc.height:
+            self.close_pop()
+            return True
+        return False
+
+    def close_pop(self) -> None:
+        try:
+            seat = self.get_display().get_default_seat()
+            if seat is not None:
+                seat.ungrab()
+        except Exception:
+            pass
+        self.hide()
+
+    def _populate(self) -> None:
+        for ch in self._box.get_children():
+            self._box.remove(ch)
+
+        hdr = Gtk.Label(label="Network", xalign=0)
+        hdr.get_style_context().add_class("nbar-clock")
+        self._box.pack_start(hdr, False, False, 0)
+
+        # Active connections via nmcli
+        active_lines: list[str] = []
+        try:
+            out = subprocess.check_output(
+                ["nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active"],
+                text=True, stderr=subprocess.DEVNULL, timeout=2,
+            )
+            active_lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
+        except Exception:
+            pass
+
+        if active_lines:
+            for ln in active_lines:
+                parts = ln.split(":")
+                cname = parts[0] if parts else "Connected"
+                ctype = parts[1] if len(parts) > 1 else ""
+                icon_nm = "network-wireless-symbolic" if "wireless" in ctype else "network-wired-symbolic"
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                img = Gtk.Image.new_from_icon_name(icon_nm, Gtk.IconSize.MENU)
+                img.set_pixel_size(16)
+                row.pack_start(img, False, False, 0)
+                lbl = Gtk.Label(label=cname, xalign=0)
+                lbl.get_style_context().add_class("nbar-clock")
+                row.pack_start(lbl, True, True, 0)
+                st = Gtk.Label(label="Connected")
+                st.get_style_context().add_class("nbar-net")
+                row.pack_end(st, False, False, 0)
+                self._box.pack_start(row, False, False, 0)
+        else:
+            off_lbl = Gtk.Label(label="Not connected", xalign=0)
+            off_lbl.get_style_context().add_class("nbar-net")
+            self._box.pack_start(off_lbl, False, False, 0)
+
+        # Wi-Fi networks (only if Wi-Fi radio/device present)
+        try:
+            wout = subprocess.check_output(
+                ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL", "dev", "wifi", "list"],
+                text=True, stderr=subprocess.DEVNULL, timeout=2,
+            )
+            seen: set[str] = set()
+            wifi_rows: list[tuple[str, str, bool]] = []
+            for ln in wout.splitlines():
+                parts = ln.split(":")
+                if len(parts) < 3 or not parts[1].strip():
+                    continue
+                ssid = parts[1].strip()
+                if ssid in seen:
+                    continue
+                seen.add(ssid)
+                wifi_rows.append((ssid, parts[2].strip(), parts[0].strip() == "*"))
+                if len(wifi_rows) >= 6:
+                    break
+            if wifi_rows:
+                self._box.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 2)
+                wlbl = Gtk.Label(label="Wi-Fi Networks", xalign=0)
+                wlbl.get_style_context().add_class("nbar-net")
+                self._box.pack_start(wlbl, False, False, 0)
+                for ssid, sig, in_use in wifi_rows:
+                    btn = Gtk.Button()
+                    btn.set_relief(Gtk.ReliefStyle.NONE)
+                    hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                    mark = "● " if in_use else "   "
+                    hb.pack_start(Gtk.Label(label=f"{mark}{ssid}", xalign=0), True, True, 0)
+                    hb.pack_end(Gtk.Label(label=f"{sig}%"), False, False, 0)
+                    btn.add(hb)
+                    btn.connect(
+                        "clicked",
+                        lambda _b, s=ssid: (self.close_pop(), _spawn(["nmcli", "dev", "wifi", "connect", s])),
+                    )
+                    self._box.pack_start(btn, False, False, 0)
+        except Exception:
+            pass
+
+        self._box.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 2)
+        adv_btn = Gtk.Button(label="Network Settings…")
+        adv_btn.connect("clicked", lambda *_: (self.close_pop(), _spawn(["nm-connection-editor"])))
+        self._box.pack_start(adv_btn, False, False, 0)
+
+    def toggle_at(self, anchor_x: int, top_y: int) -> None:
+        if self.get_visible():
+            self.close_pop()
+            return
+        self._populate()
+        self.resize(1, 1)
+        self.show_all()
+        pw = self.get_preferred_size()[1].width
+        sw = self.get_screen().get_width()
+        px = max(8, min(sw - pw - 8, anchor_x - pw // 2))
+        self.move(px, top_y + 4)
+        try:
+            seat = self.get_display().get_default_seat()
+            if seat is not None and self.get_window() is not None:
+                seat.grab(self.get_window(), Gdk.SeatCapabilities.ALL, True, None, None, None, None)
+        except Exception:
+            pass
+
+
 class NBarWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application) -> None:
         super().__init__(application=app, title="NBar")
@@ -367,6 +504,7 @@ class NBarWindow(Gtk.ApplicationWindow):
         self._resize_timer = 0
         self._cal = CalendarPopup()
         self._vol = VolumePopup()
+        self._net = NetworkPopup()
         self._prev_rx, self._prev_tx = _read_net_totals()
         self._uid = os.getuid()
         self._kbd_file = f"/tmp/nos-kbd-{self._uid}.mode"
@@ -487,13 +625,13 @@ class NBarWindow(Gtk.ApplicationWindow):
         vol_btn.set_tooltip_text("Sound")
         right.pack_start(vol_btn, False, False, 0)
 
-        net_btn = self._mk_btn(
-            fallback_icon="network-wireless-symbolic",
+        self._net_btn = self._mk_btn(
+            fallback_icon="network-wired-symbolic",
             icon_sz=15,
-            cb=lambda *_: _spawn(["nm-connection-editor"]),
+            cb=self._on_net_clicked,
         )
-        net_btn.set_tooltip_text("Network")
-        right.pack_start(net_btn, False, False, 0)
+        self._net_btn.set_tooltip_text("Network")
+        right.pack_start(self._net_btn, False, False, 0)
 
         self._bat_btn = self._mk_btn(
             fallback_icon="battery-good-symbolic",
@@ -592,15 +730,24 @@ class NBarWindow(Gtk.ApplicationWindow):
 
     def _on_clock_clicked(self, widget: Gtk.Widget) -> None:
         self._vol.close_pop()
+        self._net.close_pop()
         alloc = widget.get_allocation()
         wx, wy = self.get_position()
         self._cal.toggle_at(wx + alloc.x + alloc.width // 2, wy + self._bar_h)
 
     def _on_vol_clicked(self, widget: Gtk.Widget) -> None:
         self._cal.close_pop()
+        self._net.close_pop()
         alloc = widget.get_allocation()
         wx, wy = self.get_position()
         self._vol.toggle_at(wx + alloc.x + alloc.width // 2, wy + self._bar_h)
+
+    def _on_net_clicked(self, widget: Gtk.Widget) -> None:
+        self._cal.close_pop()
+        self._vol.close_pop()
+        alloc = widget.get_allocation()
+        wx, wy = self.get_position()
+        self._net.toggle_at(wx + alloc.x + alloc.width // 2, wy + self._bar_h)
 
     def _init_wnck(self) -> None:
         self._wnck: Optional[Wnck.Screen] = Wnck.Screen.get_default()
