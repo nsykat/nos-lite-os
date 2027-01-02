@@ -298,13 +298,11 @@ if [ ! -f /var/lib/nos-magiclamp-v2 ] && [ -x /usr/local/bin/nos-compiz-apply ];
         chown -R "$USER_NAME:$USER_NAME" "$HOME_DIR/.config/compiz" 2>/dev/null || true
     done
 fi
-# Silent Plymouth -> LightDM vt1 handoff (once; keeps tty2-tty6 available via Ctrl+Alt+F2)
-if [ ! -f /var/lib/nos-silent-boot-v1 ]; then
-    touch /var/lib/nos-silent-boot-v1 2>/dev/null || true
-    if command -v systemctl >/dev/null 2>&1; then
-        systemctl mask getty@tty1.service >/dev/null 2>&1 || true
-        systemctl daemon-reload >/dev/null 2>&1 || true
-    fi
+# Ensure LightDM uses default safe vt7 handoff (revert 1.1.6/1.1.7 vt1 experiment that caused login loop)
+rm -f /etc/lightdm/lightdm.conf.d/99-nos-silent-vt.conf /etc/systemd/system/plymouth-quit.service.d/nos-retain.conf 2>/dev/null || true
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl unmask getty@tty1.service >/dev/null 2>&1 || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 exit 0
 EOF
