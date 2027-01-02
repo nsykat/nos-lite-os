@@ -239,24 +239,23 @@ def _set_strut_top(win: Gtk.Window, x: int, y: int, width: int, height: int) -> 
     if gdk_win is None or GdkX11 is None:
         return
     try:
-        display = Gdk.Display.get_default()
-        if display is None:
-            return
-        top_reserve = max(0, int(y + height))
-        # Use Gdk.property_change for _NET_WM_STRUT_PARTIAL (12 CARDINAL values)
-        import struct
-        vals = (
-            0, 0, top_reserve, 0,  # left, right, top, bottom
-            0, 0,                  # left_start_y, left_end_y
-            0, 0,                  # right_start_y, right_end_y
-            max(0, int(x)), max(0, int(x + width - 1)),  # top_start_x, top_end_x
-            0, 0,                  # bottom_start_x, bottom_end_x
+        xid = int(gdk_win.get_xid())
+    except Exception:
+        return
+    top_reserve = max(0, int(y + height))
+    end_x = max(0, int(x + width - 1))
+    start_x = max(0, int(x))
+    partial = f"0, 0, {top_reserve}, 0, 0, 0, 0, 0, {start_x}, {end_x}, 0, 0"
+    simple = f"0, 0, {top_reserve}, 0"
+    try:
+        subprocess.Popen(
+            ["xprop", "-id", str(xid), "-f", "_NET_WM_STRUT_PARTIAL", "32c", "-set", "_NET_WM_STRUT_PARTIAL", partial],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        atom = Gdk.Atom.intern("_NET_WM_STRUT_PARTIAL", False)
-        card = Gdk.Atom.intern("CARDINAL", False)
-        Gdk.property_change(gdk_win, atom, card, 32, Gdk.PropMode.REPLACE, struct.pack("12L", *vals))
-        atom_s = Gdk.Atom.intern("_NET_WM_STRUT", False)
-        Gdk.property_change(gdk_win, atom_s, card, 32, Gdk.PropMode.REPLACE, struct.pack("4L", 0, 0, top_reserve, 0))
+        subprocess.Popen(
+            ["xprop", "-id", str(xid), "-f", "_NET_WM_STRUT", "32c", "-set", "_NET_WM_STRUT", simple],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
     except Exception:
         pass
 
@@ -566,6 +565,9 @@ class NBarWindow(Gtk.ApplicationWindow):
         self._build_ui()
         self._init_wnck()
         self.connect("realize", lambda *_: self._reposition())
+        self.connect("map-event", lambda *_: (self._reposition(), False)[-1])
+        GLib.timeout_add(350, lambda: (self._reposition(), False)[-1])
+        GLib.timeout_add(1200, lambda: (self._reposition(), False)[-1])
 
         self._tick_clock()
         self._tick_status()
